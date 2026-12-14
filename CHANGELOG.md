@@ -1,12 +1,90 @@
 # Histórico de versões
 
+## 1.2.11 (13/12/2026)
+
+- Ficha do PC, Linha do tempo e Reparo e segurança já carregam sozinhas, em segundo plano, logo depois que o ROdin abre
+
+## 1.2.10 (12/12/2026)
+
+- Abre mais rápido: o código C# fica guardado já compilado e só é compilado de novo quando uma atualização muda
+- A primeira leitura dos sensores ficou mais leve (ping e lista de programas chegam logo depois)
+- O tempo de cada etapa da abertura fica registrado em abertura-tempos.txt (C:\ProgramData\Odin)
+
+## 1.2.9 (12/12/2026)
+
+- A janela agora só abre depois da primeira leitura dos sensores: o Painel já aparece com os números
+- Tela de abertura mais limpa (só a versão no canto)
+- Saudação com o nome da sua conta do Windows, e campo "Seu nome" em Configurações para trocar
+
+## 1.2.8 (11/12/2026)
+
+- Tela de abertura: logo, saudação com o seu nome e barra de carregamento enquanto o ROdin abre (dá para desligar em Configurações)
+- Boas-vindas nova, em 3 passos: apresentação e opções, escolha do visual e por onde começar
+- Depois de cada atualização aparece este resumo do que mudou
+- Dispositivos Android: celular e TV agora ficam numa pasta no menu, com uma página que mostra todos os aparelhos (bateria, espaço, avisos e atalhos)
+- Aparelhos já usados aparecem mesmo desligados, com "Tentar conectar" e "Esquecer"
+- Multimídia do carro, relógio, tablet e TV Box já aparecem como "em breve"
+
+## 1.2.7 (11/12/2026)
+
+- Conta de luz (Meu PC): quanto o PC gasta agora, hoje, no mês e a previsão do mês, em reais
+- Gráfico por hora, dia ou mês separando jogando, usando e ligado parado; quanto cada jogo custou
+- Tarifa e watts do monitor ajustáveis; exporta o mês em planilha (CSV); dica de suspender o PC parado
+- Linha do tempo do PC (Meu PC): quando ligou e desligou, telas azuis, desligamentos sem aviso, drivers, Windows Update, programas e o que o ROdin fez
+- "Por que aconteceu?", "O que fazer?" e "Ver o que mudou antes" nos problemas; "Voltar ao anterior" nos drivers
+- O ROdin percebe quando os problemas começaram depois de um driver, atualização ou programa novo
+- Consumo da placa NVIDIA lido também pelo nvidia-smi
+
+## 1.2.6 (10/12/2026)
+
+- Gravar tela com visual novo: faixa com Área, Som, Webcam, Qualidade e FPS e o botão vermelho grande
+- Prévia da tela ao passar o mouse em Área; medidores de volume dentro do cartão Som
+- Formato de saída: MP4, MKV ou WebM; webcam no canto que você escolher
+- Mostra quanto tempo ainda dá para gravar com o espaço livre no disco
+- Destacar cliques: um círculo aparece onde você clica (entra no vídeo)
+- Gravador rápido: janela mini por cima de tudo (bandeja ou Ctrl+Shift+G), grava sem abrir o ROdin
+- Lista de vídeos com até 12 gravações e ações (copiar, diminuir para enviar)
+
+## 1.2.5 (10/12/2026)
+
+- Corte com player: "Ouvir o trecho", "Início (5 s)", "Fim (5 s)" e "Parar", com uma linha amarela mostrando onde está tocando
+- No Baixar vídeos toca direto do site, sem baixar; no Converter toca o próprio arquivo
+- Ajuste fino: clique numa bolinha e use as setas (1 s, ou 0,1 s com Shift)
+
+## 1.2.4 (10/12/2026)
+
+- Baixar vídeos: "Baixar só um trecho" (escolha início e fim; vale para vídeo, MP3 e H.264 para multimídia)
+- Converter: botão Cortar em cada vídeo ou áudio da fila, com ondas do som, modo rápido ou no ponto exato
+- Converter: formato "Original" para cortar sem mudar o formato
+- Converter: "Ouvir o trecho" antes de salvar e atalho "Cortar vídeo ou áudio"
+
+## 1.2.3 (07/12/2026)
+
+- Converter: novo formato "H.264 até 720p · multimídia" (MP4-720P), feito para a central do carro
+- Baixar vídeos: o formato para o carro agora se chama "H.264 até 720p · multimídia" (também em Baixar vários e em Baixar este)
+- Vídeo em pé não fica mais gigante: tudo cabe em 1280x720 (ou 854x480) sem distorcer
+- Resolução 720p ou 480p escolhida num lugar só, vale para converter e para baixar
+
+## 1.2.2 (07/12/2026)
+
+- Overlay ganhou página própria no menu (Início > Overlay), com estilos Completo, Mínimo e Personalizado
+- Um só overlay: o da bandeja, do Ctrl+K e do Modo Partida agora é o mesmo (FPS real, 1% mais baixos, gráfico)
+- O overlay usa o PresentMon que o ROdin baixa em Desempenho (não precisa mais copiar para a pasta ferramentas)
+- Aviso quando o jogo está em Tela cheia exclusiva (nesse modo o Windows esconde o overlay)
+- ROdin Mobile: avisos de fotos sem backup, mídias repetidas (com opção de apagar as cópias) e apps sem uso há mais de 60 dias
+- Trocar tema, cor ou densidade não pergunta mais: o ROdin reabre sozinho na mesma página e na mesma posição
+
+## 1.2.1 (07/12/2026)
+
+- Atualização sem zip: baixou o Odin.zip novo, o ROdin acha sozinho em Downloads e mostra a faixa "Instalar e reabrir"
+- A versão anterior fica guardada: dá para voltar em Configurações > Sobre e atualizações
+- Painel: gráfico com escala automática (as variações aparecem mesmo com o PC parado)
+- Painel: número dentro dos anéis, mini-gráficos mais visíveis, RAM em azul
+- Painel: temperatura com etiqueta ok / morno / quente e linha das ventoinhas
+- Painel: Saúde do PC com etiqueta Boa / Regular / Ruim e resumo do que precisa de atenção
+- Busca do topo: o "Ctrl K" não fica mais por cima do texto
+- O conversor separado saiu; "Enviar para" no Explorer abre o ROdin na página Converter
+
 ## 1.0.0
-Primeira versão pública.
-- Painel com medidores, gráfico em tempo real e nota de saúde
-- Modo Partida (manual e automático), overlay, gravação de sessões e benchmark
-- Limpeza, Otimizar (Gamer) com Central Desfazer, Inicialização, Arquivos (mapa do disco e duplicados)
-- Programas via winget com kits prontos, Desinstalador e remoção de bloatware
-- Backup e formatação, Reparo e segurança, Periféricos
-- Rede: teste de velocidade, monitor do provedor com relatório, diagnóstico, drivers e aviso de driver NVIDIA
-- Odin Mobile e Odin TV via ADB
-- Bandeja do Windows, alertas de temperatura, manutenção semanal e atualização automática
+
+- Primeira versão pública (ainda com o nome Odin).

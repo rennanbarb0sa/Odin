@@ -1,0 +1,90 @@
+# Gera e publica uma versão do ROdin quando chega uma tag v* (ex.: v1.2.11).
+# Monta o ROdin.exe, o instalador (Inno Setup) e o ROdin.zip numa máquina Windows do GitHub.
+name: Publicar versão
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ler a versão do Odin.ps1
+        id: v
+        shell: pwsh
+        run: |
+          $m = Select-String -Path Odin.ps1 -Pattern "^\`$OdinVersion = '([0-9.]+)'" | Select-Object -First 1
+          if (-not $m) { throw 'Não achei $OdinVersion no Odin.ps1' }
+          $ver = $m.Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$ver") { throw "A tag $env:GITHUB_REF_NAME não bate com a versão do Odin.ps1 ($ver)" }
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Versão: $ver"
+
+      - name: Compilar o ROdin.exe
+        shell: pwsh
+        run: |
+          $ver4 = '${{ steps.v.outputs.ver }}'; while (($ver4 -split '\.').Count -lt 4) { $ver4 += '.0' }
+          (Get-Content launcher\ROdin.cs -Raw -Encoding utf8) -replace '"1\.0\.0\.0"', "`"$ver4`"" | Set-Content launcher\ROdin.cs -Encoding utf8
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /out:ROdin.exe /win32icon:odin.ico /win32manifest:launcher\ROdin.manifest /r:System.Windows.Forms.dll launcher\ROdin.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o ROdin.exe' }
+          Get-Item ROdin.exe | Format-List Name, Length
+
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          & $iscc /Qp "/DMyAppVersion=${{ steps.v.outputs.ver }}" instalador\rodin-setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
+
+      - name: Montar o ROdin.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path pacote\Odin -Force | Out-Null
+          Copy-Item ROdin.exe, Odin.ps1, NOVIDADES.txt, 'Iniciar ROdin.bat', odin.ico, LICENSE -Destination pacote\Odin
+          Copy-Item modulos -Destination pacote\Odin\modulos -Recurse
+          Compress-Archive -Path pacote\Odin -DestinationPath ROdin.zip -Force
+
+      - name: Notas da versão
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.v.outputs.ver }}'
+          $itens = @(); $dentro = $false
+          foreach ($l in Get-Content NOVIDADES.txt -Encoding utf8) {
+            if ($l -match '^ROdin (\d+\.\d+\.\d+)') { if ($dentro) { break }; $dentro = ($matches[1] -eq $ver); continue }
+            if ($dentro -and $l -match '^\s*-\s*(.+)$') { $itens += "- $($matches[1].Trim())" }
+          }
+          $txt = @(
+            "## Baixar"
+            ""
+            "- **ROdin-Setup-$ver.exe**: instalador (recomendado)."
+            "- **ROdin.zip**: versão portátil. Extraia e abra o **ROdin.exe**."
+            ""
+            "Quem já tem o ROdin recebe o aviso de atualização sozinho."
+            ""
+            "## Novidades"
+            ""
+          ) + $itens + @(
+            ""
+            "> O Windows pode mostrar *\"O Windows protegeu o computador\"* porque o programa ainda não tem assinatura digital: clique em **Mais informações > Executar assim mesmo**."
+          )
+          $txt -join "`n" | Set-Content notas.md -Encoding utf8
+
+      - name: Publicar a versão
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.ver }}
+          name: ROdin ${{ steps.v.outputs.ver }}
+          body_path: notas.md
+          make_latest: true
+          files: |
+            ROdin.zip
+            instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe

@@ -1,6 +1,0 @@
-Coloque aqui 4 prints com estes nomes exatos (o README já usa eles):
-  painel.png      -> aba Painel
-  partida.png     -> aba Modo Partida
-  velocidade.png  -> aba Rede e drivers (teste de velocidade)
-  mobile.png      -> aba Odin Mobile
-Dica: Win + Shift + S para tirar o print só da janela do Odin.
