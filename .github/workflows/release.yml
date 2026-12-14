@@ -1,9 +1,12 @@
-# Gera e publica uma versão do ROdin quando chega uma tag v* (ex.: v1.2.11).
+# Gera e publica uma versão do ROdin quando a versão do Odin.ps1 muda na main (ou chega uma tag v*).
 # Monta o ROdin.exe, o instalador (Inno Setup) e o ROdin.zip numa máquina Windows do GitHub.
+# Se a versão já foi publicada, não faz nada.
 name: Publicar versão
 
 on:
   push:
+    branches: [main]
+    paths: ['Odin.ps1', 'NOVIDADES.txt', 'modulos/**', 'launcher/**', 'instalador/**', '.github/workflows/release.yml']
     tags: ['v*']
   workflow_dispatch:
 
@@ -19,6 +22,8 @@ jobs:
       - name: Ler a versão do Odin.ps1
         id: v
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $m = Select-String -Path Odin.ps1 -Pattern "^\`$OdinVersion = '([0-9.]+)'" | Select-Object -First 1
           if (-not $m) { throw 'Não achei $OdinVersion no Odin.ps1' }
@@ -26,8 +31,13 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$ver") { throw "A tag $env:GITHUB_REF_NAME não bate com a versão do Odin.ps1 ($ver)" }
           "ver=$ver" >> $env:GITHUB_OUTPUT
           Write-Host "Versão: $ver"
+          gh release view "v$ver" --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "A versão v$ver já está publicada: nada a fazer."; "publicar=false" >> $env:GITHUB_OUTPUT }
+          else { "publicar=true" >> $env:GITHUB_OUTPUT }
+          $global:LASTEXITCODE = 0
 
       - name: Compilar o ROdin.exe
+        if: steps.v.outputs.publicar == 'true'
         shell: pwsh
         run: |
           $ver4 = '${{ steps.v.outputs.ver }}'; while (($ver4 -split '\.').Count -lt 4) { $ver4 += '.0' }
@@ -38,6 +48,7 @@ jobs:
           Get-Item ROdin.exe | Format-List Name, Length
 
       - name: Gerar o instalador
+        if: steps.v.outputs.publicar == 'true'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -46,6 +57,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
 
       - name: Montar o ROdin.zip
+        if: steps.v.outputs.publicar == 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path pacote\Odin -Force | Out-Null
@@ -54,6 +66,7 @@ jobs:
           Compress-Archive -Path pacote\Odin -DestinationPath ROdin.zip -Force
 
       - name: Notas da versão
+        if: steps.v.outputs.publicar == 'true'
         shell: pwsh
         run: |
           $ver = '${{ steps.v.outputs.ver }}'
@@ -79,9 +92,11 @@ jobs:
           $txt -join "`n" | Set-Content notas.md -Encoding utf8
 
       - name: Publicar a versão
+        if: steps.v.outputs.publicar == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.ver }}
+          target_commitish: ${{ github.sha }}
           name: ROdin ${{ steps.v.outputs.ver }}
           body_path: notas.md
           make_latest: true
