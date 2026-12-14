@@ -87,7 +87,7 @@ jobs:
             ""
           ) + $itens + @(
             ""
-            "> O Windows pode mostrar *\"O Windows protegeu o computador\"* porque o programa ainda não tem assinatura digital: clique em **Mais informações > Executar assim mesmo**."
+            '> O Windows pode mostrar *"O Windows protegeu o computador"* porque o programa ainda não tem assinatura digital: clique em **Mais informações > Executar assim mesmo**.'
           )
           $txt -join "`n" | Set-Content notas.md -Encoding utf8
 
