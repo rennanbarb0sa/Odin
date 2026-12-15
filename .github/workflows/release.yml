@@ -65,6 +65,16 @@ jobs:
           Copy-Item modulos -Destination pacote\Odin\modulos -Recurse
           Compress-Archive -Path pacote\Odin -DestinationPath ROdin.zip -Force
 
+      - name: Impressão digital (SHA-256)
+        if: steps.v.outputs.publicar == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in @('ROdin.zip', "instalador\Output\ROdin-Setup-${{ steps.v.outputs.ver }}.exe")) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$h  $(Split-Path $f -Leaf)" | Set-Content "$f.sha256" -Encoding ascii -NoNewline
+            Write-Host "$h  $f"
+          }
+
       - name: Notas da versão
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh
@@ -102,4 +112,6 @@ jobs:
           make_latest: true
           files: |
             ROdin.zip
+            ROdin.zip.sha256
             instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe
+            instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe.sha256

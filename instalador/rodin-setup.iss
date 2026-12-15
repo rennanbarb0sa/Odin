@@ -62,8 +62,8 @@ Type: files; Name: "{autoprograms}\Odin.lnk"
 Type: files; Name: "{autodesktop}\Odin.lnk"
 
 [Icons]
-Name: "{autoprograms}\ROdin"; Filename: "{app}\ROdin.exe"; WorkingDir: "{app}"; Comment: "Central gratuita do seu PC, celular Android e TV"
-Name: "{autodesktop}\ROdin"; Filename: "{app}\ROdin.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\ROdin"; Filename: "{app}\ROdin.exe"; WorkingDir: "{app}"; Comment: "Central gratuita do seu PC, celular Android e TV"; AppUserModelID: "Rennan.ROdin"
+Name: "{autodesktop}\ROdin"; Filename: "{app}\ROdin.exe"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "Rennan.ROdin"
 
 [Run]
 Filename: "{app}\ROdin.exe"; Description: "Abrir o ROdin agora"; Flags: postinstall nowait skipifsilent shellexec

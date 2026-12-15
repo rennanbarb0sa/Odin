@@ -31,7 +31,7 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 | **Programas** | Instalar e atualizar pelo winget · Desinstalador em lote · Remoção de bloatware |
 | **Manutenção** | Drivers · Rede e internet (velocidade, diagnóstico) · Periféricos · Backup e formatação · Reparo e segurança |
 | **Dispositivos Android** | Celular e TV pelo ADB: visão geral, backup, limpeza, fotos repetidas, apps sem uso, espelhar tela e controle remoto |
-| **ROdin** | Visual de vidro (escuro, claro ou seguindo o Windows) · Busca com Ctrl+K · Bandeja do Windows · Atualização automática |
+| **ROdin** | Visual de vidro (escuro, claro ou seguindo o Windows) · Central de avisos · Busca com Ctrl+K · Bandeja do Windows · Atualização automática conferida com SHA-256 |
 
 ## Requisitos
 

@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.2.12 (15/12/2026)
+
+- Central de avisos: sino na barra de cima com contador, lista separada por PC, Aparelhos e ROdin, e botões para resolver
+- Com o ROdin na frente, os avisos aparecem empilhados no canto; passe o mouse para ver todos
+- Fechar no X agora deixa o ROdin na bandeja (dá para mudar em Configurações)
+- A barra de tarefas mostra o ícone do ROdin no lugar do PowerShell
+- Troca de abas mais leve: transição sem desfoque, dados carregam depois que a página aparece e as páginas pesadas ficam prontas com antecedência
+- Menu recolhido não corta mais os ícones
+- Atualização pela internet conferida com SHA-256 antes de instalar
+- Tempo de cada troca de aba registrado em abas-tempos.txt (C:\ProgramData\Odin)
+
 ## 1.2.11 (13/12/2026)
 
 - Ficha do PC, Linha do tempo e Reparo e segurança já carregam sozinhas, em segundo plano, logo depois que o ROdin abre

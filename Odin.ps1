@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.11'
+$OdinVersion = '1.2.12'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -125,7 +125,7 @@ try {
                 $x = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Title="ROdin" Width="620" Height="400" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-  WindowStartupLocation="CenterScreen" ShowInTaskbar="True" Topmost="False" Opacity="0">
+  WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Topmost="False" Opacity="0">
   <Border Margin="30" CornerRadius="24" BorderBrush="$($c[9])" BorderThickness="1" ClipToBounds="True">
     <Border.Effect><DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.45" Color="#000000"/></Border.Effect>
     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="$($c[0])" Offset="0"/><GradientStop Color="$($c[1])" Offset="0.45"/><GradientStop Color="$($c[2])" Offset="1"/></LinearGradientBrush></Border.Background>
@@ -208,6 +208,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Net;
+namespace OdinNative { public static class AppId { [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id); } }
 
 namespace OdinNative
 {
@@ -646,6 +647,8 @@ namespace OdinNative
 '@
 $NativeErr = $null
 try { Add-TypeCache 'Nativo' $NativeCs -IgnoreWarnings } catch { $NativeErr = $_.Exception.Message }
+# a barra de tarefas mostra o ROdin (e não o PowerShell); o atalho do instalador usa o mesmo nome
+try { [void][OdinNative.AppId]::SetCurrentProcessExplicitAppUserModelID('Rennan.ROdin') } catch {}
 Add-MarcoAbertura 'Código nativo (C#)'
 
 # Esconde a janela do console
@@ -1278,6 +1281,13 @@ $xamlText = @'
             </Border>
           </Grid>
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,0">
+            <Grid Width="38" Height="38" Margin="0,0,4,0" VerticalAlignment="Center">
+              <Button x:Name="btnSino" Style="{StaticResource IconBtn}" Content="&#xEA8F;" ToolTip="Avisos" Width="38" Height="38"/>
+              <Border x:Name="bdSinoNum" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-5,0" Background="#E5484D" CornerRadius="9" Padding="5,0" MinWidth="18" Height="18" IsHitTestVisible="False" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform><TransformGroup><ScaleTransform x:Name="scSino" ScaleX="1" ScaleY="1"/><TranslateTransform x:Name="ttSino"/></TransformGroup></Border.RenderTransform>
+                <TextBlock x:Name="tSinoNum" Text="1" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
             <Button x:Name="btnTemaToggle" Style="{StaticResource IconBtn}" Content="&#xE706;" ToolTip="Alternar entre claro e escuro" Width="38" Height="38" VerticalAlignment="Center"/>
             <Border Width="1" Height="24" Background="#2E2E34" Margin="8,0,10,0" VerticalAlignment="Center"/>
             <Border Width="32" Height="32" CornerRadius="16" Background="__ACC__" VerticalAlignment="Center">
@@ -3506,6 +3516,34 @@ $xamlText = @'
       </Border>
     </Grid>
 
+    <!-- Avisos que chegam com a janela aberta (empilhados no canto) -->
+    <Grid x:Name="gdBanners" Grid.ColumnSpan="2" Width="380" Height="280" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,20" Panel.ZIndex="50" ClipToBounds="False"/>
+
+    <!-- Painel do sino -->
+    <Popup x:Name="ppAvisos" Placement="Bottom" AllowsTransparency="True" StaysOpen="False" PopupAnimation="None" VerticalOffset="6">
+      <Border x:Name="bdAvisos" Width="420" CornerRadius="20" Padding="14,14,14,10" Margin="14,4,14,24" BorderThickness="1" BorderBrush="#26FFFFFF" Background="#F2182E38" RenderTransformOrigin="1,0">
+        <Border.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.45" Color="#000000"/></Border.Effect>
+        <Border.RenderTransform><ScaleTransform x:Name="scAvisos" ScaleX="1" ScaleY="1"/></Border.RenderTransform>
+        <StackPanel>
+          <DockPanel Margin="2,0,2,0">
+            <TextBlock x:Name="tAvMarcar" DockPanel.Dock="Right" Text="Marcar tudo como lido" Foreground="#60CDFF" FontSize="12" Cursor="Hand" VerticalAlignment="Center"/>
+            <TextBlock Text="Avisos" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+            <TextBlock x:Name="tAvNovos" Margin="8,0,0,0" Foreground="#9D9D9D" FontSize="12" VerticalAlignment="Center"/>
+          </DockPanel>
+          <StackPanel x:Name="spAvFiltros" Orientation="Horizontal" Margin="0,10,0,6"/>
+          <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="spAvisos"/>
+          </ScrollViewer>
+          <Border BorderBrush="#2E2E34" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="2,8,2,0">
+            <DockPanel>
+              <TextBlock x:Name="tAvLimpar" DockPanel.Dock="Right" Text="Limpar lista" Foreground="#60CDFF" FontSize="12" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock Text="Com o ROdin na bandeja, os avisos também viram notificação do Windows." Foreground="#9D9D9D" FontSize="11.5" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Popup>
+
     <!-- Novidades da versão (depois de atualizar) -->
     <Grid x:Name="ovNovidades" Grid.ColumnSpan="2" Background="#B3050C10" Visibility="Collapsed">
       <Border x:Name="bdNovCard" Width="580" CornerRadius="24" Padding="30,26" BorderBrush="#26FFFFFF" BorderThickness="1" Background="#F2182E38" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -3586,29 +3624,38 @@ $Nav.Add_SelectionChanged({
             $c.Visibility = 'Visible'
             if ($script:Cfg.SemAnimacao) { $c.Opacity = 1; $c.Effect = $null }
             else {
-                # transição: a página entra com desfoque que some, subindo um pouco
-                $c.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Object Windows.Media.Animation.DoubleAnimation(0, 1, [TimeSpan]::FromMilliseconds(220))))
+                # transição leve: a página aparece esmaecendo e subindo um pouco (sem desfoque, que redesenhava a página inteira a cada quadro)
+                $c.Effect = $null
+                $c.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Object Windows.Media.Animation.DoubleAnimation(0, 1, [TimeSpan]::FromMilliseconds(180))))
                 try {
-                    $ez = New-Object Windows.Media.Animation.CubicEase; $ez.EasingMode = 'EaseOut'
-                    $bl = New-Object Windows.Media.Effects.BlurEffect; $bl.Radius = 12; $bl.KernelType = 'Gaussian'; $c.Effect = $bl
-                    $ab = New-Object Windows.Media.Animation.DoubleAnimation(12, 0, [TimeSpan]::FromMilliseconds(260)); $ab.EasingFunction = $ez
-                    $script:PagEfeito = $c
-                    $ab.Add_Completed({ try { if ($script:PagEfeito) { $script:PagEfeito.Effect = $null } } catch {} })
-                    $bl.BeginAnimation([Windows.Media.Effects.BlurEffect]::RadiusProperty, $ab)
-                    $tt = New-Object Windows.Media.TranslateTransform(0, 10); $c.RenderTransform = $tt
-                    $ay = New-Object Windows.Media.Animation.DoubleAnimation(10, 0, [TimeSpan]::FromMilliseconds(260)); $ay.EasingFunction = $ez
+                    $ez = New-Object Windows.Media.Animation.QuinticEase; $ez.EasingMode = 'EaseOut'
+                    $tt = New-Object Windows.Media.TranslateTransform(0, 8); $c.RenderTransform = $tt
+                    $ay = New-Object Windows.Media.Animation.DoubleAnimation(8, 0, [TimeSpan]::FromMilliseconds(240)); $ay.EasingFunction = $ez
                     $tt.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $ay)
-                } catch { $c.Effect = $null }
+                } catch {}
             }
         } else { $c.Visibility = 'Collapsed' }
     }
+    # páginas com abas internas montam na hora; o resto carrega logo depois que a página já apareceu
+    # (trocando rápido de aba, só a última carrega)
+    $script:PagAlvo = $tag; $script:PagSub = $cvSub; $script:PagRelogio = [Diagnostics.Stopwatch]::StartNew()
+    if ($tag -in @('pAndroid', 'pTv', 'pBackup', 'pConversor')) { Invoke-PaginaAbrir $tag $cvSub }
+    else {
+        $script:PagAgendada = $tag
+        [void]$win.Dispatcher.BeginInvoke([Action]{
+            $t = $script:PagAgendada; $script:PagAgendada = $null
+            if ($t -and $t -eq $script:PagAlvo) { try { Invoke-PaginaAbrir $t $script:PagSub } catch { Write-ErroTela "Abrir $t" $_ } }
+        }, [Windows.Threading.DispatcherPriority]::ContextIdle)
+    }
+})
+function Invoke-PaginaAbrir([string]$tag, $cvSub) {
     switch ($tag) {
         'pInicializacao' { if (-not $script:StartupItems) { Load-Startup } }
         'pDesinstalar'   { if (-not $script:AllProgs) { Load-Progs } }
         'pProgramas'     { if (-not $script:InstChecked) { $script:InstChecked = $true; Check-Instalados } }
         'pLimpeza'       { Show-LimpHist; if (-not $script:LimpTam.Count) { Start-Task 'Análise de limpeza' $jobLimpeza @{ Modo = 'analisar'; Cats = (Get-CleanCats -Todas) } } }
         'pMeuPC'         { if (-not $script:Ficha -and -not $script:PreFicha) { Start-Task 'Ficha do PC' $jobFicha }; $script:PreFicha = $true }
-        'pOtimizar'      { Refresh-Tweaks }
+        'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
         'pAndroid'       { if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' } }
@@ -3630,7 +3677,19 @@ $Nav.Add_SelectionChanged({
         'pDispositivos'  { Start-Hub; if (-not $script:NavPastaAberta) { Set-NavPasta $true } }
         'pLinha'         { if (-not $script:TlDados) { Start-Linha } else { Show-Linha } }
     }
-})
+
+    Add-TempoAba $tag
+}
+$script:AbasTemposArq = Join-Path $DataDir 'abas-tempos.txt'
+try { if ((Test-Path -LiteralPath $script:AbasTemposArq) -and (Get-Item -LiteralPath $script:AbasTemposArq).Length -gt 60KB) { $u = Get-Content -LiteralPath $script:AbasTemposArq -Tail 400 -Encoding UTF8; Set-Content -LiteralPath $script:AbasTemposArq -Value $u -Encoding UTF8 } } catch {}
+function Add-TempoAba([string]$tag) {
+    try {
+        if (-not $script:PagRelogio) { return }
+        $ms = $script:PagRelogio.ElapsedMilliseconds; $script:PagRelogio = $null
+        $nome = ($script:NavPaginas | Where-Object { $_[0] -eq $tag } | Select-Object -First 1)
+        Add-Content -LiteralPath $script:AbasTemposArq -Value ('{0}  {1,-28} {2,6} ms' -f (Get-Date).ToString('dd/MM HH:mm:ss'), $(if ($nome) { $nome[2] } else { $tag }), $ms) -Encoding UTF8
+    } catch {}
+}
 
 # ================================================================= PAINEL
 $sampler = {
@@ -5181,6 +5240,7 @@ $btnJogoAdd.Add_Click({
 
 # Detecção automática: abriu um jogo conhecido -> aplica o perfil; fechou -> volta tudo
 function Notify-Acao([string]$title, [string]$text, [scriptblock]$acao, [string]$link, [string]$botao = 'Abrir') {
+    if (Get-Command Add-Aviso -EA SilentlyContinue) { try { if (Add-Aviso $title $text $link $botao) { return } } catch {} }
     if ($link -and (Show-Toast $title $text @(@($botao, $link), @('Dispensar', '')) $link)) { return }
     $script:BalloonAcao = $acao; try { $script:Tray.ShowBalloonTip(8000, $title, $text, 'Info') } catch {} }
 function Register-RodinProtocolo {
@@ -7568,6 +7628,8 @@ $CfgFile = $CfgPath
 $script:Cfg = @{ Fechar = @('msedge', 'chrome', 'WhatsApp', 'WhatsApp.Root', 'OneDrive', 'Teams', 'ms-teams', 'Spotify'); GamePath = ''; GameProc = '' }
 if (Test-Path $CfgFile) { try { $o = Get-Content $CfgFile -Raw | ConvertFrom-Json; foreach ($p in $o.PSObject.Properties) { $script:Cfg[$p.Name] = $p.Value } } catch {} }
 function Save-Cfg { try { $script:Cfg | ConvertTo-Json -Depth 4 | Set-Content $CfgFile -Encoding UTF8 } catch {} }
+# Fechar no X manda para a bandeja (padrão desde a 1.2.12; quem desligar em Configurações continua desligado)
+if ($null -eq $script:Cfg.Bandeja) { $script:Cfg.Bandeja = $true }
 # Passa para o visual de vidro uma única vez (depois disso vale o que a pessoa escolher em Configurações)
 if (-not $script:Cfg.VidroMigrado) { $script:Cfg.VidroMigrado = $true; $script:Cfg.Tema = $script:TemaEscolhido; Save-Cfg }
 # Perfis de jogos salvos
@@ -9001,6 +9063,17 @@ $btnHubConectar.Add_Click({
 })
 
 # Pré-carrega, uma de cada vez, as páginas que leem dados ao abrir (a janela abre antes, sem esperar)
+$script:PreMontar = New-Object System.Collections.Queue
+foreach ($pg in @('pConversor', 'pGravar', 'pPerifericos', 'pOtimizar', 'pBackup', 'pAndroid', 'pTv', 'pPartida', 'pLinha', 'pLuz', 'pDispositivos', 'pLimpeza', 'pRede', 'pDrivers', 'pDesempenho', 'pDiscos', 'pArquivos', 'pReparo', 'pProgramas', 'pDesinstalar', 'pInicializacao', 'pPdf', 'pBaixar', 'pConfig')) { $script:PreMontar.Enqueue($pg) }
+# monta (sem mostrar) uma página por vez, para a primeira visita ser instantânea
+function Invoke-PreMontar {
+    if (-not $script:PreMontar.Count -or -not $win.IsVisible -or $script:PagAgendada) { return }
+    if (((Get-Date) - $script:JanelaAberta).TotalSeconds -lt 16) { return }
+    $nome = $script:PreMontar.Dequeue()
+    $p = $null; try { $p = $win.FindName($nome) } catch {}
+    if (-not $p -or $p.Visibility -ne 'Collapsed') { return }
+    try { $p.Visibility = 'Hidden'; $p.UpdateLayout() } catch {} finally { if ($Nav.SelectedItem.Tag -ne $nome) { $p.Visibility = 'Collapsed' } }
+}
 function Invoke-PreCarga {
     if (-not $win.IsVisible -or -not $script:JanelaAberta) { return }
     $seg = ((Get-Date) - $script:JanelaAberta).TotalSeconds
@@ -9010,6 +9083,245 @@ function Invoke-PreCarga {
     if ($script:PreFicha -and $script:PreLinha -and $script:PreReparo) { $script:PreCarregado = $true }
 }
 $win.Add_IsVisibleChanged({ if ($win.IsVisible -and -not $script:JanelaAberta) { $script:JanelaAberta = Get-Date } })
+# ================================================================= CENTRAL DE AVISOS (sino na barra de cima)
+# Movimentos inspirados no Transitions.dev (notification badge, menu dropdown, banner stacking), refeitos em WPF
+$script:AvArq = Join-Path $DataDir 'avisos.json'
+$script:Avisos = New-Object System.Collections.ArrayList
+$script:AvFiltro = 'todos'
+$script:Banners = New-Object System.Collections.ArrayList
+function New-EaseSaida { $e = New-Object Windows.Media.Animation.QuinticEase; $e.EasingMode = 'EaseOut'; $e }
+function Start-Anim($alvo, $prop, [double]$para, [int]$ms, $ease = $null, $de = $null) {
+    $a = if ($null -ne $de) { New-Object Windows.Media.Animation.DoubleAnimation([double]$de, $para, [TimeSpan]::FromMilliseconds($ms)) } else { New-Object Windows.Media.Animation.DoubleAnimation($para, [TimeSpan]::FromMilliseconds($ms)) }
+    if ($ease) { $a.EasingFunction = $ease }
+    $alvo.BeginAnimation($prop, $a); $a
+}
+try {
+    if (Test-Path -LiteralPath $script:AvArq) {
+        foreach ($o in @(Get-Content -LiteralPath $script:AvArq -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+            if (-not $o -or -not $o.Tit) { continue }
+            $t = Get-Date; try { $t = [datetime]::ParseExact("$($o.T)", 'yyyy-MM-dd HH:mm:ss', $null) } catch {}
+            [void]$script:Avisos.Add(@{ Id = "$($o.Id)"; T = $t; Cat = "$($o.Cat)"; Tit = "$($o.Tit)"; Det = "$($o.Det)"; Link = "$($o.Link)"; Botao = "$($o.Botao)"; Lido = [bool]$o.Lido })
+        }
+    }
+} catch {}
+function Save-Avisos {
+    try {
+        $l = @($script:Avisos | Select-Object -First 60 | ForEach-Object { @{ Id = $_.Id; T = $_.T.ToString('yyyy-MM-dd HH:mm:ss'); Cat = $_.Cat; Tit = $_.Tit; Det = $_.Det; Link = $_.Link; Botao = $_.Botao; Lido = $_.Lido } })
+        ConvertTo-Json -InputObject $l -Depth 3 | Set-Content -LiteralPath $script:AvArq -Encoding UTF8
+    } catch {}
+}
+function Get-AvVisual([hashtable]$a) {
+    $t = "$($a.Tit) $($a.Det)"
+    if ($t -match '(?i)°C|temperatura|esquent') { return @{ G = 'E7BA'; C = '#FF99A4' } }
+    if ($t -match '(?i)desligou sem|tela azul|travou|erro') { return @{ G = 'E783'; C = '#FF99A4' } }
+    if ($a.Cat -eq 'aparelhos') { return @{ G = 'E8EA'; C = '#22C55E' } }
+    if ($a.Cat -eq 'rodin') { return @{ G = 'E896'; C = '#60CDFF' } }
+    if ($t -match '(?i)disco|espaço|GB livre') { return @{ G = 'EDA2'; C = '#F5B83D' } }
+    if ($t -match '(?i)jogo|partida|FPS|overlay') { return @{ G = 'E7FC'; C = '#B57BFF' } }
+    @{ G = 'E946'; C = '#60CDFF' }
+}
+function Get-AvCategoria([string]$tit, [string]$det) {
+    $t = "$tit $det"
+    if ($t -match '(?i)celular|\bTV\b|bateria do|Galaxy|aparelho|android|ADB|tablet') { return 'aparelhos' }
+    if ($t -match '(?i)ROdin \d|atualiza|nova versão|versão nova') { return 'rodin' }
+    'pc'
+}
+# Guarda o aviso no sino; com a janela à vista ele também aparece no canto (empilhado)
+function Add-Aviso([string]$tit, [string]$det, [string]$link = '', [string]$botao = '') {
+    if (-not $tit) { return $false }
+    # o mesmo aviso em menos de 10 min só atualiza a hora
+    $ant = $null; foreach ($x in $script:Avisos) { if ($x.Tit -eq $tit -and (-not $x.Lido -or ((Get-Date) - $x.T).TotalMinutes -lt 10)) { $ant = $x; break } }
+    if ($ant) { $ant.T = Get-Date; $ant.Det = $det; if ($ppAvisos.IsOpen) { Show-AvLista }; return ($win.IsVisible -and $win.IsActive -and $win.WindowState -ne 'Minimized') }
+    $a = @{ Id = [guid]::NewGuid().ToString('N').Substring(0, 10); T = Get-Date; Cat = (Get-AvCategoria $tit $det); Tit = $tit; Det = $det; Link = $link; Botao = $botao; Lido = $false }
+    $script:Avisos.Insert(0, $a); while ($script:Avisos.Count -gt 60) { $script:Avisos.RemoveAt($script:Avisos.Count - 1) }
+    Save-Avisos
+    Update-AvSino $true
+    if ($ppAvisos.IsOpen) { Show-AvLista }
+    # com o ROdin na frente, o aviso aparece no canto dele; com ele atrás ou na bandeja, vira notificação do Windows também
+    if ($win.IsVisible -and $win.IsActive -and $win.WindowState -ne 'Minimized') { Show-AvBanner $a; return $true }
+    $false
+}
+# ---------- contador do sino (notification badge: desliza na diagonal e estoura com mola)
+$script:SinoAberto = $false
+function Update-AvSino([bool]$novo) {
+    $n = @($script:Avisos | Where-Object { -not $_.Lido }).Count
+    if ($n -le 0) {
+        if ($script:SinoAberto) {
+            $script:SinoAberto = $false
+            $e = New-Object Windows.Media.Animation.CubicEase; $e.EasingMode = 'EaseIn'
+            [void](Start-Anim $scSino ([Windows.Media.ScaleTransform]::ScaleXProperty) 0 180 $e)
+            [void](Start-Anim $scSino ([Windows.Media.ScaleTransform]::ScaleYProperty) 0 180 $e)
+            $an = Start-Anim $bdSinoNum ([Windows.UIElement]::OpacityProperty) 0 180 $e
+            $an.Add_Completed({ if (-not $script:SinoAberto) { $bdSinoNum.Visibility = 'Collapsed' } })
+        }
+        return
+    }
+    $tSinoNum.Text = $(if ($n -gt 9) { '9+' } else { "$n" })
+    if (-not $script:SinoAberto -or $novo) {
+        $script:SinoAberto = $true; $bdSinoNum.Visibility = 'Visible'
+        if ($script:Cfg.SemAnimacao) { $bdSinoNum.Opacity = 1; return }
+        $mola = New-Object Windows.Media.Animation.BackEase; $mola.EasingMode = 'EaseOut'; $mola.Amplitude = 0.45
+        [void](Start-Anim $ttSino ([Windows.Media.TranslateTransform]::XProperty) 0 260 (New-EaseSaida) -8.2)
+        [void](Start-Anim $ttSino ([Windows.Media.TranslateTransform]::YProperty) 0 260 (New-EaseSaida) 12.4)
+        [void](Start-Anim $scSino ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 500 $mola 0)
+        [void](Start-Anim $scSino ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 500 $mola 0)
+        [void](Start-Anim $bdSinoNum ([Windows.UIElement]::OpacityProperty) 1 400 (New-EaseSaida) 0)
+    }
+}
+# ---------- painel do sino (menu dropdown: cresce a partir do sino, abaixo da barra)
+function Format-AvQuando([datetime]$t) {
+    $d = (Get-Date) - $t
+    if ($d.TotalMinutes -lt 1) { 'agora' } elseif ($d.TotalMinutes -lt 60) { "há $([int]$d.TotalMinutes) min" } elseif ($t.Date -eq (Get-Date).Date) { "hoje · $($t.ToString('HH:mm'))" } else { $t.ToString('HH:mm') }
+}
+function Show-AvLista {
+    $spAvisos.Children.Clear(); $spAvFiltros.Children.Clear()
+    foreach ($f in @(@('todos', 'Todos'), @('pc', 'PC'), @('aparelhos', 'Aparelhos'), @('rodin', 'ROdin'))) {
+        $b = New-Object Windows.Controls.Button; $b.Content = $f[1]; $b.Tag = $f[0]; $b.Margin = '0,0,6,0'; $b.Padding = '12,4'; $b.MinHeight = 28
+        if ($f[0] -ne $script:AvFiltro) { $b.Style = $win.FindResource('Ghost') }
+        $b.Add_Click({ param($s) $script:AvFiltro = $s.Tag; Show-AvLista }); [void]$spAvFiltros.Children.Add($b)
+    }
+    $novos = @($script:Avisos | Where-Object { -not $_.Lido }).Count
+    $tAvNovos.Text = if ($novos) { "$novos novo(s)" } else { '' }
+    $lista = @($script:Avisos | Where-Object { $script:AvFiltro -eq 'todos' -or $_.Cat -eq $script:AvFiltro })
+    if (-not $lista.Count) {
+        $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Nenhum aviso por aqui. Quando algo precisar da sua atenção, aparece neste sino.'; $t.TextWrapping = 'Wrap'; $t.Foreground = Brush '#9D9D9D'; $t.Margin = '8,14,8,14'
+        [void]$spAvisos.Children.Add($t); return
+    }
+    $diaAnt = $null
+    foreach ($a in $lista) {
+        $dia = $a.T.Date
+        if ($dia -ne (Get-Date).Date -and $dia -ne $diaAnt) {
+            $diaAnt = $dia
+            $h = New-Object Windows.Controls.TextBlock; $h.Text = $(if ($dia -eq (Get-Date).Date.AddDays(-1)) { 'ONTEM' } else { $dia.ToString('dd/MM') }); $h.FontSize = 11; $h.FontWeight = 'Bold'; $h.Foreground = Brush '#9D9D9D'; $h.Margin = '8,10,0,4'
+            [void]$spAvisos.Children.Add($h)
+        }
+        $vis = Get-AvVisual $a
+        $row = New-Object Windows.Controls.Border; $row.CornerRadius = 12; $row.Padding = '8,9,8,9'; $row.Margin = '0,0,0,5'
+        if (-not $a.Lido) { $row.Background = Brush '#1AFFFFFF' } else { $row.Background = [Windows.Media.Brushes]::Transparent }
+        $g = New-Object Windows.Controls.DockPanel
+        $pt = New-Object Windows.Controls.Border; $pt.Width = 7; $pt.Height = 7; $pt.CornerRadius = 4; $pt.Margin = '0,6,8,0'; $pt.VerticalAlignment = 'Top'
+        $pt.Background = if ($a.Lido) { [Windows.Media.Brushes]::Transparent } else { Brush $AccentHex }
+        [Windows.Controls.DockPanel]::SetDock($pt, 'Left'); [void]$g.Children.Add($pt)
+        $ic = New-Object Windows.Controls.Border; $ic.Width = 34; $ic.Height = 34; $ic.CornerRadius = 10; $ic.Margin = '0,0,11,0'; $ic.VerticalAlignment = 'Top'
+        $cc = (Brush $vis.C).Color; $ic.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x30, $cc.R, $cc.G, $cc.B))
+        $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char][Convert]::ToInt32($vis.G, 16); $gl.FontFamily = $win.FindResource('Icons'); $gl.FontSize = 15; $gl.Foreground = Brush $vis.C; $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $ic.Child = $gl
+        [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$g.Children.Add($ic)
+        $sp = New-Object Windows.Controls.StackPanel
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $a.Tit; $t1.FontWeight = 'SemiBold'; $t1.TextWrapping = 'Wrap'
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = (@($a.Det, (Format-AvQuando $a.T)) | Where-Object { $_ }) -join ' · '; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextWrapping = 'Wrap'; $t2.Margin = '0,2,0,0'
+        [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
+        if ($a.Link) {
+            $b = New-Object Windows.Controls.Button; $b.Content = $(if ($a.Botao) { $a.Botao } else { 'Abrir' }); $b.Margin = '0,7,0,0'; $b.Padding = '12,4'; $b.MinHeight = 28; $b.HorizontalAlignment = 'Left'; $b.Tag = $a
+            if ($a.Link -notmatch '^acao/atualizar') { $b.Style = $win.FindResource('Ghost') }
+            $b.Add_Click({ param($s) Close-AvPainel; Invoke-AvAcao $s.Tag }); [void]$sp.Children.Add($b)
+        }
+        [void]$g.Children.Add($sp); $row.Child = $g; [void]$spAvisos.Children.Add($row)
+    }
+}
+function Invoke-AvAcao($a) {
+    $a.Lido = $true; Save-Avisos; Update-AvSino $false
+    if ($a.Link -eq 'acao/atualizar') { try { Install-UpdInfo } catch {}; return }
+    if ($a.Link) { try { Invoke-RodinLink $a.Link } catch {} }
+}
+function Open-AvPainel {
+    Show-AvLista
+    $ppAvisos.PlacementTarget = $btnSino
+    $ppAvisos.HorizontalOffset = -($bdAvisos.Width + 28 - $btnSino.ActualWidth) + 14
+    $ppAvisos.IsOpen = $true
+    if (-not $script:Cfg.SemAnimacao) {
+        [void](Start-Anim $scAvisos ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 250 (New-EaseSaida) 0.97)
+        [void](Start-Anim $scAvisos ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 250 (New-EaseSaida) 0.97)
+        [void](Start-Anim $bdAvisos ([Windows.UIElement]::OpacityProperty) 1 250 (New-EaseSaida) 0)
+    }
+    # abriu o sino: tudo conta como visto (o ponto azul some na próxima vez)
+    $mudou = $false; foreach ($a in $script:Avisos) { if (-not $a.Lido) { $a.Lido = $true; $mudou = $true } }
+    if ($mudou) { Save-Avisos; Update-AvSino $false }
+    Clear-AvBanners
+}
+function Close-AvPainel {
+    if (-not $ppAvisos.IsOpen) { return }
+    if ($script:Cfg.SemAnimacao) { $ppAvisos.IsOpen = $false; return }
+    [void](Start-Anim $scAvisos ([Windows.Media.ScaleTransform]::ScaleXProperty) 0.99 150 (New-EaseSaida))
+    [void](Start-Anim $scAvisos ([Windows.Media.ScaleTransform]::ScaleYProperty) 0.99 150 (New-EaseSaida))
+    $an = Start-Anim $bdAvisos ([Windows.UIElement]::OpacityProperty) 0 150 (New-EaseSaida)
+    $an.Add_Completed({ $ppAvisos.IsOpen = $false; $bdAvisos.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $bdAvisos.Opacity = 1 })
+}
+$btnSino.Add_Click({ if ($ppAvisos.IsOpen) { Close-AvPainel } else { Open-AvPainel } })
+$tAvMarcar.Add_MouseLeftButtonUp({ foreach ($a in $script:Avisos) { $a.Lido = $true }; Save-Avisos; Update-AvSino $false; Show-AvLista })
+$tAvLimpar.Add_MouseLeftButtonUp({ $script:Avisos.Clear(); Save-Avisos; Update-AvSino $false; Show-AvLista })
+$corAv = if (-not $script:Vidro) { '#FA2B2B2B' } elseif ($script:Claro) { '#FAF4F8FA' } else { '#F7182E38' }
+$bdAvisos.Background = Brush $corAv; if ($script:Claro) { $bdAvisos.BorderBrush = Brush '#1F0D2B38' }
+# ---------- avisos empilhados no canto (banner stacking)
+$script:BanAlt = 76.0
+function Set-BannerPos($b, [int]$prof, [bool]$aberto, [int]$ms = 350) {
+    $st = $b.Tag
+    $y = 0.0; $sc = 1.0; $op = 1.0; $bl = 0.0
+    if ($prof -ge 3) { $y = -36; $sc = 0.82; $op = 0; $bl = 2 }
+    elseif ($aberto) { $y = - ($script:BanAlt + 8) * $prof }
+    else { switch ($prof) { 1 { $y = -12; $sc = 0.94; $op = 0.6; $bl = 1 } 2 { $y = -24; $sc = 0.88; $op = 0.36; $bl = 2 } } }
+    [Windows.Controls.Panel]::SetZIndex($b, 10 - $prof)
+    if ($script:Cfg.SemAnimacao) { $st.Tt.Y = $y; $st.Sc.ScaleX = $sc; $st.Sc.ScaleY = $sc; $b.Opacity = $op; return }
+    $ez = New-EaseSaida
+    [void](Start-Anim $st.Tt ([Windows.Media.TranslateTransform]::YProperty) $y $ms $ez)
+    [void](Start-Anim $st.Sc ([Windows.Media.ScaleTransform]::ScaleXProperty) $sc $ms $ez)
+    [void](Start-Anim $st.Sc ([Windows.Media.ScaleTransform]::ScaleYProperty) $sc $ms $ez)
+    [void](Start-Anim $b ([Windows.UIElement]::OpacityProperty) $op $ms $ez)
+    [void](Start-Anim $st.Bl ([Windows.Media.Effects.BlurEffect]::RadiusProperty) $bl $ms $ez)
+}
+function Update-Banners([bool]$aberto) {
+    $i = 0; foreach ($b in $script:Banners) { Set-BannerPos $b $i $aberto; $i++ }
+}
+function Show-AvBanner([hashtable]$a) {
+    $vis = Get-AvVisual $a
+    $b = New-Object Windows.Controls.Border; $b.Height = $script:BanAlt; $b.Width = 360; $b.CornerRadius = 16; $b.Padding = '12,10'; $b.BorderThickness = 1
+    $b.VerticalAlignment = 'Bottom'; $b.HorizontalAlignment = 'Right'; $b.Cursor = 'Hand'
+    $b.Background = Brush $(if (-not $script:Vidro) { '#FF2B2B2B' } elseif ($script:Claro) { '#FFFFFFFF' } else { '#FF1A3A46' })
+    $b.BorderBrush = Brush $(if ($script:Claro) { '#1F0D2B38' } else { '#26FFFFFF' })
+    $b.RenderTransformOrigin = '0.5,1'
+    $tg = New-Object Windows.Media.TransformGroup; $sc = New-Object Windows.Media.ScaleTransform(1, 1); $tt = New-Object Windows.Media.TranslateTransform(0, 0)
+    $tg.Children.Add($sc); $tg.Children.Add($tt); $b.RenderTransform = $tg
+    $bl = New-Object Windows.Media.Effects.BlurEffect; $bl.Radius = 0; $b.Effect = $bl
+    $b.Tag = @{ Sc = $sc; Tt = $tt; Bl = $bl; Aviso = $a }
+    $dp = New-Object Windows.Controls.DockPanel
+    $ic = New-Object Windows.Controls.Border; $ic.Width = 38; $ic.Height = 38; $ic.CornerRadius = 11; $ic.Margin = '0,0,12,0'
+    $cc = (Brush $vis.C).Color; $ic.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x33, $cc.R, $cc.G, $cc.B))
+    $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char][Convert]::ToInt32($vis.G, 16); $gl.FontFamily = $win.FindResource('Icons'); $gl.FontSize = 16; $gl.Foreground = Brush $vis.C; $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $ic.Child = $gl
+    [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
+    $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
+    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $a.Tit; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+    $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $a.Det; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextTrimming = 'CharacterEllipsis'
+    [void]$sp.Children.Add($t1); if ($a.Det) { [void]$sp.Children.Add($t2) }
+    [void]$dp.Children.Add($sp); $b.Child = $dp
+    $b.Add_MouseEnter({ $script:BanSobre = $true; $script:BanAberto = $true; Update-Banners $true })
+    $b.Add_MouseLeave({ $script:BanSobre = $false; $script:BanSaiu = Get-Date })
+    $b.Add_MouseLeftButtonUp({ param($s) $av = $s.Tag.Aviso; Clear-AvBanners; if ($av.Link) { Invoke-AvAcao $av } else { Open-AvPainel } })
+    # entra subindo, um pouco menor e desfocado
+    $tt.Y = 60; $sc.ScaleX = 0.97; $sc.ScaleY = 0.97; $b.Opacity = 0; $bl.Radius = 2
+    [void]$gdBanners.Children.Add($b); $script:Banners.Insert(0, $b)
+    while ($script:Banners.Count -gt 4) { $v = $script:Banners[$script:Banners.Count - 1]; $script:Banners.RemoveAt($script:Banners.Count - 1); $gdBanners.Children.Remove($v) }
+    Update-Banners ([bool]$script:BanSobre)
+    $script:BanUltimo = Get-Date
+}
+function Clear-AvBanners {
+    foreach ($b in @($script:Banners)) {
+        Set-BannerPos $b 3 $false 250
+    }
+    $velhos = @($script:Banners); $script:Banners.Clear()
+    $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(300); $tm.Tag = $velhos
+    $tm.Add_Tick({ param($s) $s.Stop(); foreach ($v in @($s.Tag)) { try { $gdBanners.Children.Remove($v) } catch {} } }); $tm.Start()
+}
+# depois de ~6 s sem o mouse em cima, os avisos saem do canto (continuam no sino)
+function Watch-Banners {
+    if (-not $script:Banners.Count) { return }
+    if ($script:BanSobre) { $script:BanAberto = $true; return }
+    if ($script:BanAberto) {
+        if ($script:BanSaiu -and ((Get-Date) - $script:BanSaiu).TotalMilliseconds -ge 150) { $script:BanAberto = $false; Update-Banners $false; $script:BanUltimo = Get-Date }
+        return
+    }
+    if ($script:BanUltimo -and ((Get-Date) - $script:BanUltimo).TotalSeconds -ge 6) { Clear-AvBanners }
+}
+Update-AvSino $false
+
 # ================================================================= LAYOUT WINDOWS 11
 $NavDef = @(
     @('INÍCIO', @(@('pPainel', 'E80F', 'Painel'), @('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))),
@@ -9105,7 +9417,9 @@ function Update-NavBadges {
 $script:BadgeTimer = New-Object Windows.Threading.DispatcherTimer; $script:BadgeTimer.Interval = [TimeSpan]::FromSeconds(3)
 $script:BadgeTimer.Add_Tick({ try { Update-NavBadges } catch {} }); $script:BadgeTimer.Start()
 function Set-NavCollapsed([bool]$c) {
-    $colNav.Width = if ($c) { [Windows.GridLength]::new($(if ($script:Vidro) { 86 } else { 64 })) } else { [Windows.GridLength]::new(264) }
+    $colNav.Width = if ($c) { [Windows.GridLength]::new($(if ($script:Vidro) { 96 } else { 76 })) } else { [Windows.GridLength]::new(264) }
+    # recolhido: sem a barra de rolagem (ela comia o espaço dos ícones); a rodinha do mouse continua rolando
+    [Windows.Controls.ScrollViewer]::SetVerticalScrollBarVisibility($Nav, $(if ($c) { 'Hidden' } else { 'Auto' }))
     $vis = if ($c) { 'Collapsed' } else { 'Visible' }
     foreach ($t in $script:NavTexts) { $t.Visibility = $vis }
     foreach ($li in $script:NavFilhos) { $li.Margin = if ($c) { '0,1,0,1' } else { '30,1,8,1' } }
@@ -10399,7 +10713,10 @@ $script:Tray.Add_MouseDoubleClick({ Show-Odin })
 $script:Tray.Add_BalloonTipClicked({ if ($script:BalloonAcao) { $a = $script:BalloonAcao; $script:BalloonAcao = $null; & $a } })
 $script:Tray.Add_BalloonTipClosed({ $script:BalloonAcao = $null })
 $script:Tray.Visible = $true
-function Notify([string]$title, [string]$text, [string]$kind = 'Info') { $script:BalloonAcao = $null; try { $script:Tray.ShowBalloonTip(6000, $title, $text, $kind) } catch {} }
+function Notify([string]$title, [string]$text, [string]$kind = 'Info', [switch]$SoBalao) {
+    # vai para o sino; com a janela à vista aparece no canto do ROdin em vez do balão do Windows
+    if (-not $SoBalao -and (Get-Command Add-Aviso -EA SilentlyContinue)) { try { if (Add-Aviso $title $text) { return } } catch {} }
+    $script:BalloonAcao = $null; try { $script:Tray.ShowBalloonTip(6000, $title, $text, $kind) } catch {} }
 
 # Alertas de temperatura + dica na bandeja
 $script:Hot = @{ Gpu = 0; Cpu = 0; LastGpu = [datetime]::MinValue; LastCpu = [datetime]::MinValue }
@@ -10897,7 +11214,8 @@ $jobUpdate = {
     $r = Invoke-RestMethod "https://api.github.com/repos/$($Arg.Repo)/releases/latest" -Headers @{ 'User-Agent' = 'Odin'; 'Accept' = 'application/vnd.github+json' } -UseBasicParsing
     $ver = ("$($r.tag_name)" -replace '^[vV]', '')
     $asset = @($r.assets | Where-Object { $_.name -like '*.zip' }) + @($r.assets | Where-Object { $_.name -like '*.exe' }) | Select-Object -First 1
-    Send 'Update' @{ Ver = $ver; Url = "$($asset.browser_download_url)"; Page = "$($r.html_url)"; Notes = "$($r.body)"; Manual = $Arg.Manual }
+    $sha = @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256" }) | Select-Object -First 1
+    Send 'Update' @{ Ver = $ver; Url = "$($asset.browser_download_url)"; Sha = "$($sha.browser_download_url)"; Page = "$($r.html_url)"; Notes = "$($r.body)"; Manual = $Arg.Manual }
 }
 function Check-Update([bool]$manual) {
     if (-not $RepoOk) { if ($manual) { Log 'Atualizações: o repositório do GitHub ainda não foi configurado ($OdinRepo no início do Odin.ps1).' }; return }
@@ -11032,7 +11350,7 @@ function Find-UpdDownloads {
         $rUpdBanner.Text = "  Nova versão do ROdin pronta: $($vz.Ver). Encontrada em Downloads ($($z.Name), $qt)$resumo"
         $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'
         $tUpd.Text = "Versão $($vz.Ver) pronta para instalar ($($z.Name), em Downloads)."; Update-UpdCartao
-        Notify 'Atualização do ROdin' "A versão $($vz.Ver) está pronta para instalar."
+        if (-not (Add-Aviso "ROdin $($vz.Ver) pronto para instalar" 'achado em Downloads' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($vz.Ver) está pronta para instalar." -SoBalao }
         return
     }
 }
@@ -11076,7 +11394,7 @@ function Install-UpdInfo([switch]$SemPerguntar) {
         if (-not (Test-Path -LiteralPath $u.File)) { Show-Aviso 'O arquivo da atualização não está mais lá.' 'Atualização'; $bdUpdate.Visibility = 'Collapsed'; $script:UpdInfo = $null; return }
         if (-not $SemPerguntar -and -not (Confirm "Instalar a versão $($u.Ver) agora? O ROdin fecha, guarda a versão atual ($OdinVersion) e abre de novo sozinho." -Titulo 'Atualizar o ROdin' -Botao 'Instalar e reabrir')) { return }
         Start-AtualizacaoZip $u.File $u.Ver ([bool]$u.Apagar) $null
-    } else { Install-Update $u.Url }
+    } else { Install-Update $u.Url $u.Sha }
 }
 function Restore-VersaoAnterior {
     $aj = Join-Path $script:UpdBak 'anterior.json'; if (-not (Test-Path -LiteralPath $aj)) { return }
@@ -11105,17 +11423,29 @@ function Show-ResultadoAtualizacao {
 $script:UpdTimer = New-Object Windows.Threading.DispatcherTimer; $script:UpdTimer.Interval = [TimeSpan]::FromSeconds(30)
 $script:UpdTimer.Add_Tick({ try { Find-UpdDownloads } catch {} })
 
-function Install-Update($url) {
+function Install-Update($url, $sha) {
     if (-not $url) { Log 'Esta versão não tem arquivo para download; abra a página da versão.'; return }
     if (-not (Confirm "Baixar e instalar a nova versão do ROdin agora? O ROdin vai fechar e abrir de novo sozinho.")) { return }
     Start-Task 'Baixar atualização' {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $tmp = Join-Path $env:TEMP ('odin-upd-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-        $file = Join-Path $tmp ([Uri]$Arg).Segments[-1]
-        Invoke-WebRequest $Arg -OutFile $file -UseBasicParsing
+        $file = Join-Path $tmp ([Uri]$Arg.Url).Segments[-1]
+        Invoke-WebRequest $Arg.Url -OutFile $file -UseBasicParsing
+        # confere a "impressão digital" (SHA-256) publicada junto na versão: se não bater, não instala
+        if ($Arg.Sha) {
+            $esperado = ''; try { $esperado = ("$((Invoke-WebRequest $Arg.Sha -UseBasicParsing).Content)".Trim() -split '\s+')[0].ToUpper() } catch {}
+            $obtido = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpper()
+            if (-not $esperado -or $esperado -ne $obtido) {
+                Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
+                Send 'UpdateErro' $(if ($esperado) { "O arquivo baixado não bate com a impressão digital publicada (SHA-256). Por segurança, a atualização não foi instalada. Tente de novo mais tarde." } else { "Não consegui ler a impressão digital (SHA-256) da versão. Por segurança, a atualização não foi instalada. Tente de novo mais tarde." })
+                return
+            }
+            Log "Atualização conferida (SHA-256 ok)."
+        }
         Send 'UpdateReady' @{ File = $file; Dir = $tmp }
-    } $url
+    } @{ Url = $url; Sha = $sha }
 }
+$Handlers['UpdateErro'] = { param($v) Log "Atualização: $v"; Show-Aviso $v 'Atualização do ROdin' }
 function Apply-Update($v) {
     if ($v.File -like '*.zip') { Start-AtualizacaoZip $v.File $(if ($script:UpdInfo) { "$($script:UpdInfo.Ver)" } else { '' }) $false $v.Dir; return }
     $app = Split-Path $PSCommandPath
@@ -11201,7 +11531,7 @@ $HandlersBase = @{
             $script:UpdInfo = $v
             $rUpdBanner.Text = "  Nova versão do ROdin disponível: $($v.Ver) (você tem a $OdinVersion)."
             $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'; $tUpd.Text = "Versão $($v.Ver) disponível."
-            Notify 'Atualização do ROdin' "A versão $($v.Ver) está disponível."
+            if (-not (Add-Aviso "ROdin $($v.Ver) disponível" 'nova versão no GitHub' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($v.Ver) está disponível." -SoBalao }
         } elseif ($v.Manual) { $tUpd.Text = "Você já tem a versão mais recente ($OdinVersion)." } }
     'UpdateReady' = { param($v) Apply-Update $v }
     'MfList'      = { param($v) $lvMf.ItemsSource = @($v.Rows); $txtMfPath.Text = $v.Path }
@@ -11476,7 +11806,9 @@ $timer.Add_Tick({
     }
     $script:tick++
     Invoke-Etapa 'Arrastar arquivos' { Check-Drop }
+    Invoke-Etapa 'Avisos no canto' { Watch-Banners }
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
+    elseif ($script:PreCarregado -and $script:PreMontar.Count -and $script:tick % 3 -eq 0) { Invoke-Etapa 'Pré-montar páginas' { Invoke-PreMontar } }
     if ($script:tick % 10 -eq 5) { Invoke-Etapa 'Conta de luz' { Add-Energia; if ($pLuz.Visibility -eq 'Visible') { if ($script:tick % 60 -eq 5) { Show-Luz } else { Show-LuzAgora } } } }
     if ($script:tick % 2 -eq 0) { Invoke-Etapa 'Painel' { Update-Painel }; Invoke-Etapa 'Gráficos e alertas' { Update-Extras }; Invoke-Etapa 'Pendrive conectado' { Check-Usb } }
     if ($script:tick % 10 -eq 0) { Invoke-Etapa 'Modo Partida' { Watch-Partida; Watch-AutoPartida }; Invoke-Etapa 'Jogos' { Watch-Jogos } }
@@ -11795,7 +12127,7 @@ $win.Add_Closing({
     param($s, $e)
     if (-not $script:SairDeVez -and $script:Cfg.Bandeja) {
         $e.Cancel = $true; $win.Hide()
-        if (-not $script:AvisouBandeja) { $script:AvisouBandeja = $true; Notify 'O ROdin continua rodando' 'Ele está na bandeja, perto do relógio. Botão direito no ícone para sair.' }
+        if (-not $script:Cfg.AvisouBandeja) { $script:Cfg.AvisouBandeja = $true; Save-Cfg; Notify 'O ROdin continua rodando aqui' 'Ele fica perto do relógio, de olho na temperatura, na luz e nas atualizações. Para fechar de vez: botão direito no ícone > Sair do ROdin.' -SoBalao }
         return
     }
     try { [OdinNative.Speed]::Stop() } catch {}
