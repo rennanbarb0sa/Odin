@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.13 (17/12/2026)
+
+- Corrigido: com "Iniciar com o Windows" ligado, o PC podia abrir um PowerShell vazio quando o ROdin tinha mudado de pasta
+- Ao abrir, o ROdin confere as tarefas agendadas dele e corrige as que apontam para uma pasta que não existe mais
+- As tarefas agora abrem pelo ROdin.exe, sem janela preta; sem o .exe, o PowerShell fecha sozinho se algo der errado
+
 ## 1.2.12 (15/12/2026)
 
 - Central de avisos: sino na barra de cima com contador, lista separada por PC, Aparelhos e ROdin, e botões para resolver

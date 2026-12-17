@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.12'
+$OdinVersion = '1.2.13'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -10637,12 +10637,22 @@ foreach ($kv in @(@('Bandeja', $false), @('IniciarWin', $false), @('AlertaTemp',
 }
 
 # ================================================================= TAREFAS AGENDADAS DO ODIN
+# A tarefa abre pelo ROdin.exe quando ele existe (sem janela preta). Sem ele, usa o PowerShell com
+# -NonInteractive: se o Odin.ps1 sumir, o PowerShell fecha em vez de ficar com o prompt aberto.
+function Get-OdinTaskAction([string]$sw) {
+    $exe = Join-Path $OdinDir 'ROdin.exe'
+    if (Test-Path -LiteralPath $exe) {
+        if ($sw) { return New-ScheduledTaskAction -Execute $exe -Argument $sw -WorkingDirectory $OdinDir }
+        return New-ScheduledTaskAction -Execute $exe -WorkingDirectory $OdinDir
+    }
+    New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ("-NoLogo -NonInteractive -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`" $sw").Trim() -WorkingDirectory $OdinDir
+}
 function Set-OdinTask([string]$name, [string]$arg, $trigger, [bool]$on) {
     $tn = "Odin - $name"
     try {
         Unregister-ScheduledTask -TaskName $tn -Confirm:$false -EA SilentlyContinue
         if (-not $on) { Log "Tarefa removida: $tn"; return $true }
-        $act = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`" $arg"
+        $act = Get-OdinTaskAction $arg
         $pr = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
         $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 3)
         if ($arg -eq '-Bandeja') { $set.ExecutionTimeLimit = 'PT0S' }
@@ -10651,6 +10661,38 @@ function Set-OdinTask([string]$name, [string]$arg, $trigger, [bool]$on) {
     } catch { Log "Não foi possível agendar ($tn): $($_.Exception.Message)"; $false }
 }
 function Test-OdinTask($name) { [bool](Get-ScheduledTask -TaskName "Odin - $name" -EA SilentlyContinue) }
+
+# Confere as tarefas do ROdin uma vez por abertura e corrige as que apontam para uma pasta que não existe
+# mais (ex.: ROdin movido ou trocado pelo instalador) ou que ainda usam o jeito antigo na mesma pasta.
+# Tarefas que apontam para outro ROdin que ainda existe não são mexidas.
+$jobTarefas = {
+    $exe = [string]$Arg.Exe; $ps1 = [string]$Arg.Ps1; $dir = [string]$Arg.Dir; $n = 0
+    $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    foreach ($t in @(Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { $_.TaskName -like 'Odin - *' -or $_.TaskName -like 'ROdin - *' })) {
+        $a = @($t.Actions)[0]; if (-not $a) { continue }
+        $ex = [string]$a.Execute; $ar = [string]$a.Arguments; $alvo = ''
+        if ($ex -like '*\ROdin.exe') { $alvo = $ex }
+        elseif ($ex -like '*powershell.exe' -and $ar -match '-File\s+"([^"]+)"') { $alvo = $matches[1] }
+        elseif ($ex -like '*powershell.exe' -and $ar -match '-File\s+(\S+)') { $alvo = $matches[1] }
+        if (-not $alvo -or $alvo -notmatch '(?i)(ROdin\.exe|Odin\.ps1)$') { continue }
+        $sw = ''; if ($ar -match '(?i)(^|\s)-(Bandeja|Monitor|Manutencao)(\s|$)') { $sw = '-' + $matches[2] }
+        if ($exe) { $novoEx = $exe; $novoAr = $sw } else { $novoEx = $psExe; $novoAr = ("-NoLogo -NonInteractive -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$ps1`" $sw").Trim() }
+        if ($ex -eq $novoEx -and $ar.Trim() -eq $novoAr) { continue }
+        $existe = Test-Path -LiteralPath $alvo
+        $mesma = ((Split-Path $alvo).TrimEnd('\')) -eq $dir.TrimEnd('\')
+        if ($existe -and -not $mesma) { Log "Tarefa $($t.TaskName) aponta para outro ROdin ($alvo); deixei como está."; continue }
+        try {
+            $na = if ($novoAr) { New-ScheduledTaskAction -Execute $novoEx -Argument $novoAr -WorkingDirectory $dir } else { New-ScheduledTaskAction -Execute $novoEx -WorkingDirectory $dir }
+            Set-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Action $na -EA Stop | Out-Null
+            $n++; Log "Tarefa corrigida: $($t.TaskName) (antes: $alvo)"
+        } catch { Log "Não consegui corrigir a tarefa $($t.TaskName): $($_.Exception.Message)" }
+    }
+    if ($n) { Send 'TarefasCorrigidas' $n }
+}
+$Handlers['TarefasCorrigidas'] = { param($v)
+    $q = [int]$v; $txt = if ($q -eq 1) { '1 tarefa do ROdin apontava para uma pasta antiga e foi corrigida.' } else { "$q tarefas do ROdin apontavam para uma pasta antiga e foram corrigidas." }
+    [void](Add-Aviso 'Tarefas corrigidas' "$txt Iniciar com o Windows e as rotinas agendadas voltam a funcionar.")
+}
 
 # ================================================================= BANDEJA DO WINDOWS
 $script:Tray = New-Object System.Windows.Forms.NotifyIcon
@@ -11808,6 +11850,7 @@ $timer.Add_Tick({
     Invoke-Etapa 'Arrastar arquivos' { Check-Drop }
     Invoke-Etapa 'Avisos no canto' { Watch-Banners }
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
+    if (-not $script:TarefasConferidas -and $script:tick -ge 40 -and -not $script:Portatil) { $script:TarefasConferidas = $true; Start-Task 'Conferir tarefas do ROdin' $jobTarefas @{ Exe = $(if (Test-Path -LiteralPath (Join-Path $OdinDir 'ROdin.exe')) { Join-Path $OdinDir 'ROdin.exe' } else { '' }); Ps1 = $PSCommandPath; Dir = $OdinDir } }
     elseif ($script:PreCarregado -and $script:PreMontar.Count -and $script:tick % 3 -eq 0) { Invoke-Etapa 'Pré-montar páginas' { Invoke-PreMontar } }
     if ($script:tick % 10 -eq 5) { Invoke-Etapa 'Conta de luz' { Add-Energia; if ($pLuz.Visibility -eq 'Visible') { if ($script:tick % 60 -eq 5) { Show-Luz } else { Show-LuzAgora } } } }
     if ($script:tick % 2 -eq 0) { Invoke-Etapa 'Painel' { Update-Painel }; Invoke-Etapa 'Gráficos e alertas' { Update-Extras }; Invoke-Etapa 'Pendrive conectado' { Check-Usb } }
