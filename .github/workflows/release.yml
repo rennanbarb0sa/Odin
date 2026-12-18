@@ -36,6 +36,29 @@ jobs:
           else { "publicar=true" >> $env:GITHUB_OUTPUT }
           $global:LASTEXITCODE = 0
 
+      # Prova de fora antes de publicar: o Windows PowerShell 5.1 confere a sintaxe de todo o código
+      # e o WPF carrega o XAML da janela de verdade (com cores de teste no lugar dos marcadores).
+      - name: Conferir o código e a janela (PowerShell 5.1 + WPF)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: |
+          $erros = 0
+          foreach ($f in @('Odin.ps1') + @(Get-ChildItem modulos -Filter *.ps1 | ForEach-Object { $_.FullName })) {
+            $tk = $null; $er = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tk, [ref]$er)
+            foreach ($e in $er) { Write-Host "ERRO em $f linha $($e.Extent.StartLineNumber): $($e.Message)"; $erros++ }
+          }
+          if ($erros) { throw "$erros erro(s) de sintaxe." }
+          Write-Host 'Sintaxe ok.'
+          $txt = [IO.File]::ReadAllText((Resolve-Path 'Odin.ps1').Path)
+          $m = [regex]::Match($txt, "(?s)\`$xamlText = @'\r?\n(.*?)\r?\n'@")
+          if (-not $m.Success) { throw 'Não achei o XAML da janela.' }
+          $x = [regex]::Replace($m.Groups[1].Value, '__[A-Z0-9]+__', '#FF3366AA')
+          $ps = [powershell]::Create(); $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.Open(); $ps.Runspace = $rs
+          [void]$ps.AddScript({ param($x) Add-Type -AssemblyName PresentationFramework; $null = [Windows.Markup.XamlReader]::Parse($x); 'XAML ok' }).AddArgument($x)
+          $r = $ps.Invoke(); if ($ps.HadErrors -or "$r" -ne 'XAML ok') { $ps.Streams.Error | ForEach-Object { Write-Host $_ }; throw 'O XAML da janela não carregou.' }
+          Write-Host 'XAML da janela carregou no WPF.'
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

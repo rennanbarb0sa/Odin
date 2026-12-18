@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.15'
+$OdinVersion = '1.2.16'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2272,71 +2272,121 @@ $xamlText = @'
         <!-- ===================== ANDROID ===================== -->
         <ScrollViewer x:Name="pAndroid" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <TextBlock Text="Celular" Style="{StaticResource H1}"/>
-            <TextBlock Text="Diagnóstico, bateria, limpeza, bloatware e otimização pelo ADB. No celular: Opções do desenvolvedor &gt; Depuração USB ligada, conecte o cabo e toque em Permitir." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
+            <!-- Faixa de destaque (mesmo desenho no Celular e na TV) -->
+            <Border x:Name="bdMobHero" CornerRadius="16" BorderThickness="1" BorderBrush="#665CA8FF" Height="170" Margin="0,0,12,12" ClipToBounds="True">
+              <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FF0A286E" Offset="0"/><GradientStop Color="#FF06163C" Offset="0.5"/><GradientStop Color="#FF1046B4" Offset="1"/></LinearGradientBrush></Border.Background>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Viewbox Grid.ColumnSpan="3" Stretch="Fill" IsHitTestVisible="False">
+                  <Canvas Width="1400" Height="170">
+                    <Path Data="M700,170 C900,120 1100,40 1400,20" StrokeThickness="2" Stroke="#805CC2FF"/>
+                    <Path Data="M820,170 C1000,140 1200,80 1400,70" StrokeThickness="1.2" Stroke="#4D5CC2FF"/>
+                  </Canvas>
+                </Viewbox>
+                <Image x:Name="imgMobHero" Height="164" Margin="6,0,0,0" Stretch="Uniform" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,16,0">
+                  <TextBlock Text="Seu celular sempre seguro!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="Faça backup, gerencie seus dados e mantenha tudo sincronizado entre seu smartphone e o computador." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <Grid Grid.Column="2" Margin="0,14,24,14" MinWidth="190">
+                  <Border x:Name="bdMobHeroChip" VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="10" Padding="9,2" Background="#1F22C55E" BorderBrush="#5922C55E" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal"><Ellipse x:Name="elMobHeroChip" Width="7" Height="7" Fill="#FF22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock x:Name="tMobHeroChip" Text="Nenhum celular conectado" FontSize="12" Foreground="#FF4ADE80"/></StackPanel>
+                  </Border>
+                  <Button x:Name="btnMobSaibaMais" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="22,10" FontSize="15" Margin="0,24,0,0" ToolTip="Como ligar a Depuração USB e conectar o celular">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Saiba mais"/></StackPanel>
+                  </Button>
+                </Grid>
+              </Grid>
+            </Border>
             <WrapPanel x:Name="wpMobAbas" Margin="0,0,0,12"/>
-            <UniformGrid x:Name="ugMobVisao" Columns="4" Margin="0,0,12,4"/>
+            <UniformGrid x:Name="ugMobVisao" Columns="4" Margin="0,0,0,0"/>
             <Border x:Name="bdMobAvisos" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                   <Button x:Name="btnMobAvisosDeNovo" DockPanel.Dock="Right" Content="Procurar de novo" Style="{StaticResource Ghost}"/>
-                  <TextBlock x:Name="tMobAvisosTit" Text="Avisos do celular" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                  <Image x:Name="imgMobNuvem" Width="30" Height="26" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="tMobAvisosTit" Text="Avisos do celular" Style="{StaticResource H2}" FontSize="19" Margin="0" VerticalAlignment="Center"/>
                 </DockPanel>
                 <StackPanel x:Name="spMobAvisos"><TextBlock Text="Os avisos aparecem quando um celular estiver conectado: fotos sem backup, mídias repetidas e apps sem uso." Style="{StaticResource Sub}" TextWrapping="Wrap"/></StackPanel>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
-              <StackPanel>
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="btnAdbBaixar" Content="Baixar ADB (Google)" Style="{StaticResource Ghost}"/>
-                    <Button x:Name="btnAdbProcurar" Content="Procurar celulares"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Text="Conexão" Style="{StaticResource H2}"/>
-                    <TextBlock x:Name="tAdbStatus" Text="ADB: verificando..." Style="{StaticResource Sub}" FontSize="12"/>
-                  </StackPanel>
-                </DockPanel>
-                <TextBlock Text="Celulares conectados" Style="{StaticResource Sub}" FontSize="12" Margin="0,10,0,4"/>
-                <StackPanel x:Name="spMobDevs"/>
-                <ComboBox x:Name="cbDev" Visibility="Collapsed"/>
-                <TextBlock x:Name="tMobDevsNota" Style="{StaticResource Sub}" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
-              </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="Conectar sem cabo (Android 11 ou mais novo)" Style="{StaticResource H2}"/>
+            <Grid x:Name="gdMobBase">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}">
+                <StackPanel VerticalAlignment="Center">
+                  <Image x:Name="imgMobDev" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                  <TextBlock x:Name="tMobDevEstado" Text="Nenhum celular" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
+                  <TextBlock x:Name="tMobDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="tMobDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                  <Button x:Name="btnMobDesconectar" Content="Procurar celulares" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <Button x:Name="btnAdbBaixar" Content="Baixar ADB (Google)" Style="{StaticResource Ghost}"/>
+                      <Button x:Name="btnAdbProcurar" Content="Procurar celulares"/>
+                    </StackPanel>
+                    <Border x:Name="bdMobConIc" Width="44" Height="44" CornerRadius="22" BorderThickness="2" BorderBrush="#9A9AA5" Margin="0,0,14,8" VerticalAlignment="Center">
+                      <TextBlock x:Name="tMobConIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="18" Foreground="#9A9AA5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                      <TextBlock Text="Conexão" Style="{StaticResource H2}" Margin="0"/>
+                      <TextBlock x:Name="tAdbStatus" Text="ADB: verificando..." Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <StackPanel x:Name="spMobDevs" Margin="0,4,0,0"/>
+                  <ComboBox x:Name="cbDev" Visibility="Collapsed"/>
+                  <TextBlock x:Name="tMobDevsNota" Style="{StaticResource Sub}" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                  <Border Height="1" Background="#2E2E34" Margin="0,12,0,14"/>
+                  <TextBlock Text="Conectar sem cabo (Android 11 ou mais novo)" Style="{StaticResource H2}"/>
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Border Background="#26262B" CornerRadius="10" Padding="12,10" Margin="0,0,6,0">
-                    <StackPanel>
-                      <TextBlock FontWeight="SemiBold" FontSize="14"><Run Text="Passo 1  " Foreground="__ACC__"/><Run Text="Parear (só na primeira vez)"/></TextBlock>
-                      <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,8" Text="No celular: Opções do desenvolvedor › Depuração por Wi-Fi › Parear com código. Copie os dois campos da janela que abrir."/>
-                      <WrapPanel>
-                        <TextBlock Text="IP:porta de pareamento" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
-                        <TextBox x:Name="txtPairIp" Width="160" Margin="0,0,8,8"/>
-                        <TextBlock Text="Código" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
-                        <TextBox x:Name="txtWifiCode" Width="80" Margin="0,0,8,8"/>
-                        <Button x:Name="btnPair" Content="Parear"/>
-                      </WrapPanel>
-                      <TextBlock x:Name="tPairRes" FontSize="12.5" TextWrapping="Wrap"/>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Border Background="#1E1E22" CornerRadius="12" Padding="14,12" Margin="0,0,6,0">
+                      <StackPanel>
+                        <TextBlock FontWeight="SemiBold" FontSize="14"><Run Text="Passo 1  " Foreground="__ACC__"/><Run Text="Parear (só na primeira vez)"/></TextBlock>
+                        <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,8" Text="No celular: Opções do desenvolvedor › Depuração por Wi-Fi › Parear com código. Copie os dois campos da janela que abrir."/>
+                        <WrapPanel>
+                          <TextBlock Text="IP:porta de pareamento" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
+                          <TextBox x:Name="txtPairIp" Width="160" Margin="0,0,8,8"/>
+                          <TextBlock Text="Código" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
+                          <TextBox x:Name="txtWifiCode" Width="80" Margin="0,0,8,8"/>
+                          <Button x:Name="btnPair" Content="Parear"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="tPairRes" FontSize="12.5" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="#1E1E22" CornerRadius="12" Padding="14,12" Margin="6,0,0,0">
+                      <StackPanel>
+                        <TextBlock FontWeight="SemiBold" FontSize="14"><Run Text="Passo 2  " Foreground="__ACC__"/><Run Text="Conectar"/></TextBlock>
+                        <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,8" Text="O ROdin acha a porta sozinho depois de parear. Se não achar, copie o Endereço IP e porta da tela principal da Depuração por Wi-Fi (é outra porta, diferente da do pareamento)."/>
+                        <WrapPanel>
+                          <TextBlock Text="IP:porta" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
+                          <TextBox x:Name="txtWifiIp" Width="160" Margin="0,0,8,8"/>
+                          <Button x:Name="btnConnect" Content="Conectar"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="tConnRes" FontSize="12.5" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Instalar APK" Style="{StaticResource H2}" Margin="0,0,0,2"/>
+                  <TextBlock Text="Arquivo do PC para o celular" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
+                  <Grid>
+                    <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                    <StackPanel Margin="18,20">
+                      <TextBlock Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
+                      <TextBlock Text="Arraste arquivos APK para a janela&#x0a;ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
+                      <Button x:Name="btnApk" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
                     </StackPanel>
-                  </Border>
-                  <Border Grid.Column="1" Background="#26262B" CornerRadius="10" Padding="12,10" Margin="6,0,0,0">
-                    <StackPanel>
-                      <TextBlock FontWeight="SemiBold" FontSize="14"><Run Text="Passo 2  " Foreground="__ACC__"/><Run Text="Conectar"/></TextBlock>
-                      <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,8" Text="O ROdin acha a porta sozinho depois de parear. Se não achar, copie o Endereço IP e porta da tela principal da Depuração por Wi-Fi (é outra porta, diferente da do pareamento)."/>
-                      <WrapPanel>
-                        <TextBlock Text="IP:porta" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
-                        <TextBox x:Name="txtWifiIp" Width="160" Margin="0,0,8,8"/>
-                        <Button x:Name="btnConnect" Content="Conectar"/>
-                      </WrapPanel>
-                      <TextBlock x:Name="tConnRes" FontSize="12.5" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-                </Grid>
-              </StackPanel>
-            </Border>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </Grid>
             <Grid x:Name="gdMobGeral">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}">
@@ -2408,7 +2458,6 @@ $xamlText = @'
               </StackPanel>
             </Grid>
             <Grid x:Name="gdMobBackup">
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock Text="Backup de fotos e WhatsApp" Style="{StaticResource H2}"/>
@@ -2417,15 +2466,6 @@ $xamlText = @'
                   <CheckBox x:Name="mWhats" Content="Mídias do WhatsApp (fotos, vídeos, áudios, documentos)" IsChecked="True"/>
                   <TextBlock Text="Copia só o que ainda não está no PC. As conversas do WhatsApp ficam no backup do Google Drive do próprio app." Style="{StaticResource Sub}" FontSize="11" Margin="0,4,0,8"/>
                   <Button x:Name="btnMobBackup" Content="Copiar para o PC" HorizontalAlignment="Left"/>
-                </StackPanel>
-              </Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}">
-                <StackPanel>
-                  <TextBlock Text="Instalar APK" Style="{StaticResource H2}"/>
-                  <Border Background="#26000000" BorderBrush="#17FFFFFF" BorderThickness="2" CornerRadius="8" Height="84" Margin="0,0,0,8">
-                    <TextBlock Text="Arraste arquivos .apk para a janela do ROdin&#x0a;(com esta aba aberta)" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}"/>
-                  </Border>
-                  <Button x:Name="btnApk" Content="Escolher APK" HorizontalAlignment="Left"/>
                 </StackPanel>
               </Border>
             </Grid>
@@ -2488,6 +2528,19 @@ $xamlText = @'
                   </GridView></ListView.View>
                 </ListView>
               </StackPanel>
+            </Border>
+            <Border x:Name="bdMobRodape" Background="#1E1E22" BorderBrush="#26262C" BorderThickness="1" CornerRadius="14" Padding="16,6" Margin="0,0,12,12">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button x:Name="btnMobRodDiag" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Diagnóstico"/></StackPanel></Button>
+                  <Button x:Name="btnMobRodLimpeza" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Limpeza"/></StackPanel></Button>
+                  <Button x:Name="btnMobRodMais" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="Mais opções"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock x:Name="tMobRodIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" Foreground="#6CCB5F" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="tMobRodape" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
+                </StackPanel>
+              </DockPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>
@@ -3145,29 +3198,73 @@ $xamlText = @'
         <!-- ===================== ODIN TV ===================== -->
         <ScrollViewer x:Name="pTv" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <TextBlock Text="TV" Style="{StaticResource H1}"/>
-            <DockPanel Margin="0,0,0,12">
-              <Button x:Name="btnTvComoAtivar" DockPanel.Dock="Right" Content="Como ativar na TV" Style="{StaticResource Ghost}" Margin="0"/>
-              <TextBlock Text="Controle, diagnóstico, limpeza e apps da sua Android TV / Google TV pela rede." Style="{StaticResource Sub}" VerticalAlignment="Center"/>
-            </DockPanel>
+            <!-- Faixa de destaque (mesmo desenho no Celular e na TV) -->
+            <Border x:Name="bdTvHero" CornerRadius="16" BorderThickness="1" BorderBrush="#665CA8FF" Height="170" Margin="0,0,12,12" ClipToBounds="True">
+              <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FF0A286E" Offset="0"/><GradientStop Color="#FF06163C" Offset="0.5"/><GradientStop Color="#FF1046B4" Offset="1"/></LinearGradientBrush></Border.Background>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Viewbox Grid.ColumnSpan="3" Stretch="Fill" IsHitTestVisible="False">
+                  <Canvas Width="1400" Height="170">
+                    <Path Data="M700,170 C900,120 1100,40 1400,20" StrokeThickness="2" Stroke="#805CC2FF"/>
+                    <Path Data="M820,170 C1000,140 1200,80 1400,70" StrokeThickness="1.2" Stroke="#4D5CC2FF"/>
+                  </Canvas>
+                </Viewbox>
+                <Image x:Name="imgTvHero" Height="164" Margin="6,0,0,0" Stretch="Uniform" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,16,0">
+                  <TextBlock Text="Sua TV sempre conectada!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="Controle, transmita, faça diagnóstico e gerencie apps da sua Android TV / Google TV pela rede." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <Grid Grid.Column="2" Margin="0,14,24,14" MinWidth="190">
+                  <Border x:Name="bdTvHeroChip" VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="10" Padding="9,2" Background="#1F22C55E" BorderBrush="#5922C55E" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal"><Ellipse x:Name="elTvHeroChip" Width="7" Height="7" Fill="#FF22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock x:Name="tTvHeroChip" Text="TV não conectada" FontSize="12" Foreground="#FF4ADE80"/></StackPanel>
+                  </Border>
+                  <Button x:Name="btnTvComoAtivar" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="22,10" FontSize="15" Margin="0,24,0,0" ToolTip="Como ligar a depuração na TV">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Como ativar na TV"/></StackPanel>
+                  </Button>
+                </Grid>
+              </Grid>
+            </Border>
             <WrapPanel x:Name="wpTvAbas" Margin="0,0,0,12"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Conexão" Style="{StaticResource H2}"/>
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnTvProcurar" Style="{StaticResource Ghost}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Procurar TVs na rede"/></StackPanel></Button>
+                    <WrapPanel x:Name="wpTvUsadas" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <Border x:Name="bdTvConIc" Width="44" Height="44" CornerRadius="22" BorderThickness="2" BorderBrush="#9A9AA5" Margin="0,0,14,8" VerticalAlignment="Center">
+                    <TextBlock x:Name="tTvConIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="18" Foreground="#9A9AA5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                    <TextBlock Text="Conexão" Style="{StaticResource H2}" Margin="0"/>
+                    <TextBlock x:Name="tTvConSub" Text="TV não conectada." Style="{StaticResource Sub}" FontSize="12.5"/>
+                  </StackPanel>
+                </DockPanel>
+                <Border Height="1" Background="#2E2E34" Margin="0,8,0,14"/>
+                <TextBlock Text="Conectar à TV (Android TV / Google TV)" Style="{StaticResource H2}" FontSize="15"/>
                 <WrapPanel>
-                  <TextBlock Text="IP da TV" VerticalAlignment="Center" Margin="0,0,6,8"/>
-                  <TextBox x:Name="txtTvIp" Width="170" Margin="0,0,8,8" ToolTip="Ex.: 192.168.1.50 (veja em Configurações > Rede da TV)"/>
+                  <TextBlock Text="IP da TV" VerticalAlignment="Center" Margin="0,0,8,8" Style="{StaticResource Sub}"/>
+                  <TextBox x:Name="txtTvIp" Width="190" Margin="0,0,8,8" ToolTip="Ex.: 192.168.1.50 (veja em Configurações > Rede da TV)"/>
                   <Button x:Name="btnTvConnect" Content="Conectar"/>
-                  <TextBlock x:Name="tTvStatus" Text="Desconectada" VerticalAlignment="Center" Margin="4,0,0,8" Style="{StaticResource Sub}"/>
+                  <Border x:Name="bdTvStatusChip" CornerRadius="12" Padding="10,4" Margin="2,0,0,8" VerticalAlignment="Center" Background="#2C2C32" BorderBrush="#3A3A42" BorderThickness="1">
+                    <TextBlock x:Name="tTvStatus" Text="Desconectada" FontSize="12.5" Foreground="#9A9AA5"/>
+                  </Border>
                 </WrapPanel>
-                <WrapPanel>
-                  <Button x:Name="btnTvProcurar" Content="Procurar TVs na rede" Style="{StaticResource Ghost}"/>
-                  <WrapPanel x:Name="wpTvUsadas" VerticalAlignment="Center"/>
-                </WrapPanel>
-                <TextBlock Text="Na primeira vez, aceite o aviso &quot;Permitir depuração&quot; que aparece na TV. O ADB é o mesmo do Celular." Style="{StaticResource Sub}" FontSize="11"/>
+                <TextBlock Text="Na primeira vez, aceite o aviso &quot;Permitir depuração&quot; que aparece na TV. O ADB é o mesmo do Celular." Style="{StaticResource Sub}" FontSize="11.5"/>
               </StackPanel>
             </Border>
-            <Border x:Name="bdTvControle" Style="{StaticResource Card}">
+            <Grid x:Name="gdTvBase">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}">
+                <StackPanel VerticalAlignment="Center">
+                  <Image x:Name="imgTvDev" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                  <TextBlock x:Name="tTvDevEstado" Text="TV não conectada" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
+                  <TextBlock x:Name="tTvDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="tTvDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                  <Button x:Name="btnTvDesconectar" Content="Conectar" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+                </StackPanel>
+              </Border>
+            <Border x:Name="bdTvControle" Grid.Column="1" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Controle remoto" Style="{StaticResource H2}"/>
                 <Grid>
@@ -3204,11 +3301,14 @@ $xamlText = @'
                       <Button x:Name="btnRcSend" DockPanel.Dock="Right" Content="Digitar na TV" Margin="8,0,0,0"/>
                       <TextBox x:Name="txtRcText" ToolTip="Ex.: a senha do Wi-Fi ou uma busca no YouTube. Deixe o campo de texto aberto na TV antes."/>
                     </DockPanel>
-                    <TextBlock Text="Abrir na TV" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                    <TextBlock Text="Abrir na TV" FontWeight="SemiBold" Margin="0,12,0,6"/>
                     <WrapPanel x:Name="wpTvApps"/>
-                    <WrapPanel Margin="0,8,0,0">
-                      <Button x:Name="btnTvShot" Content="Print da tela" Style="{StaticResource Ghost}"/>
-                      <Button x:Name="btnTvEspelhar" Content="Ver a tela da TV no PC" Style="{StaticResource Ghost}"/>
+                    <TextBlock Text="Ações rápidas" FontWeight="SemiBold" Margin="0,8,0,6"/>
+                    <WrapPanel>
+                      <Button x:Name="btnTvShot" Style="{StaticResource Ghost}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE749;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Print da tela"/></StackPanel></Button>
+                      <Button x:Name="btnTvEspelhar" Style="{StaticResource Ghost}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Ver a tela da TV no PC"/></StackPanel></Button>
+                      <Button x:Name="btnTvTransmitir" Style="{StaticResource Ghost}" ToolTip="Envia vídeos, fotos, músicas ou APK do PC para a TV e abre"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Transmitir arquivo / APK"/></StackPanel></Button>
+                      <Button x:Name="btnTvLink" Style="{StaticResource Ghost}" ToolTip="Abre na TV o link escrito no campo acima (ou digita o texto)"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8D2;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Enviar texto/link"/></StackPanel></Button>
                       <Button x:Name="btnTvShotSalvar" Content="Abrir print" Style="{StaticResource Ghost}" Visibility="Collapsed"/>
                     </WrapPanel>
                     <Image x:Name="imgTvShot" MaxHeight="220" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
@@ -3217,6 +3317,22 @@ $xamlText = @'
                 </Grid>
               </StackPanel>
             </Border>
+              <Border Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Instalar APK" Style="{StaticResource H2}" Margin="0,0,0,2"/>
+                  <TextBlock Text="Enviar arquivo para a TV" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
+                  <Grid>
+                    <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                    <StackPanel Margin="18,20">
+                      <TextBlock Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
+                      <TextBlock Text="Arraste arquivos APK para a janela&#x0a;ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
+                      <Button x:Name="btnTvApk3" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
+                    </StackPanel>
+                  </Grid>
+                  <Button x:Name="btnTvEnviarArq" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="12.5" Content="Enviar arquivos (vídeos, fotos, músicas)"/>
+                </StackPanel>
+              </Border>
+            </Grid>
             <Grid x:Name="gdTvDiag">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}">
@@ -3302,6 +3418,19 @@ $xamlText = @'
                   </GridView></ListView.View>
                 </ListView>
               </StackPanel>
+            </Border>
+            <Border x:Name="bdTvRodape" Background="#1E1E22" BorderBrush="#26262C" BorderThickness="1" CornerRadius="14" Padding="16,6" Margin="0,0,12,12">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button x:Name="btnTvRodDiag" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Diagnóstico"/></StackPanel></Button>
+                  <Button x:Name="btnTvRodLimpeza" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Limpeza"/></StackPanel></Button>
+                  <Button x:Name="btnTvRodMais" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="Mais opções"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock x:Name="tTvRodIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" Foreground="#6CCB5F" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="tTvRodape" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
+                </StackPanel>
+              </DockPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>
@@ -3699,8 +3828,8 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
-        'pAndroid'       { if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' } }
-        'pTv'            { if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $bdTvControle), @('Diagnóstico e limpeza', $gdTvDiag), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
+        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' } }
+        'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', $gdTvDiag), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
         'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
         'pDrivers'       { if ($null -eq $lvDrvHist.ItemsSource) { Show-DrvHist } }
         'pReparo'        { if (-not $ugSeguranca.Children.Count -and -not $script:PreReparo) { Start-Task 'Segurança do PC' $jobSeguranca; Start-Task 'Listar pontos de restauração' $jobPontos }; $script:PreReparo = $true }
@@ -6528,8 +6657,75 @@ function Find-Adb {
 }
 function Set-AdbStatus {
     $Sync.Adb = Find-Adb
-    $tAdbStatus.Text = if ($Sync.Adb) { "ADB pronto: $($Sync.Adb)" } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
+    $tAdbStatus.Text = if ($Sync.Adb) { 'ADB pronto. Nenhum celular conectado.' } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
+    $tAdbStatus.ToolTip = if ($Sync.Adb) { "$($Sync.Adb)" } else { $null }
+    try { Update-MobDevCard } catch {}
 }
+# ---------------------------------------------------------------- Imagens das abas Celular e TV (modulos\Imagens.ps1, PNG em base64)
+function Get-RodinImg([string]$k) {
+    if (-not $script:RodinImgCache) { $script:RodinImgCache = @{} }
+    if ($script:RodinImgCache.ContainsKey($k)) { return $script:RodinImgCache[$k] }
+    if (-not $script:RodinImgB64) {
+        $script:RodinImgB64 = @{}
+        try {
+            $txt = [IO.File]::ReadAllText((Join-Path $OdinDir 'modulos\Imagens.ps1'))
+            foreach ($m in [regex]::Matches($txt, "'(\w+)' = '([A-Za-z0-9+/=]+)'")) { $script:RodinImgB64[$m.Groups[1].Value] = $m.Groups[2].Value }
+        } catch { Log "Imagens das abas: $($_.Exception.Message)" }
+    }
+    $bi = $null
+    try {
+        $b64 = $script:RodinImgB64[$k]
+        if ($b64) {
+            $ms = New-Object IO.MemoryStream(, [Convert]::FromBase64String($b64))
+            $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.CacheOption = 'OnLoad'; $bi.StreamSource = $ms; $bi.EndInit(); $bi.Freeze()
+        }
+    } catch { $bi = $null }
+    $script:RodinImgCache[$k] = $bi; $bi
+}
+function New-ImgTile([string]$k, [int]$w, [int]$h) {
+    $im = New-Object Windows.Controls.Image; $im.Width = $w; $im.Height = $h; $im.Stretch = 'Uniform'; $im.Source = Get-RodinImg $k; $im
+}
+# anel de porcentagem (fundo + arco), usado no cartão de armazenamento
+function New-Anel([double]$pct, [int]$tam, [string]$cor) {
+    $g = New-Object Windows.Controls.Grid; $g.Width = $tam; $g.Height = $tam
+    $e = New-Object Windows.Shapes.Ellipse; $e.Stroke = Brush '#2E2E34'; $e.StrokeThickness = 6; [void]$g.Children.Add($e)
+    $p = [Math]::Max(0.001, [Math]::Min(0.999, $pct / 100)); $r = ($tam - 6) / 2.0; $c = $tam / 2.0
+    $ang = $p * 2 * [Math]::PI
+    $fig = New-Object Windows.Media.PathFigure; $fig.StartPoint = New-Object Windows.Point($c, ($c - $r))
+    $arc = New-Object Windows.Media.ArcSegment((New-Object Windows.Point(($c + $r * [Math]::Sin($ang)), ($c - $r * [Math]::Cos($ang)))), (New-Object Windows.Size($r, $r)), 0, ($p -gt 0.5), 'Clockwise', $true)
+    [void]$fig.Segments.Add($arc); $geo = New-Object Windows.Media.PathGeometry; [void]$geo.Figures.Add($fig)
+    $pa = New-Object Windows.Shapes.Path; $pa.Data = $geo; $pa.Stroke = Brush $cor; $pa.StrokeThickness = 6; $pa.StrokeStartLineCap = 'Round'; $pa.StrokeEndLineCap = 'Round'
+    [void]$g.Children.Add($pa); $g
+}
+# cartão "Conectado", selo da faixa e rodapé da aba Celular
+function Update-MobDevCard {
+    $d = $script:MobAlvo; $v = $script:MobVisaoUlt
+    if ($d) {
+        $tMobDevEstado.Text = 'Conectado'; $tMobDevEstado.Foreground = Brush '#6CCB5F'; $imgMobDev.Opacity = 1
+        $tMobDevNome.Text = "$($d.Nome)"
+        $sub = @(); if ($d.And) { $sub += "Android $($d.And)" }; if ($v -and $null -ne $v.Nv) { $sub += "bateria $($v.Nv)%" }
+        $tMobDevSub.Text = $sub -join ' · '
+        $btnMobDesconectar.Content = 'Desconectar'
+        $tMobHeroChip.Text = 'Dispositivo conectado'; $tMobHeroChip.Foreground = Brush '#FF4ADE80'; $elMobHeroChip.Fill = Brush '#FF22C55E'; $bdMobHeroChip.Background = Brush '#1F22C55E'; $bdMobHeroChip.BorderBrush = Brush '#5922C55E'
+        $bdMobConIc.BorderBrush = Brush '#6CCB5F'; $tMobConIc.Foreground = Brush '#6CCB5F'
+        $via = if ("$($d.Serial)" -match ':\d+$') { 'pelo Wi-Fi' } else { 'via cabo USB' }
+        $tAdbStatus.Text = "ADB pronto. Conectado $via.`nDispositivo: $($d.Nome)$(if ($d.And) { "  |  Android $($d.And)" })"
+    } else {
+        $tMobDevEstado.Text = 'Nenhum celular'; $tMobDevEstado.Foreground = Brush '#9A9AA5'; $imgMobDev.Opacity = 0.45
+        $tMobDevNome.Text = ''; $tMobDevSub.Text = 'Conecte pelo cabo USB ou sem cabo, nos passos ao lado.'
+        $btnMobDesconectar.Content = 'Procurar celulares'
+        $tMobHeroChip.Text = 'Nenhum celular conectado'; $tMobHeroChip.Foreground = Brush '#FFB7C8E4'; $elMobHeroChip.Fill = Brush '#FF8FA6C8'; $bdMobHeroChip.Background = Brush '#26B7C8E4'; $bdMobHeroChip.BorderBrush = Brush '#4DB7C8E4'
+        $bdMobConIc.BorderBrush = Brush '#9A9AA5'; $tMobConIc.Foreground = Brush '#9A9AA5'
+    }
+    if ($Sync.Adb) { $tMobRodIc.Text = [string][char]0xE73E; $tMobRodIc.Foreground = Brush '#6CCB5F'; $tMobRodape.Text = "Pronto para uso    |    Última verificação: $(Get-Date -Format 'HH:mm')" }
+    else { $tMobRodIc.Text = [string][char]0xE7BA; $tMobRodIc.Foreground = Brush '#F5B83D'; $tMobRodape.Text = 'Falta o ADB: clique em Baixar ADB (Google)' }
+}
+function Set-MobImagens {
+    if ($script:MobImgOk) { return }; $script:MobImgOk = $true
+    $imgMobHero.Source = Get-RodinImg 'celHero'; $imgMobNuvem.Source = Get-RodinImg 'icNuvem'; $imgMobDev.Source = Get-RodinImg 'celDev'
+    try { Update-MobDevCard } catch {}
+}
+function Invoke-Clique($b) { $b.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
 function Need-Device {
     if (-not $Sync.Adb) { Log 'Baixe o ADB primeiro.'; return $false }
     if (-not $Sync.Serial) { Log 'Nenhum celular selecionado. Clique em Procurar celulares.'; return $false }
@@ -6624,6 +6820,8 @@ function Show-MobDevs($devs, [int]$tvs) {
     if (-not $script:MobDevs.Count) { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Nenhum celular. Pelo cabo: ligue a Depuração USB e escolha "Transferência de arquivos". Sem cabo: use os passos abaixo.'; $t.Foreground = Brush '#9A9AA5'; $t.TextWrapping = 'Wrap'; [void]$spMobDevs.Children.Add($t); $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
     $tMobDevsNota.Text = if ($tvs) { 'A TV conectada não aparece aqui: ela fica em Dispositivos Android > TV.' } else { '' }
     if ($alvo) { $ix = [array]::IndexOf(@($script:MobDevs), $alvo); if ($cbDev.SelectedIndex -ne $ix) { $cbDev.SelectedIndex = $ix } } elseif ($script:MobDevs.Count) { $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
+    $script:MobAlvo = $alvo; if (-not $alvo) { $script:MobVisaoUlt = $null }
+    try { Update-MobDevCard } catch {}
 }
 $jobMobVisao = {
     $b = "$(A shell dumpsys battery)"; $nv = if ($b -match 'level: (\d+)') { [int]$matches[1] } else { $null }; $tp = if ($b -match 'temperature: (\d+)') { [int]$matches[1] / 10 } else { $null }
@@ -6645,19 +6843,31 @@ $Handlers['MobVisao'] = { param($v)
     try { Show-MobAvisos } catch {}
     if ($Sync.Serial -and $script:MobAvisosFeito -ne $Sync.Serial) { $script:MobAvisosFeito = $Sync.Serial; Start-MobAvisos }
     $ugMobVisao.Children.Clear()
+    try { Update-MobDevCard } catch {}
+    # Backup: parte das fotos da câmera que já está na pasta de backup
+    $bkPct = $null; if ($v.TemBk -and $v.Fotos) { $bkPct = [int][Math]::Round(100 * ($v.Fotos - [int]$v.SemBk) / [double]$v.Fotos) } elseif ($v.Fotos) { $bkPct = 0 }
+    $batOk = (-not $v.Sau -or $v.Sau -eq 'Boa') -and -not ($v.Tp -ge 42)
     $it = @(
-        @{ T = "$($v.Mod)"; V = "Android $($v.And)"; S = 'conectado'; Ok = $true; A = $null },
-        @{ T = 'Bateria'; V = $(if ($null -ne $v.Nv) { "$($v.Nv)%" } else { '—' }); S = (@($(if ($v.Sau) { "saúde $($v.Sau.ToLower())" }), $(if ($v.Ciclos) { "$($v.Ciclos) ciclos" }), $(if ($v.Tp) { "$($v.Tp) °C" }) | Where-Object { $_ }) -join ' · '); Ok = (-not $v.Sau -or $v.Sau -eq 'Boa') -and -not ($v.Tp -ge 42); A = $null },
-        @{ T = 'Armazenamento'; V = $(if ($v.Tot) { "$(Fmt $v.Av) livres" } else { '—' }); S = $(if ($v.Tot) { "de $(Fmt $v.Tot)" } else { '' }); Ok = (-not $v.Tot -or $v.Av / $v.Tot -ge 0.12); A = 'Limpeza' },
-        @{ T = 'Fotos na câmera'; V = "$($v.Fotos)"; S = $(if ($null -ne $v.SemBk) { if ($v.SemBk) { "$($v.SemBk) sem backup" } else { 'todas no backup' } } else { 'Backup copia só as novas' }); Ok = (-not $v.SemBk -or $v.SemBk -lt 50); A = 'Backup' })
+        @{ Ic = 'icCel'; T = 'Seu dispositivo'; V = "Android $($v.And)"; S = $(if ($batOk) { '● Conectado' } else { "▲ bateria: $(@($(if ($v.Sau) { "saúde $($v.Sau.ToLower())" }), $(if ($v.Tp) { "$($v.Tp) °C" }) | Where-Object { $_ }) -join ' · ')" }); Cor = $(if ($batOk) { '#6CCB5F' } else { '#F5B83D' }); A = $null; Tip = "$($v.Mod)$(if ($null -ne $v.Nv) { " · bateria $($v.Nv)%" })$(if ($v.Ciclos) { " · $($v.Ciclos) ciclos" })" },
+        @{ Ic = 'icBackup'; T = 'Backup'; V = $(if ($null -ne $bkPct) { "$bkPct%" } else { '—' }); S = $(if (-not $v.Fotos) { 'Sem fotos na câmera' } elseif (-not $v.TemBk) { 'Nenhum backup feito ainda' } else { "$($v.Fotos - [int]$v.SemBk) de $($v.Fotos) fotos no PC" }); Barra = $bkPct; A = 'Backup' },
+        @{ Ic = 'icDisco'; T = 'Armazenamento'; V = $(if ($v.Tot) { "$(Fmt $v.Av) livres" } else { '—' }); S = $(if ($v.Tot) { "de $(Fmt $v.Tot)" } else { '' }); Ok = (-not $v.Tot -or $v.Av / $v.Tot -ge 0.12); Anel = $(if ($v.Tot) { 100 * ($v.Tot - $v.Av) / [double]$v.Tot } else { $null }); A = 'Limpeza' },
+        @{ Ic = 'icFotos'; T = 'Fotos na câmera'; V = "$($v.Fotos)"; S = $(if ($null -ne $v.SemBk) { "Backup: $($v.SemBk) fotos novas" } else { 'Backup copia só as novas' }); Seta = $true; A = 'Backup' })
     foreach ($i in $it) {
-        $bd = New-Object Windows.Controls.Border; $bd.Background = Brush '#26262B'; $bd.CornerRadius = 10; $bd.Padding = '12,10'; $bd.Margin = '0,0,8,8'
-        if ($i.A) { $bd.Cursor = 'Hand'; $bd.Tag = $i.A; $bd.Add_MouseLeftButtonUp({ param($s) Set-SubAba $wpMobAbas $(if ($s.Tag -eq 'Limpeza') { 'Visão geral' } else { 'Backup' }) }) }
-        $sp = New-Object Windows.Controls.StackPanel
-        $a = New-Object Windows.Controls.TextBlock; $a.Text = $i.T; $a.FontSize = 12; $a.Foreground = Brush '#9A9AA5'; $a.TextTrimming = 'CharacterEllipsis'
-        $b = New-Object Windows.Controls.TextBlock; $b.Text = $(if ($i.Ok) { '' } else { '▲ ' }) + $i.V; $b.FontSize = 18; $b.FontWeight = 'SemiBold'; if (-not $i.Ok) { $b.Foreground = Brush '#F5B83D' }
-        $c = New-Object Windows.Controls.TextBlock; $c.Text = $i.S; $c.FontSize = 11.5; $c.Foreground = Brush '#9A9AA5'; $c.TextTrimming = 'CharacterEllipsis'
-        foreach ($x in @($a, $b, $c)) { [void]$sp.Children.Add($x) }; $bd.Child = $sp; [void]$ugMobVisao.Children.Add($bd) }
+        $bd = New-Object Windows.Controls.Border; $bd.Style = $win.FindResource('Card'); $bd.Padding = '16,14'
+        if ($i.Tip) { $bd.ToolTip = $i.Tip }
+        if ($i.A) { $bd.Cursor = 'Hand'; $bd.Tag = $i.A; $bd.Add_MouseLeftButtonUp({ param($s) if ($s.Tag -eq 'Limpeza') { Set-SubAba $wpMobAbas 'Visão geral'; try { $gdMobGeral.BringIntoView() } catch {} } else { Set-SubAba $wpMobAbas 'Backup' } }) }
+        $dp = New-Object Windows.Controls.DockPanel; $dp.LastChildFill = $true
+        $ic = New-ImgTile $i.Ic 58 58; $ic.Margin = '0,0,14,0'; $ic.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
+        if ($null -ne $i.Anel) { $an = New-Anel $i.Anel 56 $(if ($i.Ok) { $AccentHex } else { '#F5B83D' }); $an.Margin = '8,0,0,0'; $an.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($an, 'Right'); [void]$dp.Children.Add($an) }
+        if ($i.Seta) { $se = New-Object Windows.Controls.TextBlock; $se.Text = [string][char]0xE76C; $se.FontFamily = $win.FindResource('Icons'); $se.VerticalAlignment = 'Center'; $se.Margin = '8,0,0,0'; [Windows.Controls.DockPanel]::SetDock($se, 'Right'); [void]$dp.Children.Add($se) }
+        $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
+        $a = New-Object Windows.Controls.TextBlock; $a.Text = $i.T; $a.FontSize = 12.5; $a.Foreground = Brush '#9A9AA5'; $a.TextTrimming = 'CharacterEllipsis'
+        $b = New-Object Windows.Controls.TextBlock; $b.Text = $(if ($i.Ok -eq $false) { '▲ ' } else { '' }) + $i.V; $b.FontSize = 19; $b.FontWeight = 'SemiBold'; $b.TextTrimming = 'CharacterEllipsis'; if ($i.Ok -eq $false) { $b.Foreground = Brush '#F5B83D' }
+        [void]$sp.Children.Add($a); [void]$sp.Children.Add($b)
+        if ($null -ne $i.Barra) { $pb = New-Object Windows.Controls.ProgressBar; $pb.Minimum = 0; $pb.Maximum = 100; $pb.Value = $i.Barra; $pb.Height = 5; $pb.Margin = '0,5,0,3'; [void]$sp.Children.Add($pb) }
+        $c = New-Object Windows.Controls.TextBlock; $c.Text = $i.S; $c.FontSize = 12; $c.Foreground = $(if ($i.Cor) { Brush $i.Cor } else { Brush '#9A9AA5' }); $c.TextTrimming = 'CharacterEllipsis'
+        [void]$sp.Children.Add($c); [void]$dp.Children.Add($sp)
+        $bd.Child = $dp; [void]$ugMobVisao.Children.Add($bd) }
 }
 # ---------------------------------------------------------------- Avisos do celular: mídias repetidas, apps sem uso, fotos sem backup
 $jobMobAvisos = {
@@ -6732,17 +6942,23 @@ function Show-MobAvisos {
     $spMobAvisos.Children.Clear(); $n = 0
     $add = {
         param([string]$ic, [string]$txt, [string]$sub, [string]$bt, [scriptblock]$ac)
-        $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,0,0,10'
-        if ($bt) { $b = New-Object Windows.Controls.Button; $b.Content = $bt; $b.Style = $win.FindResource('Ghost'); $b.Margin = '10,0,0,0'; $b.VerticalAlignment = 'Center'; $b.Tag = $ac; $b.Add_Click({ param($x) try { & $x.Tag } catch { Write-ErroTela 'Avisos do celular' $_ } }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b) }
+        $lin = New-Object Windows.Controls.Border; $lin.Background = Brush '#1E1E22'; $lin.BorderBrush = Brush '#26262C'; $lin.BorderThickness = 1; $lin.CornerRadius = 12; $lin.Padding = '12,10'; $lin.Margin = '0,0,0,8'
+        $dp = New-Object Windows.Controls.DockPanel; $lin.Child = $dp
+        if ($bt) { $b = New-Object Windows.Controls.Button; $b.Content = $bt; $b.MinWidth = 120; if ($spMobAvisos.Children.Count) { $b.Style = $win.FindResource('Ghost') }; $b.Margin = '10,0,0,0'; $b.VerticalAlignment = 'Center'; $b.Tag = $ac; $b.Add_Click({ param($x) try { & $x.Tag } catch { Write-ErroTela 'Avisos do celular' $_ } }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b) }
         $sp = New-Object Windows.Controls.StackPanel
-        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = "$ic  $txt"; $t1.TextWrapping = 'Wrap'; $t1.FontWeight = 'SemiBold'
+        $sp.VerticalAlignment = 'Center'
+        $icb = New-Object Windows.Controls.Border; $icb.Width = 46; $icb.Height = 42; $icb.CornerRadius = 10; $icb.Margin = '0,0,14,0'; $icb.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($icb, 'Left')
+        if ($ic -like 'img:*') { $icb.Child = New-ImgTile ($ic.Substring(4)) 46 42 }
+        else { $icb.Background = Brush '#2C2C32'; $gt = New-Object Windows.Controls.TextBlock; $gt.Text = $ic; $gt.FontSize = 18; $gt.HorizontalAlignment = 'Center'; $gt.VerticalAlignment = 'Center'; $icb.Child = $gt }
+        [void]$dp.Children.Add($icb)
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $txt; $t1.TextWrapping = 'Wrap'; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 14.5
         $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.TextWrapping = 'Wrap'; $t2.FontSize = 12; $t2.Foreground = Brush '#9A9AA5'
-        [void]$sp.Children.Add($t1); if ($sub) { [void]$sp.Children.Add($t2) }; [void]$dp.Children.Add($sp); [void]$spMobAvisos.Children.Add($dp)
+        [void]$sp.Children.Add($t1); if ($sub) { [void]$sp.Children.Add($t2) }; [void]$dp.Children.Add($sp); [void]$spMobAvisos.Children.Add($lin)
     }
     $vv = $script:MobVisaoUlt
     if ($vv) {
-        if (-not $vv.TemBk -and $vv.Fotos) { & $add ([string][char]0x26A0) "$($vv.Fotos) fotos e vídeos na câmera e nenhum backup feito pelo ROdin" 'O backup copia só as novas a cada vez.' 'Fazer backup' { Set-SubAba $wpMobAbas 'Backup' }; $n++ }
-        elseif ($vv.SemBk -gt 0) { & $add ([string][char]0x26A0) "$($vv.SemBk) fotos e vídeos sem backup" "Comparado com a pasta $($script:Cfg.MobBackupDir)" 'Fazer backup' { Set-SubAba $wpMobAbas 'Backup' }; $n++ }
+        if (-not $vv.TemBk -and $vv.Fotos) { & $add 'img:avCam' "$($vv.Fotos) fotos e vídeos na câmera e nenhum backup feito pelo ROdin" 'O backup copia só as novas a cada vez.' 'Fazer backup' { Set-SubAba $wpMobAbas 'Backup' }; $n++ }
+        elseif ($vv.SemBk -gt 0) { & $add 'img:avCam' "$($vv.SemBk) fotos e vídeos sem backup" "Comparado com a pasta $($script:Cfg.MobBackupDir)" 'Fazer backup' { Set-SubAba $wpMobAbas 'Backup' }; $n++ }
     }
     $av = $script:MobAvisos
     if ($av -and $av.Dup -and $av.Dup.Copias -gt 0) {
@@ -6751,7 +6967,7 @@ function Show-MobAvisos {
     if ($av -and $av.Apps -and @($av.Apps).Count) {
         $tt = 0.0; foreach ($a in $av.Apps) { $tt += $a.Tam }
         $nomes = (@($av.Apps | Select-Object -First 4 | ForEach-Object { Get-NomePacote $_.Pkg }) -join ', ')
-        & $add ([string][char]0x23F8) "$(@($av.Apps).Count) apps sem uso há mais de 60 dias$(if ($tt -gt 0) { " · $(Fmt $tt)" })" "$nomes$(if (@($av.Apps).Count -gt 4) { '...' })" 'Ver apps' { Show-MobAppsSemUso }; $n++
+        & $add 'img:avDisco' "$(@($av.Apps).Count) apps sem uso há mais de 60 dias$(if ($tt -gt 0) { " · $(Fmt $tt)" })" "$nomes$(if (@($av.Apps).Count -gt 4) { '...' })" 'Ver apps' { Show-MobAppsSemUso }; $n++
     }
     if ($av -and -not $n) { & $add ([string][char]0x2713) 'Nada para resolver por aqui.' 'Sem mídias repetidas, sem apps esquecidos e com as fotos no backup.' $null $null }
     if ($av) { $tMobAvisosTit.Text = if ($n) { "Avisos do celular · $n" } else { 'Avisos do celular' } }
@@ -7061,7 +7277,98 @@ function Pick-Apk {
     if ($d.ShowDialog()) { return $d.FileNames }; @()
 }
 $btnShot.Add_Click({ Take-Shot 'And' })
+$btnMobSaibaMais.Add_Click({ Show-Aviso "Como conectar o celular ao ROdin:`n`n1. No celular: Configurações > Sobre o telefone > Informações do software. Toque 7 vezes em Número de compilação até aparecer 'Você é um desenvolvedor'.`n2. Volte e abra Opções do desenvolvedor. Ligue a Depuração USB.`n3. Pelo cabo: conecte o cabo, escolha 'Transferência de arquivos' e toque em Permitir no aviso do celular.`n4. Sem cabo (Android 11 ou mais novo): ligue a Depuração por Wi-Fi e siga os Passos 1 e 2 desta aba.`n5. Clique em Procurar celulares." -Titulo 'Conectar o celular' })
+$btnMobDesconectar.Add_Click({
+    $d = $script:MobAlvo
+    if (-not $d) { Invoke-Clique $btnAdbProcurar; return }
+    if ("$($d.Serial)" -match ':\d+$') {
+        Start-Task 'Desconectar o celular' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "Celular desconectado ($Arg)." } "$($d.Serial)"
+        $script:MobAlvo = $null; $Sync.Serial = $null; try { Update-MobDevCard } catch {}
+        Start-Task 'Procurar celulares' $jobDevs
+    } else { Show-Aviso 'Este celular está conectado pelo cabo USB. Para desconectar, é só tirar o cabo.' 'Desconectar' }
+})
+$btnMobRodDiag.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $gdMobGeral.BringIntoView() } catch {}; Invoke-Clique $btnAndDiag })
+$btnMobRodLimpeza.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $btnAndLimpar.BringIntoView() } catch {} })
+$btnMobRodMais.Add_Click({ param($s)
+    $m = New-Object Windows.Controls.ContextMenu
+    foreach ($o in @(@('Ver a tela do celular no PC', $btnScrcpy), @('Print da tela', $btnShot), @('Arquivos do celular', 'Arquivos'), @('Apps e bloatware', 'Apps'), @('Reiniciar o celular', $btnAndReboot))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = $o[1]
+        $mi.Add_Click({ param($x) if ($x.Tag -is [string]) { Set-SubAba $wpMobAbas $x.Tag } else { Invoke-Clique $x.Tag } }); [void]$m.Items.Add($mi) }
+    $m.PlacementTarget = $s; $m.Placement = 'Top'; $m.IsOpen = $true
+})
 $btnTvShot.Add_Click({ Take-Shot 'Tv' })
+# cartão "Conectado", selo da faixa, chip de status e rodapé da aba TV
+function Update-TvDevCard {
+    $t = if ($Sync.TvSerial) { $script:TvInfo } else { $null }
+    if ($t) {
+        $tTvDevEstado.Text = 'Conectado'; $tTvDevEstado.Foreground = Brush '#6CCB5F'; $imgTvDev.Opacity = 1
+        $tTvDevNome.Text = $(if ($t.Nome) { $t.Nome } else { 'TV' }); $tTvDevSub.Text = $(if ($t.And) { "Android $($t.And)" } else { $t.Ip })
+        $btnTvDesconectar.Content = 'Desconectar'
+        $tTvHeroChip.Text = 'TV conectada'; $tTvHeroChip.Foreground = Brush '#FF4ADE80'; $elTvHeroChip.Fill = Brush '#FF22C55E'; $bdTvHeroChip.Background = Brush '#1F22C55E'; $bdTvHeroChip.BorderBrush = Brush '#5922C55E'
+        $bdTvConIc.BorderBrush = Brush '#6CCB5F'; $tTvConIc.Foreground = Brush '#6CCB5F'; $tTvConSub.Text = 'ADB pronto. Conectado via rede Wi-Fi local.'
+        $bdTvStatusChip.Background = Brush '#1F2F25'; $bdTvStatusChip.BorderBrush = Brush '#2E4A36'
+    } else {
+        $tTvDevEstado.Text = 'TV não conectada'; $tTvDevEstado.Foreground = Brush '#9A9AA5'; $imgTvDev.Opacity = 0.45
+        $tTvDevNome.Text = ''; $tTvDevSub.Text = 'Digite o IP da TV e clique em Conectar.'
+        $btnTvDesconectar.Content = 'Conectar'
+        $tTvHeroChip.Text = 'TV não conectada'; $tTvHeroChip.Foreground = Brush '#FFB7C8E4'; $elTvHeroChip.Fill = Brush '#FF8FA6C8'; $bdTvHeroChip.Background = Brush '#26B7C8E4'; $bdTvHeroChip.BorderBrush = Brush '#4DB7C8E4'
+        $bdTvConIc.BorderBrush = Brush '#9A9AA5'; $tTvConIc.Foreground = Brush '#9A9AA5'; $tTvConSub.Text = $(if ($Sync.Adb) { 'ADB pronto. TV não conectada.' } else { 'Falta o ADB: baixe em Dispositivos Android > Celular.' })
+        $bdTvStatusChip.Background = Brush '#2C2C32'; $bdTvStatusChip.BorderBrush = Brush '#3A3A42'
+    }
+    if ($Sync.Adb) { $tTvRodIc.Text = [string][char]0xE73E; $tTvRodIc.Foreground = Brush '#6CCB5F'; $tTvRodape.Text = "Pronto para uso    |    Última verificação: $(Get-Date -Format 'HH:mm')" }
+    else { $tTvRodIc.Text = [string][char]0xE7BA; $tTvRodIc.Foreground = Brush '#F5B83D'; $tTvRodape.Text = 'Falta o ADB: baixe em Dispositivos Android > Celular' }
+}
+function Set-TvImagens {
+    if ($script:TvImgOk) { return }; $script:TvImgOk = $true
+    $imgTvHero.Source = Get-RodinImg 'tvHero'; $imgTvDev.Source = Get-RodinImg 'tvDev'
+    try { Update-TvDevCard } catch {}
+}
+$btnTvDesconectar.Add_Click({
+    if (-not $Sync.TvSerial) { Invoke-Clique $btnTvConnect; return }
+    Start-Task 'Desconectar a TV' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "TV desconectada ($Arg)." } "$($Sync.TvSerial)"
+    $Sync.TvSerial = $null; $script:TvInfo = $null; $tTvStatus.Text = 'Desconectada'; $tTvStatus.Foreground = Brush '#9A9AA5'; try { Update-TvDevCard } catch {}
+})
+$btnTvApk3.Add_Click({ $f = Pick-Apk; if ($f) { Install-Apk 'Tv' $f } })
+# Transmitir: manda o arquivo para a pasta Download da TV e pede para a TV abrir (APK vai para a instalação)
+$btnTvTransmitir.Add_Click({
+    if (-not (Need-Tv)) { return }
+    $dlg = New-Object Microsoft.Win32.OpenFileDialog; $dlg.Multiselect = $true; $dlg.Title = 'Escolha o que mandar para a TV'
+    $dlg.Filter = 'Vídeos, fotos, músicas e APK|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.jpg;*.jpeg;*.png;*.gif;*.webp;*.mp3;*.m4a;*.flac;*.wav;*.ogg;*.apk|Todos os arquivos|*.*'
+    if (-not $dlg.ShowDialog($win)) { return }
+    $apks = @($dlg.FileNames | Where-Object { $_ -like '*.apk' }); $outros = @($dlg.FileNames | Where-Object { $_ -notlike '*.apk' })
+    if ($apks.Count) { Install-Apk 'Tv' $apks }
+    if ($outros.Count) {
+        Start-Task 'Transmitir para a TV' {
+            foreach ($f in @($Arg.F)) {
+                $n = [IO.Path]::GetFileName($f); $dest = "/sdcard/Download/$n"
+                Log "Enviando $n para a TV..."; A push "$f" "$dest" | Out-Null
+                $mime = switch -Regex ([IO.Path]::GetExtension($f).ToLower()) { '^\.(mp4|mkv|avi|mov|webm|m4v)$' { 'video/*'; break } '^\.(jpg|jpeg|png|gif|webp|bmp)$' { 'image/*'; break } '^\.(mp3|m4a|flac|wav|ogg|aac)$' { 'audio/*'; break } default { '*/*' } }
+                A shell "am start -a android.intent.action.VIEW -d 'file://$($dest -replace "'", '')' -t '$mime'" | Out-Null
+            }
+            Log 'Pronto: o arquivo está na pasta Download da TV. Se não abrir sozinho, abra pelo app de arquivos ou pelo VLC da TV.'
+        } @{ F = $outros } $Sync.TvSerial
+    }
+})
+$btnTvEnviarArq.Add_Click({ Invoke-Clique $btnTvTransmitir })
+# Enviar texto/link: link abre no navegador da TV; texto comum é digitado na TV
+$btnTvLink.Add_Click({
+    $x = $txtRcText.Text.Trim()
+    if (-not $x) { Show-Aviso 'Escreva o texto ou o link (ex.: https://...) no campo "Digitar na TV" e clique de novo.' 'Enviar texto/link'; return }
+    if ($x -match '^(https?://|www\.)\S+$') {
+        if (-not (Need-Tv)) { return }
+        $u = if ($x -like 'www.*') { "https://$x" } else { $x }; $u = $u -replace "'", ''
+        TvAdb "shell am start -a android.intent.action.VIEW -d '$u'"; Log "Abrindo na TV: $u"
+    } else { Invoke-Clique $btnRcSend }
+})
+$btnTvRodDiag.Add_Click({ Set-SubAba $wpTvAbas 'Diagnóstico e limpeza'; Invoke-Clique $btnTvDiag })
+$btnTvRodLimpeza.Add_Click({ Set-SubAba $wpTvAbas 'Diagnóstico e limpeza'; try { $btnTvLimpar.BringIntoView() } catch {} })
+$btnTvRodMais.Add_Click({ param($s)
+    $m = New-Object Windows.Controls.ContextMenu
+    foreach ($o in @(@('Ver a tela da TV no PC', $btnTvEspelhar), @('Print da tela', $btnTvShot), @('Apps da TV', 'Apps'), @('Reiniciar a TV', $btnTvReboot))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = $o[1]
+        $mi.Add_Click({ param($x) if ($x.Tag -is [string]) { Set-SubAba $wpTvAbas $x.Tag } else { Invoke-Clique $x.Tag } }); [void]$m.Items.Add($mi) }
+    $m.PlacementTarget = $s; $m.Placement = 'Top'; $m.IsOpen = $true
+})
 $Handlers['ShotPronto'] = { param($v)
     if ($v.K -ne 'Tv') { Start-Process $v.P; return }
     try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.CacheOption = 'OnLoad'; $bi.UriSource = New-Object Uri($v.P); $bi.EndInit(); $imgTvShot.Source = $bi; $imgTvShot.Visibility = 'Visible'
@@ -7227,7 +7534,7 @@ $btnTvConnect.Add_Click({
         $nome = ''
         if ($ok) { try { $mf = (& $Sync.Adb -s $Arg shell getprop ro.product.manufacturer 2>&1 | Out-String).Trim(); $md = (& $Sync.Adb -s $Arg shell getprop ro.product.model 2>&1 | Out-String).Trim(); $av = (& $Sync.Adb -s $Arg shell getprop ro.build.version.release 2>&1 | Out-String).Trim()
             $nome = "$mf $md".Trim(); $msg = "Conectada: $nome · Android $av" } catch {} }
-        Send 'TvConn' @{ Serial = $(if ($ok) { $Arg } else { $null }); Msg = $msg; Nome = $nome }
+        Send 'TvConn' @{ Serial = $(if ($ok) { $Arg } else { $null }); Msg = $msg; Nome = $nome; And = $(if ($ok) { $av } else { '' }) }
     } $ip
 })
 $jobTvDiag = {
@@ -7323,7 +7630,7 @@ function Set-TvAnim($v) { if (Need-Tv) { Start-Task "Animações da TV: $v" { fo
 $btnTvAnim05.Add_Click({ Set-TvAnim '0.5' })
 $btnTvAnimOff.Add_Click({ Set-TvAnim '0' })
 $btnTvAnim1.Add_Click({ Set-TvAnim '1' })
-$btnTvReboot.Add_Click({ if ((Need-Tv) -and (Confirm 'Reiniciar a TV agora?')) { Start-Task 'Reiniciar TV' { A reboot | Out-Null; Log 'A TV vai reiniciar. Conecte de novo quando ela ligar.' } $null $Sync.TvSerial; $Sync.TvSerial = $null; $tTvStatus.Text = 'Reiniciando...' } })
+$btnTvReboot.Add_Click({ if ((Need-Tv) -and (Confirm 'Reiniciar a TV agora?')) { Start-Task 'Reiniciar TV' { A reboot | Out-Null; Log 'A TV vai reiniciar. Conecte de novo quando ela ligar.' } $null $Sync.TvSerial; $Sync.TvSerial = $null; $tTvStatus.Text = 'Reiniciando...'; try { Update-TvDevCard } catch {} } })
 
 # ================================================================= OVERLAY
 [xml]$ovXaml = @'
@@ -11618,7 +11925,8 @@ $HandlersBase = @{
         $txtAndInfo.Text = $txt }
     'Pkgs'        = { param($v) $PkgProf[$v.K].Data = $v.D; Filter-Pkgs $v.K; if ($v.K -eq 'Tv') { Show-TvLoja }; Log ("{0} apps no total, {1} instalados pelo usuário." -f @($v.D.All).Count, @($v.D.User).Count) }
     'RefreshPkgs' = { param($v) Load-Pkgs $v }
-    'TvConn'      = { param($v) $Sync.TvSerial = $v.Serial; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' } }
+    'TvConn'      = { param($v) $Sync.TvSerial = $v.Serial; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
+        $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)" } } else { $null }; try { Update-TvDevCard } catch {} }
     'TvInfo'      = { param($v) $txtTvInfo.Text = $v.Text; $tTvScore.Text = $v.Score; $tTvScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
     'Update'      = { param($v)
         if (Test-Newer $v.Ver $OdinVersion) {

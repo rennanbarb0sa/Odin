@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.16 (18/12/2026)
+
+- Aba Celular com visual novo: faixa "Seu celular sempre seguro!", cartões com ícones (Seu dispositivo, Backup, Armazenamento com anel, Fotos na câmera), avisos em linhas e a barra de status no fim
+- Cartão "Conectado" com o celular em uso, a bateria e o botão Desconectar (no Wi-Fi) ou Procurar celulares
+- Conexão e Conectar sem cabo no mesmo cartão; Instalar APK sempre à vista ao lado
+- Aba TV no mesmo padrão: faixa "Sua TV sempre conectada!", cartão "Conectado", controle remoto, Instalar APK e barra de status
+- Novo na TV: Transmitir arquivo (vídeos, fotos, músicas ou APK do PC para a TV) e Enviar texto/link (link abre no navegador da TV)
+- Antes de publicar, o GitHub confere a sintaxe de todo o código no PowerShell 5.1 e carrega a janela no WPF; se falhar, a versão não sai
+
 ## 1.2.15 (18/12/2026)
 
 - Corrigido: a atualização pelo ROdin era recusada com "não bate com a impressão digital (SHA-256)" mesmo com o arquivo certo
