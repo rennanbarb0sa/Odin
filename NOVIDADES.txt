@@ -1,4 +1,12 @@
-﻿ROdin 1.2.13 (17/12/2026)
+﻿ROdin 1.2.14 (18/12/2026)
+
+- Tema novo Neon (Configurações > Aparência): azul-marinho com brilho azul, faixas de luz no fundo, cartões com borda azul, botões principais com luz e item do menu ativo com brilho
+- O Neon vale para todas as abas, inclusive as cores criadas pelo próprio ROdin (avisos, contadores, gráficos)
+- Cor de destaque própria do Neon (padrão azul neon), separada da cor do vidro
+- O botão de sol/lua volta para o tema escuro que você usava (Vidro escuro ou Neon)
+- A tela de abertura acompanha o tema Neon
+
+ROdin 1.2.13 (17/12/2026)
 
 - Corrigido: com "Iniciar com o Windows" ligado, o PC podia abrir um PowerShell vazio quando o ROdin tinha mudado de pasta
 - Ao abrir, o ROdin confere as tarefas agendadas dele e corrige as que apontam para uma pasta que não existe mais

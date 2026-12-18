@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.13'
+$OdinVersion = '1.2.14'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -113,14 +113,15 @@ try {
         if (-not $spNome) { $spNome = Get-NomeWindows }
         $h = (Get-Date).Hour; $spOla = if ($h -lt 5) { 'Boa noite' } elseif ($h -lt 12) { 'Bom dia' } elseif ($h -lt 18) { 'Boa tarde' } else { 'Boa noite' }
         $spLogo = if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME\logo-256.png" } else { Join-Path $env:ProgramData 'Odin\logo-256.png' }
-        $script:Splash = [hashtable]::Synchronized(@{ Txt = 'Abrindo...'; Pct = 4; Fim = $false; Claro = $spClaro; Ola = $(if ($spNome) { "$spOla, $spNome" } else { $spOla }); Versao = $OdinVersion; Logo = $spLogo })
+        $script:Splash = [hashtable]::Synchronized(@{ Txt = 'Abrindo...'; Pct = 4; Fim = $false; Claro = $spClaro; Neon = ($spTema -eq 'Neon' -and [bool]$spCfg.VidroMigrado); Ola = $(if ($spNome) { "$spOla, $spNome" } else { $spOla }); Versao = $OdinVersion; Logo = $spLogo })
         $spRs = [runspacefactory]::CreateRunspace(); $spRs.ApartmentState = 'STA'; $spRs.ThreadOptions = 'ReuseThread'; $spRs.Open()
         $spRs.SessionStateProxy.SetVariable('Sp', $script:Splash)
         $script:SplashPs = [powershell]::Create(); $script:SplashPs.Runspace = $spRs
         [void]$script:SplashPs.AddScript({
             try {
                 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-                if ($Sp.Claro) { $c = @('#F2F6F8', '#E6EFF2', '#DCE9EE', '#C7DCE3', '#C2D9E1', '#0D2B38', '#4A6670', '#7F969E', '#1A0D2B38', '#1F000000') }
+                if ($Sp.Neon) { $c = @('#061430', '#040D22', '#05122C', '#1C6EFF', '#123F9E', '#EAF2FF', '#9FB2D1', '#6E86AC', '#1A5CA8FF', '#265CA8FF') }
+                elseif ($Sp.Claro) { $c = @('#F2F6F8', '#E6EFF2', '#DCE9EE', '#C7DCE3', '#C2D9E1', '#0D2B38', '#4A6670', '#7F969E', '#1A0D2B38', '#1F000000') }
                 else { $c = @('#0C1D25', '#11303C', '#163A47', '#1F5E73', '#22677A', '#E6EEF1', '#9FB4BC', '#6F8790', '#1AFFFFFF', '#1FFFFFFF') }
                 $x = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -790,7 +791,7 @@ function Confirm([string]$msg, [string]$Titulo = '', [string]$Botao = '', [strin
         $wp = New-Object Windows.Controls.StackPanel; $wp.Orientation = 'Horizontal'; $wp.HorizontalAlignment = 'Right'
         $bn = New-Object Windows.Controls.Button; $bn.Content = 'Cancelar'; try { $bn.Style = $win.FindResource('Ghost') } catch {}; $bn.IsCancel = $true; $bn.Margin = '0,0,8,0'
         $by = New-Object Windows.Controls.Button; $by.Content = $(if ($Botao) { $Botao } elseif ($perig) { 'Sim, continuar' } else { 'Continuar' }); $by.IsDefault = -not $perig; $by.Margin = '0'
-        if ($perig) { $by.Background = (New-Object Windows.Media.BrushConverter).ConvertFromString('#C42B1C'); $by.Foreground = [Windows.Media.Brushes]::White }
+        if ($perig) { $by.Background = (New-Object Windows.Media.BrushConverter).ConvertFromString('#C42B1C'); $by.Foreground = [Windows.Media.Brushes]::White; $by.Effect = $null }
         $script:ConfRes = $false
         $by.Add_Click({ param($s) $script:ConfRes = $true; [Windows.Window]::GetWindow($s).Close() })
         $bn.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
@@ -822,11 +823,12 @@ try {
 $script:AccentWin = $AccentHex
 # Visual padrão: vidro fosco azul-petróleo, escuro. Quem já usava outro tema passa para o vidro uma vez (VidroMigrado).
 $script:TemaEscolhido = 'Vidro escuro'; $script:Densidade = 'Confortavel'; $script:Escala = 100
-$cjAccent = $null; $cjAccentVidro = $null
+$cjAccent = $null; $cjAccentVidro = $null; $cjAccentNeon = $null
 try {
     $cj = Get-Content $CfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($cj.Accent -match '^#[0-9A-Fa-f]{6}$') { $cjAccent = ([string]$cj.Accent).ToUpper() }
     if ($cj.AccentVidro -match '^#[0-9A-Fa-f]{6}$') { $cjAccentVidro = ([string]$cj.AccentVidro).ToUpper() }
+    if ($cj.AccentNeon -match '^#[0-9A-Fa-f]{6}$') { $cjAccentNeon = ([string]$cj.AccentNeon).ToUpper() }
     if ($cj.Tema -and $cj.VidroMigrado) { $script:TemaEscolhido = [string]$cj.Tema }
     if ($cj.Densidade) { $script:Densidade = [string]$cj.Densidade }
     if ($cj.Escala) { $script:Escala = [int]$cj.Escala }
@@ -837,6 +839,7 @@ $script:TemaNome = if ($script:TemaEscolhido -eq 'Seguir o Windows') { if (Test-
 # Temas: cores do fundo, da área de conteúdo, dos cards e dos botões secundários
 $script:Temas = [ordered]@{
     'Vidro escuro'     = @{ Bg = '#0F2731'; Area = '#0AFFFFFF'; AreaBorda = '#12FFFFFF'; Card = '#0EFFFFFF'; CardBorda = '#17FFFFFF'; Ghost = '#14FFFFFF'; GhostBorda = '#22FFFFFF'; Vidro = $true }
+    'Neon'             = @{ Bg = '#040B1A'; Area = '#0F1E3C'; AreaBorda = '#2E3C8CFF'; Card = '#0F2246'; CardBorda = '#4D3C8CFF'; Ghost = '#0E1E40'; GhostBorda = '#663C8CFF'; Vidro = $true; Neon = $true }
     'Vidro claro'      = @{ Bg = '#EAF1F3'; Area = '#80FFFFFF'; AreaBorda = '#120D2B38'; Card = '#9EFFFFFF'; CardBorda = '#140D2B38'; Ghost = '#B3FFFFFF'; GhostBorda = '#1F0D2B38'; Vidro = $true; Claro = $true }
     'Seguir o Windows' = @{ Bg = '#7F9AA4'; Area = '#33FFFFFF'; AreaBorda = '#1AFFFFFF'; Card = '#40FFFFFF'; CardBorda = '#26FFFFFF'; Ghost = '#33FFFFFF'; GhostBorda = '#40FFFFFF'; Vidro = $true }
     'Escuro'     = @{ Bg = '#161619'; Area = '#1E1E22'; AreaBorda = '#26262C'; Card = '#26262B'; CardBorda = '#2E2E34'; Ghost = '#2C2C32'; GhostBorda = '#3A3A42' }
@@ -850,8 +853,10 @@ if (-not $script:Temas.Contains($script:TemaNome) -or $script:TemaNome -eq 'Segu
 if ($script:Escala -notin @(90, 100, 115, 130)) { $script:Escala = 100 }
 $script:Vidro = [bool]$script:Temas[$script:TemaNome].Vidro
 $script:Claro = [bool]$script:Temas[$script:TemaNome].Claro
+$script:Neon = [bool]$script:Temas[$script:TemaNome].Neon
 try { if ($script:Claro) { [OdinNative.Win]::Escuro = 0 } } catch {}
-if ($script:Vidro) { $AccentHex = if ($cjAccentVidro) { $cjAccentVidro } elseif ($script:Claro) { '#2B7F9E' } else { '#5FB3CF' } }
+if ($script:Neon) { $AccentHex = if ($cjAccentNeon) { $cjAccentNeon } else { '#2F9BFF' } }
+elseif ($script:Vidro) { $AccentHex = if ($cjAccentVidro) { $cjAccentVidro } elseif ($script:Claro) { '#2B7F9E' } else { '#5FB3CF' } }
 elseif ($cjAccent) { $AccentHex = $cjAccent }
 $script:TemaBg = $script:Temas[$script:TemaNome].Bg
 $ac = [Windows.Media.ColorConverter]::ConvertFromString($AccentHex)
@@ -865,17 +870,30 @@ if ($script:Vidro) {
     $AccentFg = if ((0.299 * $ae.R + 0.587 * $ae.G + 0.114 * $ae.B) / 255 -gt 0.6) { '#000000' } else { '#FFFFFF' }
     $AccentSel = '#30{0:X2}{1:X2}{2:X2}' -f $ac.R, $ac.G, $ac.B
 }
+# Neon: topo do botão um pouco mais claro que o destaque (degradê de cima para baixo)
+$script:AccentClaro = '#{0:X2}{1:X2}{2:X2}' -f [int]($ac.R + (255 - $ac.R) * 0.22), [int]($ac.G + (255 - $ac.G) * 0.22), [int]($ac.B + (255 - $ac.B) * 0.22)
+$script:AccentRgb = '{0:X2}{1:X2}{2:X2}' -f $ac.R, $ac.G, $ac.B
 $script:ColorMap = @{ '#4F8CFF' = $AccentHex; '#3DDC84' = '#6CCB5F'; '#F5B83D' = '#FCE100'; '#FF5C5C' = '#FF99A4'; '#9AA1AE' = '#C5C5C5' }
 
 # ---------------------------------------------------------------- Vidro fosco: troca de cores em um passo só
 # Cada cor do visual antigo (escuro neutro) vira a cor equivalente do vidro. Vale para o XAML da janela,
 # o XAML dos módulos e as cores criadas no código pela função Brush.
-function New-MapaVidro([bool]$claro, [string]$acc) {
+function New-MapaVidro([bool]$claro, [string]$acc, [bool]$neon = $false) {
     $rgb = $acc.TrimStart('#').ToUpper()
     $m = @{}
     foreach ($a in @('14', '1F', '26', '4D', '59', '66')) { $m["#$($a)60CDFF"] = "#$a$rgb" }
     $m['#1F4F8CFF'] = "#1F$rgb"; $m['#60CDFF'] = $acc; $m['#4F8CFF'] = $acc; $m['#2E3B82F6'] = "#2E$rgb"
-    if (-not $claro) {
+    if ($neon) {
+        # Neon: azul-marinho profundo, bordas azuis e texto azulado
+        $p = @{ '#161619' = '#040B1A'; '#1E1E22' = '#0AFFFFFF'; '#26262C' = '#2E3C8CFF'; '#26262B' = '#B30C1A3A'; '#2E2E34' = '#473C8CFF'
+            '#2C2C32' = '#CC0E1E40'; '#3A3A42' = '#663C8CFF'; '#2A2A30' = '#1A3C8CFF'; '#34343B' = '#263C8CFF'; '#35353C' = '#263C8CFF'; '#4A4A52' = '#4D3C8CFF'
+            '#2C2C2C' = '#0E1E40'; '#202024' = '#040B1A'; '#2E2E36' = '#333C8CFF'; '#262A33' = '#1A3C8CFF'; '#1A1A1F' = '#040B1A'; '#CC1E1E22' = '#CC061230'
+            '#FFFFFF' = '#EAF2FF'; '#C5C5C5' = '#B7C8E4'; '#B9B9C2' = '#B7C8E4'; '#C8C8D0' = '#B7C8E4'; '#D0D0D8' = '#C9D8F0'
+            '#9A9AA5' = '#8FA6C8'; '#9D9D9D' = '#8FA6C8'; '#9AA1AE' = '#8FA6C8'
+            '#6CCB5F' = '#4ADE80'; '#3DDC84' = '#4ADE80'; '#86EFAC' = '#4ADE80'; '#FCE100' = '#FBBF24'; '#F5B83D' = '#FBBF24'; '#FF99A4' = '#F87171'; '#FF5C5C' = '#F87171'
+            '#1F2F25' = '#1F22C55E'; '#1E3B2C' = '#1F22C55E'; '#2E4A36' = '#2E22C55E'; '#3A2A1F' = '#1FF59E0B'; '#2E2A1A' = '#1AF59E0B'; '#3A2F1A' = '#1FF59E0B'
+            '#5A4A1F' = '#4DF59E0B'; '#3D3219' = '#26F59E0B'; '#3B1E22' = '#1FEF4444' }
+    } elseif (-not $claro) {
         $p = @{ '#161619' = '#0F2731'; '#1E1E22' = '#0AFFFFFF'; '#26262C' = '#12FFFFFF'; '#26262B' = '#0EFFFFFF'; '#2E2E34' = '#17FFFFFF'
             '#2C2C32' = '#14FFFFFF'; '#3A3A42' = '#22FFFFFF'; '#2A2A30' = '#12FFFFFF'; '#34343B' = '#1AFFFFFF'; '#35353C' = '#1AFFFFFF'; '#4A4A52' = '#2AFFFFFF'
             '#2C2C2C' = '#163542'; '#202024' = '#0F2731'; '#2E2E36' = '#17FFFFFF'; '#262A33' = '#14FFFFFF'; '#1A1A1F' = '#0F2731'; '#CC1E1E22' = '#CC0F2731'
@@ -903,7 +921,7 @@ function New-MapaVidro([bool]$claro, [string]$acc) {
 }
 $script:TemaMapa = $null
 if ($script:Vidro) {
-    $script:TemaMapa = New-MapaVidro $script:Claro $AccentHex
+    $script:TemaMapa = New-MapaVidro $script:Claro $AccentHex $script:Neon
     $script:ColorMap = $script:TemaMapa
 }
 # Aplica o mapa a um texto XAML (janela e módulos). Um passo só, para uma cor trocada não ser trocada de novo.
@@ -1221,6 +1239,14 @@ $xamlText = @'
       <Ellipse Width="900" Height="700" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="120,0,0,-360">
         <Ellipse.Fill><RadialGradientBrush><GradientStop Color="__M3__" Offset="0"/><GradientStop Color="__M3T__" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
+      <!-- Neon: faixas de luz fixas (desenhadas uma vez, sem desfoque) -->
+      <Viewbox x:Name="vbRaios" Stretch="Fill" Visibility="Collapsed">
+        <Canvas Width="1600" Height="1000">
+          <Path Data="M700,170 C1000,120 1250,40 1600,-10" StrokeThickness="1.6"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#003AA8FF" Offset="0"/><GradientStop Color="#8C5CC2FF" Offset="0.6"/><GradientStop Color="#003AA8FF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path>
+          <Path Data="M820,200 C1100,150 1350,90 1600,60" StrokeThickness="1"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#003AA8FF" Offset="0"/><GradientStop Color="#595CC2FF" Offset="0.6"/><GradientStop Color="#003AA8FF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path>
+          <Path Data="M1150,1000 C1300,900 1450,760 1600,700" StrokeThickness="1.2"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#003AA8FF" Offset="0"/><GradientStop Color="#4D5CC2FF" Offset="0.6"/><GradientStop Color="#003AA8FF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path>
+        </Canvas>
+      </Viewbox>
     </Grid>
 
     <!-- Menu lateral -->
@@ -3569,7 +3595,21 @@ $xamlText = @'
 '@
 $tm = $script:Temas[$script:TemaNome]; $base = $script:Temas['Escuro']
 if ($script:SemAnimCedo) { $xamlText = [regex]::Replace($xamlText, '(?s)<!--HOVER-->.*?<!--/HOVER-->', '') }
-if ($script:Vidro) {
+if ($script:Neon) {
+    # Neon: botão principal com degradê de cima para baixo e um brilho azul; os outros botões ficam sem brilho
+    $xamlText = $xamlText.Replace('<Style TargetType="Button">
+      <Setter Property="Background" Value="__ACC__"/>', '<Style TargetType="Button">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="__ACCCLARO__" Offset="0"/><GradientStop Color="__ACCESC__" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="__ACC__" BlurRadius="16" ShadowDepth="0" Opacity="0.45"/></Setter.Value></Setter>')
+    foreach ($k in @('Ghost', 'Danger', 'IconBtn')) { $xamlText = $xamlText.Replace("<Style x:Key=`"$k`" TargetType=`"Button`" BasedOn=`"{StaticResource {x:Type Button}}`">", "<Style x:Key=`"$k`" TargetType=`"Button`" BasedOn=`"{StaticResource {x:Type Button}}`"><Setter Property=`"Effect`" Value=`"{x:Null}`"/>") }
+    # cartões: azul-marinho em degradê, borda azul
+    $xamlText = $xamlText.Replace('<Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#26262B"/>', '<Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D9122A55" Offset="0"/><GradientStop Color="#D9081634" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>')
+    # item ativo do menu: faixa azul que some para a direita, borda fina e a barrinha com brilho
+    $xamlText = $xamlText.Replace('<Trigger Property="IsSelected" Value="True"><Setter TargetName="bd" Property="Background" Value="__ACCSEL__"/><Setter TargetName="pill" Property="Visibility" Value="Visible"/></Trigger>', '<Trigger Property="IsSelected" Value="True"><Setter TargetName="bd" Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#8C__ACCRGB__" Offset="0"/><GradientStop Color="#1A__ACCRGB__" Offset="1"/></LinearGradientBrush></Setter.Value></Setter><Setter TargetName="bd" Property="BorderBrush" Value="#59__ACCRGB__"/><Setter TargetName="bd" Property="BorderThickness" Value="1"/><Setter TargetName="pill" Property="Visibility" Value="Visible"/><Setter TargetName="pill" Property="Effect"><Setter.Value><DropShadowEffect Color="__ACC__" BlurRadius="10" ShadowDepth="0" Opacity="0.9"/></Setter.Value></Setter></Trigger>')
+    $xamlText = Convert-TemaXaml $xamlText
+} elseif ($script:Vidro) {
     # botão principal em degradê (destaque mais escuro -> destaque)
     $xamlText = $xamlText.Replace('<Style TargetType="Button">
       <Setter Property="Background" Value="__ACC__"/>', '<Style TargetType="Button">
@@ -3585,11 +3625,11 @@ if ($script:Densidade -eq 'Compacto') {
     $xamlText = $xamlText.Replace('<Setter Property="Padding" Value="20,18"/>', '<Setter Property="Padding" Value="14,12"/>').Replace('<Setter Property="Padding" Value="16,7"/>', '<Setter Property="Padding" Value="12,5"/>').Replace('<Setter Property="MinHeight" Value="36"/>', '<Setter Property="MinHeight" Value="30"/>').Replace('Margin="8,1" Height="38"', 'Margin="8,1" Height="32"')
 }
 # cores do fundo de vidro (degradê e manchas); fora do vidro o fundo fica escondido
-$fundo = if ($script:Claro) { @('#F2F6F8', '#EAF1F3', '#E4EDF0', '#EDF3F5', '#C7DCE3', '#D3E3E8', '#C2D9E1') } else { @('#0C1D25', '#11303C', '#163A47', '#0F2731', '#1F5E73', '#1B4F63', '#22677A') }
-$alfa = if ($script:Claro) { 'B3' } else { '8C' }
+$fundo = if ($script:Neon) { @('#061430', '#040D22', '#030A1A', '#05122C', '#0E3A8C', '#1C6EFF', '#123F9E') } elseif ($script:Claro) { @('#F2F6F8', '#EAF1F3', '#E4EDF0', '#EDF3F5', '#C7DCE3', '#D3E3E8', '#C2D9E1') } else { @('#0C1D25', '#11303C', '#163A47', '#0F2731', '#1F5E73', '#1B4F63', '#22677A') }
+$alfa = if ($script:Neon) { '66' } elseif ($script:Claro) { 'B3' } else { '8C' }
 $xamlText = $xamlText.Replace('__F1__', $fundo[0]).Replace('__F2__', $fundo[1]).Replace('__F3__', $fundo[2]).Replace('__F4__', $fundo[3])
 foreach ($i in 1..3) { $c = $fundo[3 + $i].TrimStart('#'); $xamlText = $xamlText.Replace("__M$($i)T__", "#00$c").Replace("__M$($i)__", "#$alfa$c") }
-$xamlText = $xamlText.Replace('__ACCESC__', $script:AccentEsc)
+$xamlText = $xamlText.Replace('__ACCESC__', $script:AccentEsc).Replace('__ACCCLARO__', $script:AccentClaro).Replace('__ACCRGB__', $script:AccentRgb)
 $xamlText = $xamlText.Replace('__ACCSEL__', $AccentSel).Replace('__ACCDIM__', $AccentDim).Replace('__ACCFG__', $AccentFg).Replace('__ACC__', $AccentHex)
 Add-MarcoAbertura 'Preparar as páginas (código)'
 Set-Splash 'Montando a janela...' 45
@@ -3607,6 +3647,7 @@ $lblAdmin.Text = "Executando como administrador`nDados: $DataDir"
 if ($script:Vidro) {
     try {
         $gdFundo.Visibility = 'Visible'
+        if ($script:Neon) { $vbRaios.Visibility = 'Visible' }
         $bdNavCard.Margin = '10,10,10,10'; $bdNavCard.Background = Brush '#26262B'; $bdNavCard.BorderBrush = Brush '#2E2E34'; $bdNavCard.BorderThickness = 1
         $bdArea.Background = [Windows.Media.Brushes]::Transparent; $bdArea.BorderBrush = [Windows.Media.Brushes]::Transparent; $bdArea.BorderThickness = 0; $bdArea.Margin = '0,0,4,4'
     } catch {}
@@ -9249,7 +9290,7 @@ function Close-AvPainel {
 $btnSino.Add_Click({ if ($ppAvisos.IsOpen) { Close-AvPainel } else { Open-AvPainel } })
 $tAvMarcar.Add_MouseLeftButtonUp({ foreach ($a in $script:Avisos) { $a.Lido = $true }; Save-Avisos; Update-AvSino $false; Show-AvLista })
 $tAvLimpar.Add_MouseLeftButtonUp({ $script:Avisos.Clear(); Save-Avisos; Update-AvSino $false; Show-AvLista })
-$corAv = if (-not $script:Vidro) { '#FA2B2B2B' } elseif ($script:Claro) { '#FAF4F8FA' } else { '#F7182E38' }
+$corAv = if (-not $script:Vidro) { '#FA2B2B2B' } elseif ($script:Neon) { '#F70A1834' } elseif ($script:Claro) { '#FAF4F8FA' } else { '#F7182E38' }
 $bdAvisos.Background = Brush $corAv; if ($script:Claro) { $bdAvisos.BorderBrush = Brush '#1F0D2B38' }
 # ---------- avisos empilhados no canto (banner stacking)
 $script:BanAlt = 76.0
@@ -9275,7 +9316,7 @@ function Show-AvBanner([hashtable]$a) {
     $vis = Get-AvVisual $a
     $b = New-Object Windows.Controls.Border; $b.Height = $script:BanAlt; $b.Width = 360; $b.CornerRadius = 16; $b.Padding = '12,10'; $b.BorderThickness = 1
     $b.VerticalAlignment = 'Bottom'; $b.HorizontalAlignment = 'Right'; $b.Cursor = 'Hand'
-    $b.Background = Brush $(if (-not $script:Vidro) { '#FF2B2B2B' } elseif ($script:Claro) { '#FFFFFFFF' } else { '#FF1A3A46' })
+    $b.Background = Brush $(if (-not $script:Vidro) { '#FF2B2B2B' } elseif ($script:Neon) { '#FF0E2148' } elseif ($script:Claro) { '#FFFFFFFF' } else { '#FF1A3A46' })
     $b.BorderBrush = Brush $(if ($script:Claro) { '#1F0D2B38' } else { '#26FFFFFF' })
     $b.RenderTransformOrigin = '0.5,1'
     $tg = New-Object Windows.Media.TransformGroup; $sc = New-Object Windows.Media.ScaleTransform(1, 1); $tt = New-Object Windows.Media.TranslateTransform(0, 0)
@@ -9562,7 +9603,10 @@ $tTopIni.Text = $(if ("$env:COMPUTERNAME".Length -ge 2) { "$env:COMPUTERNAME".Su
 $bdCtrlK.Add_MouseLeftButtonUp({ try { Show-Paleta } catch { Write-ErroTela 'Busca' $_ } })
 $btnTemaToggle.Content = if ($script:Claro) { [string][char]0xE708 } else { [string][char]0xE706 }
 $btnTemaToggle.ToolTip = if ($script:Claro) { 'Mudar para o escuro' } else { 'Mudar para o claro' }
-$btnTemaToggle.Add_Click({ Set-Aparencia 'Tema' $(if ($script:Claro) { 'Vidro escuro' } else { 'Vidro claro' }) })
+$btnTemaToggle.Add_Click({
+    # do escuro vai para o claro e guarda qual escuro era (Vidro escuro ou Neon), para voltar para ele
+    if ($script:Claro) { $v = if ($script:Cfg.UltTemaEscuro -and $script:Temas.Contains([string]$script:Cfg.UltTemaEscuro)) { [string]$script:Cfg.UltTemaEscuro } else { 'Vidro escuro' }; Set-Aparencia 'Tema' $v }
+    else { $script:Cfg.UltTemaEscuro = $script:TemaNome; Set-Aparencia 'Tema' 'Vidro claro' } })
 # Linha de "onde estou" acima do título de cada página
 function Add-Breadcrumbs {
     $grupos = @{ 'INÍCIO' = 'Início'; 'MEU PC' = 'Meu PC'; 'PROGRAMAS' = 'Programas'; 'MANUTENÇÃO' = 'Manutenção'; 'DISPOSITIVOS' = 'Dispositivos'; 'RODIN' = 'ROdin' }
@@ -9722,7 +9766,7 @@ function Set-FanRow($s) {
 }
 # Cor de cada medidor e do mini-gráfico (no vidro a RAM fica em azul-claro, nos temas antigos em roxo)
 function Get-CorMedidor([string]$k) {
-    switch ($k) { 'Gpu' { '#6CCB5F' } 'Ram' { if ($script:Vidro) { if ($script:Claro) { '#3E8FAB' } else { '#7FC4DB' } } else { '#A855F7' } } default { '#4F8CFF' } }
+    switch ($k) { 'Gpu' { '#6CCB5F' } 'Ram' { if ($script:Neon) { '#A855F7' } elseif ($script:Vidro) { if ($script:Claro) { '#3E8FAB' } else { '#7FC4DB' } } else { '#A855F7' } } default { '#4F8CFF' } }
 }
 function Set-Gauge($k, [double]$frac, [string]$val, [string]$unit, [string]$info, [string]$level) {
     $g = $script:G[$k]
@@ -9781,13 +9825,13 @@ if ($BuildNo -lt 22621) { $chkMica.IsChecked = $false; $chkMica.IsEnabled = $fal
 if ($script:Vidro) { $chkMica.IsEnabled = $false; $chkMica.Content = 'Efeito Mica (não se aplica ao vidro, que já tem fundo próprio)' }
 # Cor de destaque escolhida pelo usuário
 $script:AccentOpcoes = @('#60CDFF', '#4F8CFF', '#8B5CF6', '#D946EF', '#FF99A4', '#F97316', '#F5B83D', '#22C55E', '#14B8A6')
-function Get-AccentChave { if ($script:Vidro) { 'AccentVidro' } else { 'Accent' } }
+function Get-AccentChave { if ($script:Neon) { 'AccentNeon' } elseif ($script:Vidro) { 'AccentVidro' } else { 'Accent' } }
 function Build-AccentPicker {
     $wpAccent.Children.Clear()
     $ck = Get-AccentChave
     $atual = if ($script:Cfg[$ck]) { ([string]$script:Cfg[$ck]).ToUpper() } else { $null }
     $bw = New-Object Windows.Controls.Button; $bw.Style = $win.FindResource('Ghost'); $bw.Margin = '0,0,10,8'
-    $nomePadrao = if ($script:Vidro) { 'Azul-petróleo (padrão)' } else { 'Cor do Windows' }
+    $nomePadrao = if ($script:Neon) { 'Azul neon (padrão)' } elseif ($script:Vidro) { 'Azul-petróleo (padrão)' } else { 'Cor do Windows' }
     $bw.Content = if ($atual) { $nomePadrao } else { [string][char]0x2713 + "  $nomePadrao" }
     $bw.Add_Click({ Set-AccentEscolha $null }); [void]$wpAccent.Children.Add($bw)
     foreach ($c in $script:AccentOpcoes) {
@@ -9805,7 +9849,7 @@ function Build-AccentPicker {
 }
 function Set-AccentEscolha($hex) {
     $script:Cfg[(Get-AccentChave)] = $hex; Save-Cfg; Build-AccentPicker
-    $nova = if ($hex) { $hex } elseif ($script:Vidro) { if ($script:Claro) { '#2B7F9E' } else { '#5FB3CF' } } else { $script:AccentWin }
+    $nova = if ($hex) { $hex } elseif ($script:Neon) { '#2F9BFF' } elseif ($script:Vidro) { if ($script:Claro) { '#2B7F9E' } else { '#5FB3CF' } } else { $script:AccentWin }
     if ($nova -eq $AccentHex) { return }
     Restart-RodinNaPagina 'a nova cor'
 }
@@ -9902,7 +9946,7 @@ $win.Add_SourceInitialized({
         [OdinNative.Win]::DarkTitle($h)
         if ($script:Vidro) {
             # barra de título da mesma cor do vidro (Windows 11); o vidro tem fundo próprio, então o Mica fica de fora
-            $cc = [Windows.Media.ColorConverter]::ConvertFromString($(if ($script:Claro) { '#F2F6F8' } else { '#0C1D25' }))
+            $cc = [Windows.Media.ColorConverter]::ConvertFromString($(if ($script:Neon) { '#061430' } elseif ($script:Claro) { '#F2F6F8' } else { '#0C1D25' }))
             try { [OdinNative.Win]::Caption($h, [int]$cc.R + 256 * [int]$cc.G + 65536 * [int]$cc.B) } catch {}
         } elseif ($BuildNo -ge 22621 -and $script:Cfg.Mica -ne $false) {
             $win.Background = [Windows.Media.Brushes]::Transparent
@@ -11130,7 +11174,7 @@ $RepoOk = $OdinRepo -and $OdinRepo -notmatch 'SEU-USUARIO'
 
 # Boas-vindas (primeira vez, em 3 passos) e novidades (depois de atualizar)
 try { $imgWelcome.Source = $imgLogo.Source; $imgNov.Source = $imgLogo.Source } catch {}
-$corCartao = if (-not $script:Vidro) { '#FA2B2B2B' } elseif ($script:Claro) { '#F7F4F8FA' } else { '#F2182E38' }
+$corCartao = if (-not $script:Vidro) { '#FA2B2B2B' } elseif ($script:Neon) { '#F20A1834' } elseif ($script:Claro) { '#F7F4F8FA' } else { '#F2182E38' }
 foreach ($bd in @($bdWelCard, $bdNovCard)) { $bd.Background = Brush $corCartao; if ($script:Claro) { $bd.BorderBrush = Brush '#1F0D2B38' } }
 function New-WelTile([string]$glifo, [string]$cor, [string]$tit, [string]$sub) {
     $b = New-Object Windows.Controls.Border; $b.CornerRadius = 16; $b.Padding = '14,12'; $b.Margin = '0,0,10,10'; $b.BorderThickness = 1
