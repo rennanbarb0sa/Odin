@@ -1,4 +1,13 @@
-﻿ROdin 1.2.16 (18/12/2026)
+﻿ROdin 1.2.17 (18/12/2026)
+
+- Nova janela "Apps sem uso no celular": filtros (nunca abertos, mais de 6 meses, acima de 500 MB), busca, ordem, marcar vários e desinstalar ou desativar ali mesmo
+- Ícones de verdade dos apps (baixados da página de cada app na Play Store, uma vez, e guardados no PC); sem ícone, aparece a inicial colorida
+- Nomes de verdade dos apps (SHEIN em vez de "Zzkko"), também vindos da Play Store
+- TV: o "Outro" abre a janela "Abrir um app na TV" com os apps instalados na TV, busca e opção de fixar o app na fileira
+- TV: a fileira "Abrir na TV" agora tem os ícones dos apps; botão direito tira um app fixado
+- As caixas de texto (nome do kit, confirmar formatação) agora seguem o tema do ROdin
+
+ROdin 1.2.16 (18/12/2026)
 
 - Aba Celular com visual novo: faixa "Seu celular sempre seguro!", cartões com ícones (Seu dispositivo, Backup, Armazenamento com anel, Fotos na câmera), avisos em linhas e a barra de status no fim
 - Cartão "Conectado" com o celular em uso, a bateria e o botão Desconectar (no Wi-Fi) ou Procurar celulares

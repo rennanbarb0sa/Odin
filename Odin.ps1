@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.16'
+$OdinVersion = '1.2.17'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -6937,7 +6937,7 @@ function Start-MobAvisos {
 $btnMobAvisosDeNovo.Add_Click({ Start-MobAvisos })
 $Handlers['MobAvisos'] = { param($v) $script:MobAvisos = $v; Show-MobAvisos }
 # nome amigável do app pelo pacote (com.whatsapp -> Whatsapp, com.zhiliaoapp.musically -> Musically)
-function Get-NomePacote([string]$p) { $s = @(@($p -split '\.') | Where-Object { $_ -notin @('com', 'br', 'android', 'app', 'apps', 'mobile', 'org', 'net') }); $n = if ($s) { $s[-1] } else { $p }; (Get-Culture).TextInfo.ToTitleCase("$n".ToLower()) }
+function Get-NomePacote([string]$p) { if ($script:AppNomes -and $script:AppNomes[$p]) { $c = ($script:AppNomes[$p] -split ' [-–:|] ')[0].Trim(); if ($c.Length -ge 2) { return $c } } $s = @(@($p -split '\.') | Where-Object { $_ -notin @('com', 'br', 'android', 'app', 'apps', 'mobile', 'org', 'net') }); $n = if ($s) { $s[-1] } else { $p }; (Get-Culture).TextInfo.ToTitleCase("$n".ToLower()) }
 function Show-MobAvisos {
     $spMobAvisos.Children.Clear(); $n = 0
     $add = {
@@ -6994,10 +6994,349 @@ function Show-MobRepetidas {
     } $todas
 }
 $Handlers['MobAvisosRefazer'] = { param($v) Start-MobAvisos }
+# ================================================================= JANELAS NO TEMA DO ROdin (caixa de texto, listas)
+function New-JanelaRodin([int]$larg, [string]$titulo, [string]$sub, $icone) {
+    $dw = New-Object Windows.Window; $dw.Title = "ROdin - $titulo"; $dw.Width = $larg; $dw.SizeToContent = 'Height'; $dw.ResizeMode = 'NoResize'; $dw.WindowStyle = 'None'; $dw.AllowsTransparency = $true; $dw.Background = [Windows.Media.Brushes]::Transparent
+    $dw.ShowInTaskbar = $false
+    if ($win -and $win.IsVisible) { $dw.Owner = $win; $dw.WindowStartupLocation = 'CenterOwner' } else { $dw.WindowStartupLocation = 'CenterScreen' }
+    $dw.FontFamily = New-Object Windows.Media.FontFamily('Segoe UI Variable Text, Segoe UI'); $dw.Foreground = (Brush '#FFFFFF'); $dw.FontSize = 14
+    $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 16; $bd.BorderThickness = 1; $bd.Margin = '14'
+    $bd.Background = (Brush $(if ($script:TemaBg) { $script:TemaBg } else { '#202024' })); $bd.BorderBrush = (Brush $(if ($script:Neon) { '#805CA8FF' } else { '#3A3A42' }))
+    $bd.Effect = New-Object Windows.Media.Effects.DropShadowEffect -Property @{ BlurRadius = 28; ShadowDepth = 4; Opacity = 0.55 }
+    $g = New-Object Windows.Controls.Grid
+    foreach ($h in @('Auto', '*', 'Auto')) { $rd = New-Object Windows.Controls.RowDefinition; $rd.Height = $h; [void]$g.RowDefinitions.Add($rd) }
+    $hd = New-Object Windows.Controls.DockPanel; $hd.Margin = '22,18,16,14'; $hd.Background = [Windows.Media.Brushes]::Transparent
+    $x = New-Object Windows.Controls.Button; $x.Content = [string][char]0xE711; $x.FontFamily = New-Object Windows.Media.FontFamily('Segoe Fluent Icons, Segoe MDL2 Assets'); $x.VerticalAlignment = 'Top'; $x.IsCancel = $true
+    try { $x.Style = $win.FindResource('Ghost') } catch {}; $x.Background = [Windows.Media.Brushes]::Transparent; $x.BorderBrush = [Windows.Media.Brushes]::Transparent; $x.Margin = '8,0,0,0'
+    $x.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() }); [Windows.Controls.DockPanel]::SetDock($x, 'Right'); [void]$hd.Children.Add($x)
+    if ($icone) { $icone.Margin = '0,0,14,0'; $icone.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($icone, 'Left'); [void]$hd.Children.Add($icone) }
+    $tsp = New-Object Windows.Controls.StackPanel; $tsp.VerticalAlignment = 'Center'
+    $tt = New-Object Windows.Controls.TextBlock; $tt.Text = $titulo; $tt.FontSize = 20; $tt.FontWeight = 'SemiBold'; [void]$tsp.Children.Add($tt)
+    $ts = New-Object Windows.Controls.TextBlock; $ts.Text = $sub; $ts.TextWrapping = 'Wrap'; $ts.Foreground = (Brush '#C8C8D0'); $ts.FontSize = 13.5; $ts.Margin = '0,2,0,0'; if ($sub) { [void]$tsp.Children.Add($ts) }
+    [void]$hd.Children.Add($tsp); [void]$g.Children.Add($hd)
+    $hd.Add_MouseLeftButtonDown({ param($s) try { [Windows.Window]::GetWindow($s).DragMove() } catch {} })
+    $corpo = New-Object Windows.Controls.StackPanel; $corpo.Margin = '22,0,22,14'; [Windows.Controls.Grid]::SetRow($corpo, 1); [void]$g.Children.Add($corpo)
+    $rod = New-Object Windows.Controls.Border; $rod.Padding = '22,14'; $rod.CornerRadius = '0,0,16,16'; $rod.Background = (Brush '#1E1E22'); $rod.BorderBrush = (Brush '#2E2E34'); $rod.BorderThickness = '0,1,0,0'
+    [Windows.Controls.Grid]::SetRow($rod, 2); [void]$g.Children.Add($rod)
+    $bd.Child = $g; $dw.Content = $bd
+    $dw.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Escape') { $s.Close() } })
+    @{ W = $dw; Corpo = $corpo; Rodape = $rod; Sub = $ts }
+}
+function New-BotaoRodin([string]$txt, [string]$tipo = '') {
+    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '8,0,0,0'
+    try { $b.Style = if ($tipo -eq 'ghost') { $win.FindResource('Ghost') } else { $win.FindResource([Windows.Controls.Button]) } } catch {}
+    if ($tipo -eq 'perigo') { $b.Background = (New-Object Windows.Media.BrushConverter).ConvertFromString('#C42B1C'); $b.Foreground = [Windows.Media.Brushes]::White; $b.Effect = $null }
+    $b
+}
+# Pergunta um texto (no lugar da caixa do Windows). Devolve '' se cancelar.
+function Ask-Texto([string]$msg, [string]$Titulo = 'ROdin', [string]$Padrao = '', [switch]$Perigo) {
+    try {
+        $j = New-JanelaRodin 500 $Titulo '' $null
+        $tm = New-Object Windows.Controls.TextBlock; $tm.Text = $msg; $tm.TextWrapping = 'Wrap'; $tm.Foreground = (Brush '#C8C8D0'); $tm.Margin = '0,0,0,12'; [void]$j.Corpo.Children.Add($tm)
+        $tb = New-Object Windows.Controls.TextBox; $tb.Text = $Padrao; $tb.FontSize = 15; [void]$j.Corpo.Children.Add($tb); $script:AskTb = $tb
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Right'
+        $bn = New-BotaoRodin 'Cancelar' 'ghost'; $bn.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+        $by = New-BotaoRodin 'OK' $(if ($Perigo) { 'perigo' } else { '' }); $by.IsDefault = $true
+        $by.Add_Click({ param($s) $script:AskRes = $script:AskTb.Text; [Windows.Window]::GetWindow($s).Close() })
+        [void]$sp.Children.Add($bn); [void]$sp.Children.Add($by); $j.Rodape.Child = $sp
+        $script:AskRes = ''
+        $j.W.Add_ContentRendered({ try { $script:AskTb.Focus(); $script:AskTb.SelectAll() } catch {} })
+        [void]$j.W.ShowDialog(); return [string]$script:AskRes
+    } catch { return [string][Microsoft.VisualBasic.Interaction]::InputBox($msg, $Titulo, $Padrao) }
+}
+
+# ================================================================= ÍCONES DOS APPS (celular e TV)
+# O ícone oficial vem da página do app na Play Store, uma vez, e fica guardado em <dados>\icones.
+# Sem ícone (apps de sistema), aparece a inicial colorida.
+$script:IconeDir = Join-Path $DataDir 'icones'
+$script:IconeAlvos = @{}; $script:IconeFila = New-Object 'System.Collections.Generic.HashSet[string]'; $script:IconeCache = @{}
+$script:AppNomes = @{}
+try { $nj = Join-Path $script:IconeDir 'nomes.json'; if (Test-Path $nj) { $o = Get-Content $nj -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($pp in $o.PSObject.Properties) { $script:AppNomes[$pp.Name] = [string]$pp.Value } } } catch {}
+function Get-CorApp([string]$p) { $pal = @('#E11D48', '#2563EB', '#D97706', '#7C3AED', '#0891B2', '#16A34A', '#DB2777', '#4F46E5', '#EA580C', '#0F766E'); $h = 0; foreach ($c in $p.ToCharArray()) { $h = ($h * 31 + [int]$c) % 100003 }; $pal[$h % $pal.Count] }
+function Get-NomeApp([string]$p) {
+    $n = $script:AppNomes[$p]
+    if ($n) { $c = ($n -split ' [-–:|] ')[0].Trim(); if ($c.Length -ge 2) { return $c }; return $n }
+    Get-NomePacote $p
+}
+function Get-IconeImg([string]$pkg, [int]$sz) {
+    $k = "$pkg|$sz"; if ($script:IconeCache.ContainsKey($k)) { return $script:IconeCache[$k] }
+    $f = Join-Path $script:IconeDir "$pkg.png"; if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.CacheOption = 'OnLoad'; $bi.DecodePixelWidth = $sz * 2; $bi.UriSource = New-Object Uri($f); $bi.EndInit(); $bi.Freeze(); $script:IconeCache[$k] = $bi; return $bi } catch { return $null }
+}
+function New-AppIcone([string]$pkg, [string]$nome, [int]$sz) {
+    $g = New-Object Windows.Controls.Grid; $g.Width = $sz; $g.Height = $sz
+    $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = [Math]::Round($sz * 0.26); $bd.Background = (Brush (Get-CorApp $pkg))
+    $t = New-Object Windows.Controls.TextBlock; $t.Text = ("$nome".Trim() + '?').Substring(0, 1).ToUpper(); $t.Foreground = (Brush '#FFFFFFFE'); $t.FontWeight = 'Bold'; $t.FontSize = [Math]::Max(9, [Math]::Round($sz * 0.46)); $t.HorizontalAlignment = 'Center'; $t.VerticalAlignment = 'Center'
+    $bd.Child = $t; [void]$g.Children.Add($bd)
+    $im = New-Object Windows.Controls.Image; $im.Width = $sz; $im.Height = $sz; $im.Stretch = 'Uniform'
+    $im.Clip = New-Object Windows.Media.RectangleGeometry((New-Object Windows.Rect(0, 0, $sz, $sz)), ($sz * 0.22), ($sz * 0.22)); [void]$g.Children.Add($im)
+    $src = if ($pkg) { Get-IconeImg $pkg $sz } else { $null }
+    if ($src) { $im.Source = $src; $bd.Visibility = 'Hidden' }
+    elseif ($pkg -and -not (Test-Path -LiteralPath (Join-Path $script:IconeDir "$pkg.none"))) {
+        if (-not $script:IconeAlvos.ContainsKey($pkg)) { $script:IconeAlvos[$pkg] = New-Object System.Collections.ArrayList }
+        [void]$script:IconeAlvos[$pkg].Add(@($im, $bd, $sz)); [void]$script:IconeFila.Add($pkg)
+    }
+    $g
+}
+$jobIcones = {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $dir = $Arg.Dir; New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $feitos = New-Object System.Collections.ArrayList; $nomes = @{}; $n = 0
+    foreach ($p in @($Arg.Pkgs)) {
+        $png = Join-Path $dir "$p.png"; $none = Join-Path $dir "$p.none"
+        if ((Test-Path -LiteralPath $png) -or ((Test-Path -LiteralPath $none) -and ((Get-Date) - (Get-Item -LiteralPath $none).LastWriteTime).TotalDays -lt 30)) { continue }
+        try {
+            $h = (Invoke-WebRequest "https://play.google.com/store/apps/details?id=$p&hl=pt_BR" -UseBasicParsing -TimeoutSec 12 -Headers @{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }).Content
+            $img = ''; if ($h -match '<meta property="og:image" content="([^"]+)"') { $img = $matches[1] } elseif ($h -match 'itemprop="image" src="([^"]+)"') { $img = $matches[1] }
+            $tit = ''; if ($h -match '<meta property="og:title" content="([^"]+)"') { $tit = ([Net.WebUtility]::HtmlDecode($matches[1]) -replace '\s*[-–]\s*Apps (no|on) (o )?Google Play\s*$', '').Trim() }
+            if ($img -like 'https://play-lh.googleusercontent.com/*') {
+                $img = ($img -replace '=[^/=]*$', '') + '=s128'
+                Invoke-WebRequest $img -OutFile $png -UseBasicParsing -TimeoutSec 12
+                if ($tit) { $nomes[$p] = $tit }; [void]$feitos.Add($p); $n++
+            } else { Set-Content -LiteralPath $none -Value '' }
+        } catch { if ("$($_.Exception.Message)" -match '404') { Set-Content -LiteralPath $none -Value '' } }
+        if ($feitos.Count -ge 6) { Send 'Icones' @{ Pkgs = @($feitos); Nomes = $nomes }; $feitos = New-Object System.Collections.ArrayList; $nomes = @{} }
+    }
+    Send 'Icones' @{ Pkgs = @($feitos); Nomes = $nomes; Fim = $true }
+    if ($n) { Log "Ícones dos apps: $n baixados da Play Store." }
+}
+function Start-IconesFila {
+    if ($script:IconeRodando -or -not $script:IconeFila.Count) { return }
+    $l = @($script:IconeFila); $script:IconeFila.Clear(); $script:IconeRodando = $true
+    Start-Task 'Ícones dos apps' $jobIcones @{ Pkgs = $l; Dir = $script:IconeDir }
+}
+$Handlers['Icones'] = { param($v)
+    foreach ($k in @($v.Nomes.Keys)) { $script:AppNomes[$k] = [string]$v.Nomes[$k] }
+    if (@($v.Nomes.Keys).Count) { try { New-Item -ItemType Directory -Path $script:IconeDir -Force | Out-Null; ([pscustomobject]$script:AppNomes | ConvertTo-Json -Depth 2) | Set-Content (Join-Path $script:IconeDir 'nomes.json') -Encoding UTF8 } catch {} }
+    foreach ($p in @($v.Pkgs)) {
+        foreach ($a in @($script:IconeAlvos[$p])) { if (-not $a) { continue }; $src = Get-IconeImg $p $a[2]; if ($src) { $a[0].Source = $src; $a[1].Visibility = 'Hidden' } }
+        [void]$script:IconeAlvos.Remove($p)
+    }
+    if ($v.Fim) { $script:IconeRodando = $false; Start-IconesFila }
+}
+
+# ================================================================= APPS SEM USO NO CELULAR (janela)
+function Test-AppSistema([string]$p) { $p -match '^(com\.samsung\.|com\.sec\.|com\.android\.|com\.qualcomm\.|com\.osp\.|com\.monotype\.|android$)' }
+function Get-AppsSemUsoVisiveis {
+    $U = $script:AppsUI; $l = @($U.Apps)
+    switch ($U.Filtro) { 'nunca' { $l = @($l | Where-Object { -not $_.Dias }) } 'meses' { $l = @($l | Where-Object { $_.Dias -ge 180 }) } 'grandes' { $l = @($l | Where-Object { $_.Tam -ge 500MB }) } }
+    if ($U.Busca) { $q = $U.Busca; $l = @($l | Where-Object { $_.Pkg -like "*$q*" -or (Get-NomeApp $_.Pkg) -like "*$q*" }) }
+    switch ($U.Ordem) { 1 { $l = @($l | Sort-Object { if ($_.Dias) { -$_.Dias } else { -100000 } }) } 2 { $l = @($l | Sort-Object { Get-NomeApp $_.Pkg }) } default { $l = @($l | Sort-Object { $_.Tam } -Descending) } }
+    $l
+}
+function Update-AppsSemUsoResumo {
+    $U = $script:AppsUI; $n = $U.Sel.Count; $t = 0.0; foreach ($a in @($U.Apps)) { if ($U.Sel.Contains($a.Pkg)) { $t += $a.Tam } }
+    $U.Resumo.Inlines.Clear()
+    $r1 = New-Object Windows.Documents.Run("$n selecionado$(if ($n -ne 1) { 's' })"); $r1.FontWeight = 'SemiBold'; $U.Resumo.Inlines.Add($r1)
+    if ($n) { $U.Resumo.Inlines.Add((New-Object Windows.Documents.Run(' · libera '))); $r2 = New-Object Windows.Documents.Run((Fmt $t)); $r2.FontWeight = 'SemiBold'; $r2.Foreground = (Brush '#6CCB5F'); $U.Resumo.Inlines.Add($r2) }
+    $U.BtnDes.Content = $(if ($n) { "Desinstalar $n app$(if ($n -ne 1) { 's' })" } else { 'Desinstalar' }); $U.BtnDes.IsEnabled = [bool]$n; $U.BtnDesat.IsEnabled = [bool]$n
+}
+function Update-AppsSemUsoLista {
+    $U = $script:AppsUI; $l = Get-AppsSemUsoVisiveis; $U.Lista.Children.Clear()
+    $mx = 1.0; foreach ($a in @($U.Apps)) { if ($a.Tam -gt $mx) { $mx = $a.Tam } }
+    $cont = @{ todos = @($U.Apps).Count; nunca = @($U.Apps | Where-Object { -not $_.Dias }).Count; meses = @($U.Apps | Where-Object { $_.Dias -ge 180 }).Count; grandes = @($U.Apps | Where-Object { $_.Tam -ge 500MB }).Count }
+    foreach ($c in $U.Chips) { $c.Content = "$($c.Tag[1])  $($cont[$c.Tag[0]])"; try { $c.Style = if ($U.Filtro -eq $c.Tag[0]) { $win.FindResource([Windows.Controls.Button]) } else { $win.FindResource('Ghost') } } catch {} }
+    foreach ($a in $l) {
+        $nome = Get-NomeApp $a.Pkg; $sis = Test-AppSistema $a.Pkg
+        $row = New-Object Windows.Controls.Border; $row.Padding = '10,8'; $row.BorderBrush = (Brush '#2A2A30'); $row.BorderThickness = '0,0,0,1'; $row.Tag = $a.Pkg
+        if ($U.Sel.Contains($a.Pkg)) { $row.Background = (Brush ('#22' + $script:AccentRgb)) } else { $row.Background = [Windows.Media.Brushes]::Transparent }
+        $g = New-Object Windows.Controls.Grid
+        foreach ($w in @(34, 50, '*', 140, 160)) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { New-Object Windows.GridLength(1, 'Star') } else { New-Object Windows.GridLength($w) }); [void]$g.ColumnDefinitions.Add($cd) }
+        $ck = New-Object Windows.Controls.CheckBox; $ck.VerticalAlignment = 'Center'; $ck.IsChecked = $U.Sel.Contains($a.Pkg); $ck.Tag = $row
+        $ck.Add_Click({ param($s) $U = $script:AppsUI; $r = $s.Tag; if ($s.IsChecked) { [void]$U.Sel.Add($r.Tag); $r.Background = (Brush ('#22' + $script:AccentRgb)) } else { [void]$U.Sel.Remove($r.Tag); $r.Background = [Windows.Media.Brushes]::Transparent }; Update-AppsSemUsoResumo })
+        [void]$g.Children.Add($ck)
+        $ic = New-AppIcone $a.Pkg $nome 36; $ic.HorizontalAlignment = 'Left'; [Windows.Controls.Grid]::SetColumn($ic, 1); [void]$g.Children.Add($ic)
+        $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($sp, 2)
+        $l1 = New-Object Windows.Controls.StackPanel; $l1.Orientation = 'Horizontal'
+        $tn = New-Object Windows.Controls.TextBlock; $tn.Text = $nome; $tn.FontWeight = 'SemiBold'; $tn.FontSize = 14; [void]$l1.Children.Add($tn)
+        if ($sis) { $bg = New-Object Windows.Controls.Border; $bg.CornerRadius = 6; $bg.Padding = '7,1'; $bg.Margin = '8,0,0,0'; $bg.Background = (Brush '#3A2F1A'); $bg.BorderBrush = (Brush '#5A4A1F'); $bg.BorderThickness = 1
+            $bt = New-Object Windows.Controls.TextBlock; $bt.Text = 'do sistema · só desativar'; $bt.FontSize = 10.5; $bt.Foreground = (Brush '#F5B83D'); $bg.Child = $bt; [void]$l1.Children.Add($bg) }
+        [void]$sp.Children.Add($l1)
+        $tp = New-Object Windows.Controls.TextBlock; $tp.Text = $a.Pkg; $tp.FontSize = 11.5; $tp.FontFamily = New-Object Windows.Media.FontFamily('Cascadia Mono, Consolas'); $tp.Foreground = (Brush '#9A9AA5'); $tp.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($tp)
+        [void]$g.Children.Add($sp)
+        $tu = New-Object Windows.Controls.TextBlock; $tu.VerticalAlignment = 'Center'; $tu.FontSize = 13; [Windows.Controls.Grid]::SetColumn($tu, 3)
+        if ($a.Dias) { $tu.Text = "há $($a.Dias) dias"; $tu.Foreground = (Brush '#9A9AA5') } else { $tu.Text = 'nunca aberto'; $tu.Foreground = (Brush '#F5B83D') }
+        [void]$g.Children.Add($tu)
+        $st = New-Object Windows.Controls.StackPanel; $st.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($st, 4)
+        $ts = New-Object Windows.Controls.TextBlock; $ts.Text = $(if ($a.Tam -gt 0) { Fmt $a.Tam } else { '—' }); $ts.HorizontalAlignment = 'Right'; $ts.FontFamily = New-Object Windows.Media.FontFamily('Cascadia Mono, Consolas'); $ts.FontSize = 13; [void]$st.Children.Add($ts)
+        $pb = New-Object Windows.Controls.ProgressBar; $pb.Height = 4; $pb.Margin = '0,5,0,0'; $pb.Maximum = 100; $pb.Value = [Math]::Max(1, 100 * $a.Tam / $mx); [void]$st.Children.Add($pb)
+        [void]$g.Children.Add($st)
+        $row.Child = $g; [void]$U.Lista.Children.Add($row)
+    }
+    if (-not $l.Count) { $v = New-Object Windows.Controls.TextBlock; $v.Text = 'Nenhum app neste filtro.'; $v.Margin = '10,20'; $v.Foreground = (Brush '#9A9AA5'); [void]$U.Lista.Children.Add($v) }
+    Update-AppsSemUsoResumo; Start-IconesFila
+}
+function Invoke-AppsSemUsoAcao([string]$acao) {
+    $U = $script:AppsUI; $sel = @($U.Apps | Where-Object { $U.Sel.Contains($_.Pkg) } | ForEach-Object { $_.Pkg }); if (-not $sel.Count) { return }
+    if (-not (Need-Device)) { return }
+    if ($acao -eq 'remover') {
+        $sis = @($sel | Where-Object { Test-AppSistema $_ }); $sel = @($sel | Where-Object { -not (Test-AppSistema $_) })
+        if (-not $sel.Count) { Show-AviSo 'Os apps marcados são do sistema e só podem ser desativados. Use o botão Desativar.' 'Apps do sistema'; return }
+        if (-not (Confirm "Desinstalar $($sel.Count) app(s) do celular?$(if ($sis.Count) { "`n`n$($sis.Count) app(s) do sistema marcados ficam de fora (use Desativar)." })`n`nDá para reinstalar pela Play Store depois." -Titulo 'Desinstalar apps' -Perigo)) { return }
+    } elseif (-not (Confirm "Desativar $($sel.Count) app(s)? Eles somem do celular e param de rodar, mas continuam instalados. Dá para reativar na aba Apps." -Titulo 'Desativar apps')) { return }
+    Start-Task $(if ($acao -eq 'remover') { 'Desinstalar apps sem uso' } else { 'Desativar apps sem uso' }) {
+        $ok = New-Object System.Collections.ArrayList
+        foreach ($p in @($Arg.P)) {
+            $o = if ($Arg.A -eq 'remover') { "$(A shell "pm uninstall --user 0 $p")" } else { "$(A shell "pm disable-user --user 0 $p")" }
+            if ($o -match 'Success|disabled') { [void]$ok.Add($p); Log "$(if ($Arg.A -eq 'remover') { 'Desinstalado' } else { 'Desativado' }): $p" } else { Log "Não deu certo em $p`: $($o.Trim())" }
+        }
+        Send 'MobAppsTirados' @{ P = @($ok) }
+    } @{ P = $sel; A = $acao }
+}
+$Handlers['MobAppsTirados'] = { param($v)
+    $fora = @($v.P); if (-not $fora.Count) { return }
+    if ($script:MobAvisos) { $script:MobAvisos.Apps = @(@($script:MobAvisos.Apps) | Where-Object { $fora -notcontains $_.Pkg }) }
+    try { Show-MobAvisos } catch {}
+    $U = $script:AppsUI
+    if ($U -and $U.J.W.IsVisible) { foreach ($p in $fora) { [void]$U.Sel.Remove($p) }; $U.Apps = @($script:MobAvisos.Apps); Update-AppsSemUsoLista }
+}
 function Show-MobAppsSemUso {
     $ap = @($script:MobAvisos.Apps); if (-not $ap.Count) { return }
-    $txt = (@($ap | Select-Object -First 30 | ForEach-Object { "• $(Get-NomePacote $_.Pkg)  ($($_.Pkg))  ·  $(if ($_.Dias) { "aberto há $($_.Dias) dias" } else { 'sem uso registrado' })$(if ($_.Tam -gt 0) { "  ·  $(Fmt $_.Tam)" })" }) -join "`n")
-    if (Confirm "$txt`n`nPara remover, use a aba Apps (dá para desinstalar vários de uma vez)." -Titulo 'Apps sem uso no celular' -Botao 'Abrir a aba Apps') { Set-SubAba $wpMobAbas 'Apps' }
+    $tot = 0.0; foreach ($a in $ap) { $tot += $a.Tam }
+    $U = @{ Sel = New-Object 'System.Collections.Generic.HashSet[string]'; Filtro = 'todos'; Busca = ''; Ordem = 0; Apps = $ap; Chips = New-Object System.Collections.ArrayList }
+    $script:AppsUI = $U
+    $j = New-JanelaRodin 1060 'Apps sem uso no celular' "$($ap.Count) apps não foram abertos nos últimos 60 dias e ocupam $(Fmt $tot). Marque os que quer tirar." (New-ImgTile 'avDisco' 46 42)
+    $U.J = $j
+    $barra = New-Object Windows.Controls.DockPanel; $barra.Margin = '0,0,0,12'
+    $dir = New-Object Windows.Controls.StackPanel; $dir.Orientation = 'Horizontal'; [Windows.Controls.DockPanel]::SetDock($dir, 'Right')
+    $tb = New-Object Windows.Controls.TextBox; $tb.Width = 220; $tb.Margin = '0,0,8,0'; $tb.ToolTip = 'Procurar app pelo nome ou pelo pacote'; $tb.VerticalContentAlignment = 'Center'
+    $tb.Add_TextChanged({ param($s) $script:AppsUI.Busca = $s.Text.Trim(); Update-AppsSemUsoLista }); [void]$dir.Children.Add($tb)
+    $cb = New-Object Windows.Controls.ComboBox; $cb.Width = 190; foreach ($o in @('Maior primeiro', 'Mais tempo sem uso', 'Nome')) { [void]$cb.Items.Add($o) }; $cb.SelectedIndex = 0
+    $cb.Add_SelectionChanged({ param($s) $script:AppsUI.Ordem = $s.SelectedIndex; Update-AppsSemUsoLista }); [void]$dir.Children.Add($cb)
+    [void]$barra.Children.Add($dir)
+    $wp = New-Object Windows.Controls.WrapPanel
+    foreach ($f in @(@('todos', 'Todos'), @('nunca', 'Nunca abertos'), @('meses', 'Mais de 6 meses'), @('grandes', 'Acima de 500 MB'))) {
+        $c = New-BotaoRodin $f[1] 'ghost'; $c.Tag = $f; $c.Margin = '0,0,6,0'; $c.Padding = '12,6'
+        $c.Add_Click({ param($s) $script:AppsUI.Filtro = $s.Tag[0]; Update-AppsSemUsoLista }); [void]$U.Chips.Add($c); [void]$wp.Children.Add($c) }
+    [void]$barra.Children.Add($wp); [void]$j.Corpo.Children.Add($barra)
+    $cab = New-Object Windows.Controls.Grid; $cab.Margin = '10,0,10,4'
+    foreach ($w in @(34, 50, '*', 140, 160)) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { New-Object Windows.GridLength(1, 'Star') } else { New-Object Windows.GridLength($w) }); [void]$cab.ColumnDefinitions.Add($cd) }
+    $ckt = New-Object Windows.Controls.CheckBox; $ckt.ToolTip = 'Marcar todos os que estão na lista'
+    $ckt.Add_Click({ param($s) $U = $script:AppsUI; foreach ($a in @(Get-AppsSemUsoVisiveis)) { if ($s.IsChecked) { [void]$U.Sel.Add($a.Pkg) } else { [void]$U.Sel.Remove($a.Pkg) } }; Update-AppsSemUsoLista }); [void]$cab.Children.Add($ckt)
+    foreach ($h in @(@(2, 'APP', 'Left'), @(3, 'ÚLTIMO USO', 'Left'), @(4, 'ESPAÇO', 'Right'))) { $t = New-Object Windows.Controls.TextBlock; $t.Text = $h[1]; $t.FontSize = 11; $t.Foreground = (Brush '#9A9AA5'); $t.HorizontalAlignment = $h[2]; $t.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($t, $h[0]); [void]$cab.Children.Add($t) }
+    [void]$j.Corpo.Children.Add($cab)
+    $sv = New-Object Windows.Controls.ScrollViewer; $sv.Height = 430; $sv.VerticalScrollBarVisibility = 'Auto'
+    $bl = New-Object Windows.Controls.Border; $bl.CornerRadius = 12; $bl.BorderThickness = 1; $bl.BorderBrush = (Brush '#2E2E34'); $bl.Background = (Brush '#1E1E22'); $bl.Child = $sv
+    $U.Lista = New-Object Windows.Controls.StackPanel; $sv.Content = $U.Lista; [void]$j.Corpo.Children.Add($bl)
+    $nota = New-Object Windows.Controls.TextBlock; $nota.Text = 'Desinstalar tira o app do celular (dá para reinstalar pela Play Store). Apps do sistema só podem ser desativados. Os ícones vêm da Play Store.'; $nota.FontSize = 11.5; $nota.Foreground = (Brush '#9A9AA5'); $nota.Margin = '2,8,0,0'; $nota.TextWrapping = 'Wrap'
+    [void]$j.Corpo.Children.Add($nota)
+    $rd = New-Object Windows.Controls.DockPanel
+    $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; [Windows.Controls.DockPanel]::SetDock($bs, 'Right')
+    $b1 = New-BotaoRodin 'Abrir na aba Apps' 'ghost'; $b1.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close(); Set-SubAba $wpMobAbas 'Apps' })
+    $U.BtnDesat = New-BotaoRodin 'Desativar' 'ghost'; $U.BtnDesat.Add_Click({ Invoke-AppsSemUsoAcao 'desativar' })
+    $U.BtnDes = New-BotaoRodin 'Desinstalar' 'perigo'; $U.BtnDes.Add_Click({ Invoke-AppsSemUsoAcao 'remover' })
+    [void]$bs.Children.Add($b1); [void]$bs.Children.Add($U.BtnDesat); [void]$bs.Children.Add($U.BtnDes); [void]$rd.Children.Add($bs)
+    $U.Resumo = New-Object Windows.Controls.TextBlock; $U.Resumo.VerticalAlignment = 'Center'; $U.Resumo.FontSize = 14; [void]$rd.Children.Add($U.Resumo)
+    $j.Rodape.Child = $rd
+    Update-AppsSemUsoLista
+    [void]$j.W.ShowDialog()
+}
+
+# ================================================================= ABRIR UM APP NA TV (janela) e a fileira "Abrir na TV"
+$jobTvLanc = {
+    $lb = New-Object System.Collections.ArrayList; $ln2 = New-Object System.Collections.ArrayList
+    foreach ($c in @('LEANBACK_LAUNCHER', 'LAUNCHER')) {
+        foreach ($ln in ("$(A shell "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.$c")" -split "`r?`n")) {
+            if ($ln -match '^\s*([A-Za-z0-9_.]+)/') { if ($c -eq 'LEANBACK_LAUNCHER') { [void]$lb.Add($matches[1]) } else { [void]$ln2.Add($matches[1]) } } } }
+    $t = New-Object System.Collections.ArrayList
+    foreach ($ln in ("$(A shell 'pm list packages -3')" -split "`r?`n")) { if ($ln -match '^package:(\S+)') { [void]$t.Add($matches[1]) } }
+    Send 'TvLanc' @{ Lb = @($lb | Select-Object -Unique); Ln = @($ln2 | Select-Object -Unique); Todos = @(@($t) + @($lb) + @($ln2) | Select-Object -Unique) }
+}
+function Open-TvApp([string]$p, [string]$nome) {
+    $cat = if ($script:TvLeanback -and $script:TvLeanback -notcontains $p) { 'LAUNCHER' } else { 'LEANBACK_LAUNCHER' }
+    TvAdb "shell monkey -p $p -c android.intent.category.$cat 1"; Log "Abrindo $(if ($nome) { $nome } else { $p }) na TV..."
+}
+function Update-TvAppGrade {
+    $U = $script:TvAppUI; if (-not $U) { return }; $U.Grade.Children.Clear()
+    $l = @($(if ($U.Todos) { $U.Lista.Todos } else { @(@($U.Lista.Lb) + @($U.Lista.Ln) | Select-Object -Unique) }))
+    $l = @($l | Where-Object { $_ } | Sort-Object { Get-NomeApp $_ })
+    if ($U.Busca) { $q = $U.Busca; $l = @($l | Where-Object { $_ -like "*$q*" -or (Get-NomeApp $_) -like "*$q*" }) }
+    foreach ($p in $l) {
+        $nome = Get-NomeApp $p
+        $b = New-Object Windows.Controls.Button; try { $b.Style = $win.FindResource('Ghost') } catch {}; $b.Margin = '0,0,8,8'; $b.Padding = '6,10'; $b.Tag = $p; $b.ToolTip = $p; $b.HorizontalContentAlignment = 'Stretch'
+        if ($U.Sel -eq $p) { $b.BorderBrush = (Brush $AccentHex); $b.Background = (Brush ('#26' + $script:AccentRgb)) }
+        $sp = New-Object Windows.Controls.StackPanel
+        $ic = New-AppIcone $p $nome 44; $ic.HorizontalAlignment = 'Center'; [void]$sp.Children.Add($ic)
+        $t = New-Object Windows.Controls.TextBlock; $t.Text = $nome; $t.FontWeight = 'SemiBold'; $t.FontSize = 13; $t.Margin = '0,8,0,0'; $t.HorizontalAlignment = 'Center'; $t.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($t)
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $p; $t2.FontSize = 10; $t2.FontFamily = New-Object Windows.Media.FontFamily('Cascadia Mono, Consolas'); $t2.Foreground = (Brush '#9A9AA5'); $t2.HorizontalAlignment = 'Center'; $t2.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($t2)
+        $b.Content = $sp
+        $b.Add_Click({ param($s) $script:TvAppUI.Sel = [string]$s.Tag; $script:TvAppUI.BtnAbrir.Content = "Abrir $(Get-NomeApp $s.Tag) na TV"; $script:TvAppUI.BtnAbrir.IsEnabled = $true; Update-TvAppGrade })
+        $b.Add_MouseDoubleClick({ param($s) $script:TvAppUI.Sel = [string]$s.Tag; Invoke-TvAppAbrir $s })
+        [void]$U.Grade.Children.Add($b)
+    }
+    if (-not $l.Count) { $v = New-Object Windows.Controls.TextBlock; $v.Text = $(if ($U.Carregado) { 'Nenhum app encontrado.' } else { 'Carregando os apps da TV...' }); $v.Foreground = (Brush '#9A9AA5'); $v.Margin = '4,10'; [void]$U.Grade.Children.Add($v) }
+    Start-IconesFila
+}
+function Invoke-TvAppAbrir($origem, [string]$pkg = '') {
+    $U = $script:TvAppUI; $p = if ($pkg) { $pkg } else { $U.Sel }; if (-not $p) { return }
+    $nome = Get-NomeApp $p; Open-TvApp $p $nome
+    if ($U.Fixar.IsChecked) {
+        $l = @(@($script:Cfg.TvAppsFixos) | Where-Object { $_ -and "$($_.Pkg)" -ne $p })
+        if (@('com.google.android.youtube.tv', 'com.netflix.ninja', 'com.amazon.amazonvideo.livingroom', 'com.disney.disneyplus', 'com.globo.globotv') -notcontains $p) {
+            $script:Cfg.TvAppsFixos = @(@($l) + @([pscustomobject]@{ Pkg = $p; Nome = $nome }) | Select-Object -Last 8); Save-Cfg; Show-TvAppsFileira }
+    }
+    try { [Windows.Window]::GetWindow($origem).Close() } catch {}
+}
+$Handlers['TvLanc'] = { param($v)
+    $script:TvLeanback = @($v.Lb)
+    $U = $script:TvAppUI; if (-not $U) { return }
+    $U.Lista = $v; $U.Carregado = $true
+    $n = @(@($v.Lb) + @($v.Ln) | Select-Object -Unique).Count
+    try { $U.J.Sub.Text = "$n apps instalados na $(if ($script:TvInfo -and $script:TvInfo.Nome) { $script:TvInfo.Nome } else { 'TV' }). Clique em um e depois em Abrir (ou clique duas vezes)." } catch {}
+    Update-TvAppGrade
+}
+function Show-TvAbrirApp {
+    if (-not (Need-Tv)) { return }
+    $U = @{ Todos = $false; Busca = ''; Sel = $null; Lista = @{ Lb = @(); Ln = @(); Todos = @() }; Carregado = $false }; $script:TvAppUI = $U
+    $ig = New-Object Windows.Controls.Border; $ig.Width = 46; $ig.Height = 46; $ig.CornerRadius = 12; $ig.Background = (Brush $AccentHex)
+    $gt = New-Object Windows.Controls.TextBlock; $gt.Text = [string][char]0xE7F4; $gt.FontFamily = New-Object Windows.Media.FontFamily('Segoe Fluent Icons, Segoe MDL2 Assets'); $gt.FontSize = 20; $gt.Foreground = (Brush '#FFFFFFFE'); $gt.HorizontalAlignment = 'Center'; $gt.VerticalAlignment = 'Center'; $ig.Child = $gt
+    $j = New-JanelaRodin 920 'Abrir um app na TV' 'Carregando os apps instalados na TV...' $ig; $U.J = $j
+    $barra = New-Object Windows.Controls.DockPanel; $barra.Margin = '0,0,0,12'
+    $ct = New-Object Windows.Controls.CheckBox; $ct.Content = 'Mostrar todos os apps instalados'; $ct.VerticalAlignment = 'Center'; $ct.Margin = '12,0,0,0'; [Windows.Controls.DockPanel]::SetDock($ct, 'Right')
+    $ct.Add_Click({ param($s) $script:TvAppUI.Todos = [bool]$s.IsChecked; Update-TvAppGrade }); [void]$barra.Children.Add($ct)
+    $tb = New-Object Windows.Controls.TextBox; $tb.ToolTip = 'Procurar app'; $tb.VerticalContentAlignment = 'Center'; $tb.Add_TextChanged({ param($s) $script:TvAppUI.Busca = $s.Text.Trim(); Update-TvAppGrade }); [void]$barra.Children.Add($tb)
+    [void]$j.Corpo.Children.Add($barra)
+    $sv = New-Object Windows.Controls.ScrollViewer; $sv.Height = 340; $sv.VerticalScrollBarVisibility = 'Auto'
+    $U.Grade = New-Object Windows.Controls.Primitives.UniformGrid; $U.Grade.Columns = 6; $U.Grade.VerticalAlignment = 'Top'; $sv.Content = $U.Grade; [void]$j.Corpo.Children.Add($sv)
+    $pk = New-Object Windows.Controls.DockPanel; $pk.Margin = '0,10,0,0'
+    $tpk = New-Object Windows.Controls.TextBlock; $tpk.Text = 'Não está na lista? Pacote:'; $tpk.Foreground = (Brush '#9A9AA5'); $tpk.VerticalAlignment = 'Center'; $tpk.Margin = '0,0,10,0'; [Windows.Controls.DockPanel]::SetDock($tpk, 'Left'); [void]$pk.Children.Add($tpk)
+    $bpk = New-BotaoRodin 'Abrir' 'ghost'; [Windows.Controls.DockPanel]::SetDock($bpk, 'Right'); [void]$pk.Children.Add($bpk)
+    $tbp = New-Object Windows.Controls.TextBox; $tbp.FontFamily = New-Object Windows.Media.FontFamily('Cascadia Mono, Consolas'); $tbp.ToolTip = 'ex.: com.spotify.tv.android'; $tbp.VerticalContentAlignment = 'Center'; [void]$pk.Children.Add($tbp); $U.TbPkg = $tbp
+    $bpk.Add_Click({ param($s) $p = $script:TvAppUI.TbPkg.Text.Trim(); if ($p -match '^[A-Za-z0-9_.]+$') { Invoke-TvAppAbrir $s $p } })
+    [void]$j.Corpo.Children.Add($pk)
+    $rd = New-Object Windows.Controls.DockPanel
+    $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; [Windows.Controls.DockPanel]::SetDock($bs, 'Right')
+    $bc = New-BotaoRodin 'Cancelar' 'ghost'; $bc.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+    $U.BtnAbrir = New-BotaoRodin 'Abrir na TV'; $U.BtnAbrir.IsEnabled = $false; $U.BtnAbrir.IsDefault = $true; $U.BtnAbrir.Add_Click({ param($s) Invoke-TvAppAbrir $s })
+    [void]$bs.Children.Add($bc); [void]$bs.Children.Add($U.BtnAbrir); [void]$rd.Children.Add($bs)
+    $U.Fixar = New-Object Windows.Controls.CheckBox; $U.Fixar.Content = 'Fixar o app escolhido na fileira "Abrir na TV"'; $U.Fixar.IsChecked = $true; $U.Fixar.VerticalAlignment = 'Center'; [void]$rd.Children.Add($U.Fixar)
+    $j.Rodape.Child = $rd
+    Update-TvAppGrade
+    Start-Task 'Apps da TV' $jobTvLanc $null $Sync.TvSerial
+    [void]$j.W.ShowDialog()
+    $script:TvAppUI = $null
+}
+function Show-TvAppsFileira {
+    $wpTvApps.Children.Clear()
+    $l = @(@('YouTube', 'com.google.android.youtube.tv'), @('Netflix', 'com.netflix.ninja'), @('Prime Video', 'com.amazon.amazonvideo.livingroom'), @('Disney+', 'com.disney.disneyplus'), @('Globoplay', 'com.globo.globotv'))
+    foreach ($f in @($script:Cfg.TvAppsFixos)) { if ($f -and $f.Pkg) { $l += , @("$($f.Nome)", "$($f.Pkg)", 'fixo') } }
+    foreach ($ap in $l) {
+        $b = New-Object Windows.Controls.Button; $b.Tag = $ap[1]; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,6,6'; $b.Padding = '10,6'
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
+        $ic = New-AppIcone $ap[1] $ap[0] 22; $ic.Margin = '0,0,9,0'; [void]$sp.Children.Add($ic)
+        $t = New-Object Windows.Controls.TextBlock; $t.Text = $ap[0]; $t.VerticalAlignment = 'Center'; [void]$sp.Children.Add($t); $b.Content = $sp
+        $b.Add_Click({ param($s) Open-TvApp ([string]$s.Tag) (Get-NomeApp ([string]$s.Tag)) })
+        if ($ap.Count -gt 2) {
+            $m = New-Object Windows.Controls.ContextMenu; $mi = New-Object Windows.Controls.MenuItem; $mi.Header = 'Tirar da fileira'; $mi.Tag = $ap[1]
+            $mi.Add_Click({ param($x) $script:Cfg.TvAppsFixos = @(@($script:Cfg.TvAppsFixos) | Where-Object { $_ -and "$($_.Pkg)" -ne [string]$x.Tag }); Save-Cfg; Show-TvAppsFileira }); [void]$m.Items.Add($mi); $b.ContextMenu = $m; $b.ToolTip = 'Clique com o botão direito para tirar da fileira' }
+        [void]$wpTvApps.Children.Add($b)
+    }
+    $bo = New-Object Windows.Controls.Button; $bo.Style = $win.FindResource('Ghost'); $bo.Margin = '0,0,6,6'; $bo.Padding = '10,6'
+    $so = New-Object Windows.Controls.StackPanel; $so.Orientation = 'Horizontal'
+    $go = New-Object Windows.Controls.TextBlock; $go.Text = [string][char]0xE710; $go.FontFamily = New-Object Windows.Media.FontFamily('Segoe Fluent Icons, Segoe MDL2 Assets'); $go.Margin = '0,0,8,0'; $go.VerticalAlignment = 'Center'; [void]$so.Children.Add($go)
+    $to = New-Object Windows.Controls.TextBlock; $to.Text = 'Outro'; [void]$so.Children.Add($to); $bo.Content = $so
+    $bo.Add_Click({ Show-TvAbrirApp }); [void]$wpTvApps.Children.Add($bo)
+    if ($script:JanelaAberta) { Start-IconesFila }
 }
 
 $btnPair.Add_Click({ if ($Sync.Adb -and $txtPairIp.Text.Trim() -and $txtWifiCode.Text.Trim()) { $btnPair.IsEnabled = $false; $tPairRes.Text = 'Pareando...'; $tPairRes.Foreground = Brush '#B9B9C2'; Start-Task 'Parear por Wi-Fi' $jobPair @{ Ip = $txtPairIp.Text.Trim(); Code = ($txtWifiCode.Text -replace '\s', '') } } elseif (-not $Sync.Adb) { Log 'Baixe o ADB primeiro.' } else { $tPairRes.Text = 'Preencha o IP:porta de pareamento e o código.'; $tPairRes.Foreground = Brush '#F5B83D' } })
@@ -7321,6 +7660,7 @@ function Update-TvDevCard {
 function Set-TvImagens {
     if ($script:TvImgOk) { return }; $script:TvImgOk = $true
     $imgTvHero.Source = Get-RodinImg 'tvHero'; $imgTvDev.Source = Get-RodinImg 'tvDev'
+    try { Start-IconesFila } catch {}
     try { Update-TvDevCard } catch {}
 }
 $btnTvDesconectar.Add_Click({
@@ -10728,7 +11068,7 @@ $btnProgSite.Add_Click({ try { Start-Process ('https://www.google.com/search?q='
 $btnProgSelKit.Add_Click({
     $ids = @($script:ProgSel); if ($ids.Count -lt 2) { Log 'Marque pelo menos 2 programas para montar um kit.'; return }
     Add-Type -AssemblyName Microsoft.VisualBasic
-    $n = [Microsoft.VisualBasic.Interaction]::InputBox("Nome do kit ($($ids.Count) programas):", 'ROdin - Montar meu kit', 'Meu kit')
+    $n = Ask-Texto "Nome do kit ($($ids.Count) programas):" 'Montar meu kit' 'Meu kit'
     if (-not $n.Trim()) { return }
     $script:Cfg.MeusKits = @(@($script:Cfg.MeusKits | Where-Object { $_ }) + @([pscustomobject]@{ Nome = $n.Trim(); Ids = $ids }))
     Save-Cfg; $script:ProgSel.Clear(); Update-ProgSel; $script:Cfg.KitsAbertos = $true; Save-Cfg
@@ -11253,11 +11593,7 @@ function TvAdb([string]$args2) {
 }
 function TvKey($code) { TvAdb "shell input keyevent $code" }
 $bdRemote.Add_MouseWheel({ param($s, $e) TvKey $(if ($e.Delta -gt 0) { 24 } else { 25 }); $e.Handled = $true })
-foreach ($ap in @(@('YouTube', 'com.google.android.youtube.tv'), @('Netflix', 'com.netflix.ninja'), @('Prime Video', 'com.amazon.amazonvideo.livingroom'), @('Disney+', 'com.disney.disneyplus'), @('Globoplay', 'com.globo.globotv'), @('+ Outro', ''))) {
-    $b = New-Object Windows.Controls.Button; $b.Content = $ap[0]; $b.Tag = $ap[1]; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,6,6'
-    $b.Add_Click({ param($s) $p = [string]$s.Tag
-        if (-not $p) { $p = [Microsoft.VisualBasic.Interaction]::InputBox('Nome do pacote do app (ex.: com.spotify.tv.android). Veja na lista de Apps da TV.', 'Abrir na TV', ''); if (-not $p) { return } }
-        TvAdb "shell monkey -p $p -c android.intent.category.LEANBACK_LAUNCHER 1"; Log "Abrindo $($s.Content) na TV..." }); [void]$wpTvApps.Children.Add($b) }
+try { Show-TvAppsFileira } catch { Log "Fileira de apps da TV: $($_.Exception.Message)" }
 function Show-TvUsadas {
     $wpTvUsadas.Children.Clear()
     foreach ($t in @($script:Cfg.TvsUsadas)) { if (-not $t) { continue }
@@ -12058,7 +12394,7 @@ $btnFormatar.Add_Click({
     if ($i.Protegido) { Show-Aviso "$($i.Unidade) não pode ser formatado: $($i.Protecao)."; return }
     $fs = [string]$cbFormatoFs.SelectedItem.Tag
     $msg = "Tudo o que está em $($i.Unidade) ($($i.Nome)) será apagado: $($i.Usado) em uso no $($i.Modelo). O disco volta vazio em $fs.`n`nIsso não pode ser desfeito.`n`nPara confirmar, digite a letra $($i.Letra):"
-    $r = [Microsoft.VisualBasic.Interaction]::InputBox($msg, "Formatar $($i.Unidade)?", '')
+    $r = Ask-Texto $msg "Formatar $($i.Unidade)?" '' -Perigo
     if ("$r".Trim().TrimEnd(':').ToUpper() -ne $i.Letra) { Log 'Formatação cancelada: a letra digitada não confere.'; return }
     $btnFormatar.IsEnabled = $false; $tDiscos.Text = "Formatando $($i.Unidade)... não feche o ROdin."
     Start-Task "Formatar $($i.Unidade)" $jobFormatar @{ Letra = $i.Letra; Fs = $fs; Rotulo = $txtFormatoRotulo.Text; Odin = $script:OdinPath }
