@@ -71,7 +71,7 @@ jobs:
         run: |
           foreach ($f in @('ROdin.zip', "instalador\Output\ROdin-Setup-${{ steps.v.outputs.ver }}.exe")) {
             $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
-            "$h  $(Split-Path $f -Leaf)" | Set-Content "$f.sha256" -Encoding ascii -NoNewline
+            "$h  $(Split-Path $f -Leaf)" | Set-Content "$f.sha256.txt" -Encoding ascii -NoNewline
             Write-Host "$h  $f"
           }
 
@@ -112,6 +112,42 @@ jobs:
           make_latest: true
           files: |
             ROdin.zip
-            ROdin.zip.sha256
+            ROdin.zip.sha256.txt
             instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe
-            instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe.sha256
+            instalador/Output/ROdin-Setup-${{ steps.v.outputs.ver }}.exe.sha256.txt
+
+      # Prova de fora: no Windows PowerShell 5.1 (o mesmo do ROdin), escolhe o arquivo e a impressão digital
+      # como o ROdin escolhe, baixa os dois do GitHub e confere. Se não bater, a versão volta para rascunho
+      # (ninguém recebe) e o workflow falha.
+      - name: Conferir a atualização como o ROdin confere
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = '${{ steps.v.outputs.ver }}'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Start-Sleep 10
+          $ok = $false
+          try {
+            $r = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v$ver" -Headers @{ 'User-Agent' = 'Odin'; 'Accept' = 'application/vnd.github+json'; 'Authorization' = "Bearer $env:GH_TOKEN" } -UseBasicParsing
+            $asset = @($r.assets | Where-Object { $_.name -like '*.zip' }) + @($r.assets | Where-Object { $_.name -like '*.exe' }) | Select-Object -First 1
+            $sha = @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256.txt" }) + @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256" }) | Select-Object -First 1
+            $tmp = Join-Path $env:RUNNER_TEMP 'conferir'; New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+            $file = Join-Path $tmp ([Uri]$asset.browser_download_url).Segments[-1]
+            Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
+            $shaArq = Join-Path $tmp 'impressao-digital.txt'
+            Invoke-WebRequest $sha.browser_download_url -OutFile $shaArq -UseBasicParsing
+            $esperado = ([IO.File]::ReadAllText($shaArq).Trim() -split '\s+')[0].ToUpper()
+            $obtido = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpper()
+            Write-Host "Arquivo: $($asset.name)  impressão: $($sha.name)"
+            Write-Host "Esperado: $esperado"
+            Write-Host "Obtido:   $obtido"
+            $ok = ($esperado -match '^[0-9A-F]{64}$') -and ($esperado -eq $obtido)
+          } catch { Write-Host "Erro: $($_.Exception.Message)" }
+          if (-not $ok) {
+            gh release edit "v$ver" --repo $env:GITHUB_REPOSITORY --draft=true
+            throw "A conferência da atualização falhou: a versão v$ver voltou para rascunho."
+          }
+          Write-Host 'Conferência ok: o ROdin vai aceitar esta atualização.'
+

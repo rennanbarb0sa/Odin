@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.15 (18/12/2026)
+
+- Corrigido: a atualização pelo ROdin era recusada com "não bate com a impressão digital (SHA-256)" mesmo com o arquivo certo
+- A impressão digital agora é baixada como arquivo e lida como texto; o nome do arquivo publicado mudou para .sha256.txt
+- Cada versão nova é conferida no GitHub, num Windows de verdade, do mesmo jeito que o ROdin confere; se falhar, ela não é liberada
+
 ## 1.2.14 (18/12/2026)
 
 - Tema novo Neon (Configurações > Aparência): azul-marinho com brilho azul, faixas de luz no fundo, cartões com borda azul, botões principais com luz e item do menu ativo com brilho

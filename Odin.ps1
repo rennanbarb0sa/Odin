@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.14'
+$OdinVersion = '1.2.15'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -11300,7 +11300,8 @@ $jobUpdate = {
     $r = Invoke-RestMethod "https://api.github.com/repos/$($Arg.Repo)/releases/latest" -Headers @{ 'User-Agent' = 'Odin'; 'Accept' = 'application/vnd.github+json' } -UseBasicParsing
     $ver = ("$($r.tag_name)" -replace '^[vV]', '')
     $asset = @($r.assets | Where-Object { $_.name -like '*.zip' }) + @($r.assets | Where-Object { $_.name -like '*.exe' }) | Select-Object -First 1
-    $sha = @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256" }) | Select-Object -First 1
+    # impressão digital: nome novo (.sha256.txt) primeiro; o .sha256 antigo fica de reserva
+    $sha = @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256.txt" }) + @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256" }) | Select-Object -First 1
     Send 'Update' @{ Ver = $ver; Url = "$($asset.browser_download_url)"; Sha = "$($sha.browser_download_url)"; Page = "$($r.html_url)"; Notes = "$($r.body)"; Manual = $Arg.Manual }
 }
 function Check-Update([bool]$manual) {
@@ -11519,7 +11520,14 @@ function Install-Update($url, $sha) {
         Invoke-WebRequest $Arg.Url -OutFile $file -UseBasicParsing
         # confere a "impressão digital" (SHA-256) publicada junto na versão: se não bater, não instala
         if ($Arg.Sha) {
-            $esperado = ''; try { $esperado = ("$((Invoke-WebRequest $Arg.Sha -UseBasicParsing).Content)".Trim() -split '\s+')[0].ToUpper() } catch {}
+            # baixa como arquivo e lê o texto: o GitHub entrega o .sha256 como binário e o PowerShell 5.1 devolvia bytes em vez do texto
+            $esperado = ''
+            try {
+                $shaArq = Join-Path $tmp 'impressao-digital.txt'
+                Invoke-WebRequest $Arg.Sha -OutFile $shaArq -UseBasicParsing
+                $esperado = ([IO.File]::ReadAllText($shaArq).Trim() -split '\s+')[0].ToUpper()
+                if ($esperado -notmatch '^[0-9A-F]{64}$') { $esperado = '' }
+            } catch {}
             $obtido = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpper()
             if (-not $esperado -or $esperado -ne $obtido) {
                 Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
