@@ -54,6 +54,8 @@ $script:CvCfgFile = Join-Path $(if ($script:OdinCfgDir) { $script:OdinCfgDir } e
 
 # ---------------------------------------------------------------- Código que roda em segundo plano (Start-Task)
 $script:CvRunner = @'
+# o yt-dlp roda como administrador: não lê a configuração nem os plugins da pasta do usuário e só usa o Deno que veio conferido junto
+function Get-YtBase([string]$y) { $a = @('--ignore-config'); $d = Join-Path (Split-Path $y) 'deno.exe'; if (Test-Path -LiteralPath $d) { $a += @('--no-plugin-dirs', '--no-js-runtimes', '--js-runtimes', "deno:$d") }; $a }
 function Quote-Arg([string]$a) {
     if ($a -eq '') { return '""' }
     if ($a -notmatch '[\s"]') { return $a }
@@ -291,7 +293,7 @@ Send 'PdfFim' @{ Feitos = @($feitos); Erros = @($erros); Info = @($info); Cancel
 $script:CvJobDlInfo = [scriptblock]::Create($script:CvRunner + @'
 $T = $Arg.T
 $linhas = New-Object System.Collections.ArrayList
-$argv = @('--no-playlist', '--no-warnings', '--encoding', 'utf-8', '--skip-download') + @($Arg.Cook) + @(
+$argv = @(Get-YtBase $T.ytdlp) + @('--no-playlist', '--no-warnings', '--encoding', 'utf-8', '--skip-download') + @($Arg.Cook) + @(
     '-O', '%(extractor_key)s', '-O', '%(title)s', '-O', '%(uploader,channel,creator)s', '-O', '%(duration_string)s', '-O', '%(thumbnail)s', '-O', '%(formats.:.height)j', $Arg.Url)
 $r = Invoke-Cv $T.ytdlp $argv { param($l) [void]$linhas.Add($l) } 'DlInfoCancel'
 if ($r.Code -eq 0 -and $linhas.Count -ge 6) {
@@ -306,7 +308,7 @@ $T = $Arg.T; $id = $Arg.Id
 $st = @{ Arquivo = $null; P = -1; Titulo = $null }
 $destino = if ($Arg.Modo -eq 'carro') { $Arg.Tmp } else { $Arg.Dir }
 $modelo = if ($Arg.Corte) { '%(title).110B - trecho [%(id)s].%(ext)s' } else { '%(title).120B [%(id)s].%(ext)s' }
-$argv = @('--newline', '--no-colors', '--encoding', 'utf-8', '--no-playlist', '--no-mtime', '--ffmpeg-location', $Arg.FfDir, '-P', $destino, '-o', $modelo) + @($Arg.Cook)
+$argv = @(Get-YtBase $T.ytdlp) + @('--newline', '--no-colors', '--encoding', 'utf-8', '--no-playlist', '--no-mtime', '--ffmpeg-location', $Arg.FfDir, '-P', $destino, '-o', $modelo) + @($Arg.Cook)
 # só um trecho: o yt-dlp baixa apenas essa parte e corta no ponto certo
 if ($Arg.Corte) { $argv += @('--download-sections', "*$($Arg.Corte.Ini)-$($Arg.Corte.Fim)", '--force-keyframes-at-cuts') }
 if ($Arg.Modo -eq 'audio') { $argv += @('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0') }
@@ -376,7 +378,7 @@ $script:CvJobDlLista = [scriptblock]::Create($script:CvRunner + @'
 $res = New-Object System.Collections.ArrayList
 foreach ($u in $Arg.Urls) {
     $pl = @{ Url = $u; Titulo = ''; Itens = (New-Object System.Collections.ArrayList); Erro = $null }
-    $r = Invoke-Cv $Arg.Ytdlp (@('--flat-playlist', '--no-warnings', '--encoding', 'utf-8', '--print', 'playlist:ODINPL %(title)s', '--print', 'ODINIT %(url)s|%(duration_string)s|%(title)s') + @($Arg.Cook) + @($u)) {
+    $r = Invoke-Cv $Arg.Ytdlp (@(Get-YtBase $Arg.Ytdlp) + @('--flat-playlist', '--no-warnings', '--encoding', 'utf-8', '--print', 'playlist:ODINPL %(title)s', '--print', 'ODINIT %(url)s|%(duration_string)s|%(title)s') + @($Arg.Cook) + @($u)) {
         param($l)
         if ($l -match '^ODINPL (.*)$') { $pl.Titulo = $matches[1] }
         elseif ($l -match '^ODINIT ([^|]+)\|([^|]*)\|(.*)$') { [void]$pl.Itens.Add(@{ Url = $matches[1]; Dur = $(if ($matches[2] -eq 'NA') { '' } else { $matches[2] }); Titulo = $matches[3] }) }
@@ -413,7 +415,7 @@ $script:CvXaml = @'
         </WrapPanel>
         <StackPanel>
           <TextBlock Text="Motores" FontWeight="SemiBold"/>
-          <TextBlock Text="Programas gratuitos que fazem o trabalho pesado. O ROdin instala pelo winget, de fontes oficiais." Style="{DynamicResource Sub}" FontSize="12" Margin="0,2,0,6"/>
+          <TextBlock Text="Programas gratuitos que fazem o trabalho pesado. O ROdin baixa das fontes oficiais." Style="{DynamicResource Sub}" FontSize="12" Margin="0,2,0,6"/>
           <WrapPanel x:Name="wpCvMotores"/>
         </StackPanel>
       </DockPanel>
@@ -745,27 +747,23 @@ function Show-CvArquivo([string]$p) {
 function Set-CvPastaLabels { $tCvPasta.Text = $script:CvCfg.PastaConv; $tDlPasta.Text = $script:CvCfg.PastaDl }
 
 # ---------------------------------------------------------------- Motores
-function Find-CvExe([string]$exe) { $a = Find-CvExeBruto $exe; if ($a -and (Get-Command Get-MotorSeguro -EA SilentlyContinue)) { Get-MotorSeguro $a ([IO.Path]::GetFileNameWithoutExtension($exe)) } else { $a } }
-function Find-CvExeBruto([string]$exe) {
+$script:CvOficiais = @('ffmpeg', 'ytdlp', 'aria2')   # baixados e conferidos pelo ROdin; os outros têm instalador próprio (vão para Arquivos de Programas)
+function Find-CvExe([string]$exe, [string]$chave = '') {
     if ($script:PendRaiz) { $pm = Get-ChildItem -LiteralPath (Join-Path $script:PendRaiz 'motores') -Recurse -Filter $exe -File -EA SilentlyContinue | Select-Object -First 1; if ($pm) { return $pm.FullName } }
-    $c = Get-Command $exe -CommandType Application -EA SilentlyContinue | Select-Object -First 1
-    if ($c) { return $c.Source }
-    $locais = @(
-        "$env:LOCALAPPDATA\Microsoft\WinGet\Links\$exe", "$env:ProgramFiles\WinGet\Links\$exe",
-        "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\*\$exe", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\*\*\bin\$exe",
-        "$env:ProgramFiles\WinGet\Packages\*\$exe", "$env:ProgramFiles\WinGet\Packages\*\*\bin\$exe",
+    if ($chave -in $script:CvOficiais) { $a = Get-MotorOficial $chave; if ($a) { return $a } }
+    $cand = @(Get-Command $exe -CommandType Application -All -EA SilentlyContinue | ForEach-Object { $_.Source })
+    foreach ($g in @("$env:ProgramFiles\WinGet\Links\$exe", "$env:ProgramFiles\WinGet\Packages\*\$exe", "$env:ProgramFiles\WinGet\Packages\*\*\bin\$exe",
         "$env:ProgramFiles\ImageMagick*\$exe", "$env:ProgramFiles\LibreOffice\program\$exe",
-        "$env:ProgramFiles\qpdf*\bin\$exe", "$env:ProgramFiles\gs\gs*\bin\$exe", "$env:ProgramFiles\Tesseract-OCR\$exe", "${env:ProgramFiles(x86)}\Tesseract-OCR\$exe")
-    foreach ($g in $locais) {
-        $f = Get-ChildItem -Path $g -EA SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-        if ($f) { return $f.FullName }
+        "$env:ProgramFiles\qpdf*\bin\$exe", "$env:ProgramFiles\gs\gs*\bin\$exe", "$env:ProgramFiles\Tesseract-OCR\$exe", "${env:ProgramFiles(x86)}\Tesseract-OCR\$exe")) {
+        $cand += @(Get-ChildItem -Path $g -EA SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
     }
+    foreach ($c in $cand) { $a = Get-MotorSeguro $c ([IO.Path]::GetFileNameWithoutExtension($exe)); if ($a) { return $a } }
     $null
 }
 function Check-CvMotores {
     # recarrega o PATH (o winget pode ter acabado de instalar algo)
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    foreach ($k in $script:CvMotores.Keys) { $script:CvT[$k] = Find-CvExe $script:CvMotores[$k].Exe }
+    foreach ($k in $script:CvMotores.Keys) { $script:CvT[$k] = Find-CvExe $script:CvMotores[$k].Exe $k }
     $script:CvT.ffprobe = if ($script:CvT.ffmpeg) { Join-Path (Split-Path $script:CvT.ffmpeg) 'ffprobe.exe' } else { $null }
     Show-CvMotores
     # refaz os cartões do PDF com o resultado da verificação (antes o aviso aparecia mesmo com o motor instalado)
@@ -799,16 +797,17 @@ function Test-CvWinget {
     $false
 }
 function Install-CvMotores([string[]]$keys) {
-    if (-not $keys -or -not (Test-CvWinget)) { return }
-    # o pacote do yt-dlp já instala um FFmpeg próprio (e o Deno), então não precisa de outro
+    if (-not $keys) { return }
     if ($script:Portatil -and $script:JobPenMotores) {
         $port = @($keys | Where-Object { $script:PenMotores.Contains($_) })
-        if ($port.Count) { Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $script:PendRaiz 'motores'); Keys = $port; Lista = $script:PenMotores; Volta = 'port' }; Log 'Baixando para o pendrive (nada é instalado neste PC). Quando terminar, clique em Verificar de novo.' }
+        if ($port.Count) { Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $script:PendRaiz 'motores'); Keys = $port; Lista = $script:PenMotores; Fun = $script:MotorFuncoes.ToString(); Volta = 'port' }; Log 'Baixando para o pendrive (nada é instalado neste PC). Quando terminar, clique em Verificar de novo.' }
         $keys = @($keys | Where-Object { -not $script:PenMotores.Contains($_) })
         if (-not $keys.Count) { return }
         if (-not (Confirm ("Estes motores não têm versão portátil e seriam instalados neste computador: " + (@($keys | ForEach-Object { $script:CvMotores[$_].Nome }) -join ', ') + ". Instalar?"))) { return }
     }
-    if ($keys -contains 'ytdlp') { $keys = @($keys | Where-Object { $_ -ne 'ffmpeg' }) }
+    $of = @($keys | Where-Object { $_ -in $script:CvOficiais })
+    if ($of.Count) { Start-MotorOficial $of 'CvMotoresOk'; $keys = @($keys | Where-Object { $_ -notin $script:CvOficiais }) }
+    if (-not $keys.Count -or -not (Test-CvWinget)) { return }
     $cmd = (@($keys | ForEach-Object { "winget install --id $($script:CvMotores[$_].Id) -e --accept-package-agreements --accept-source-agreements" }) -join '; ')
     Start-Console 'ROdin - instalando motores do Conversor' $cmd
     Log 'Instalando motores do Conversor. Quando a janela terminar, clique em "Verificar de novo".'
@@ -816,7 +815,11 @@ function Install-CvMotores([string[]]$keys) {
 function Update-CvMotores {
     $keys = @($script:CvMotores.Keys | Where-Object { $script:CvT[$_] })
     if (-not $keys.Count) { Log 'Nenhum motor instalado ainda.'; return }
-    if (-not (Test-CvWinget)) { return }
+    $of = @($keys | Where-Object { $_ -in $script:CvOficiais })
+    if ($of.Count -and -not $script:Portatil) { Start-MotorOficial $of 'CvMotoresOk' }
+    elseif ($of.Count) { Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $script:PendRaiz 'motores'); Keys = $of; Lista = $script:PenMotores; Fun = $script:MotorFuncoes.ToString(); Volta = 'port' } }
+    $keys = @($keys | Where-Object { $_ -notin $script:CvOficiais })
+    if (-not $keys.Count -or -not (Test-CvWinget)) { return }
     $cmd = (@($keys | ForEach-Object { "winget upgrade --id $($script:CvMotores[$_].Id) -e --accept-package-agreements --accept-source-agreements" }) -join '; ')
     Start-Console 'ROdin - atualizando motores do Conversor' $cmd
 }
@@ -825,7 +828,7 @@ function Need-CvMotor([string[]]$keys) {
     if ($falta.Count) { Check-CvMotores; $falta = @($keys | Where-Object { -not $script:CvT[$_] }) }
     if (-not $falta.Count) { return $true }
     $nomes = Join-CvNomes $falta
-    if (Confirm "Para isso o Conversor precisa de: $nomes.`n`nInstalar agora pelo winget? É gratuito e vem de fontes oficiais.") { Install-CvMotores $falta }
+    if (Confirm "Para isso o Conversor precisa de: $nomes.`n`nBaixar agora? É gratuito e vem das fontes oficiais.") { Install-CvMotores $falta }
     $false
 }
 
@@ -1533,6 +1536,7 @@ function Init-Conversor {
     } else { $tCvDropSub.Text = 'Vídeo, áudio, imagem ou documento. Também dá para colar com Ctrl+V.' }
 
     # Handlers dos resultados das tarefas em segundo plano
+    $Handlers['CvMotoresOk'] = { param($v) Check-CvMotores; Update-DlTurbo; try { Check-GrMotor } catch {} }
     $Handlers['CvProg'] = { param($v)
         $f = $script:CvFila | Where-Object { $_.Id -eq $v.Id } | Select-Object -First 1; if (-not $f) { return }
         $f.Row.Bar.Visibility = 'Visible'; $f.Row.Bar.IsIndeterminate = [bool]$v.Ind
@@ -1650,7 +1654,8 @@ function Init-Conversor {
         if ($script:DlPlayPedindo) { return }; $script:DlPlayPedindo = $true
         Start-Task 'Preparar o player do trecho' {
             # formato com som e imagem juntos (o player do Windows abre melhor); senão, só o áudio
-            $o = & $Arg.Y --no-playlist --no-warnings -g -f '18/b[ext=mp4][acodec!=none][vcodec!=none]/ba[ext=m4a]/ba/b' @($Arg.Cook) $Arg.Url 2>$null
+            function Get-YtBase([string]$y) { $a = @('--ignore-config'); $d = Join-Path (Split-Path $y) 'deno.exe'; if (Test-Path -LiteralPath $d) { $a += @('--no-plugin-dirs', '--no-js-runtimes', '--js-runtimes', "deno:$d") }; $a }
+            $o = & $Arg.Y @(Get-YtBase $Arg.Y) --no-playlist --no-warnings -g -f '18/b[ext=mp4][acodec!=none][vcodec!=none]/ba[ext=m4a]/ba/b' @($Arg.Cook) $Arg.Url 2>$null
             $u = @($o | Where-Object { "$_" -match '^https?://' }) | Select-Object -First 1
             Send 'DlPlaySrc' @{ Url = $Arg.Url; Src = "$u" }
         } @{ Y = $script:CvT.ytdlp; Url = $script:DlInfo.Url; Cook = @(Get-DlCookies) }
@@ -1769,7 +1774,7 @@ function Init-Conversor {
         $script:CvCfg.Turbo = [bool]$cbDlTurbo.IsChecked; Save-CvCfg
         if ($cbDlTurbo.IsChecked -and -not $script:CvT.aria2) {
             Check-CvMotores
-            if (-not $script:CvT.aria2 -and (Confirm "O Modo turbo fica mais rápido com o aria2 (gratuito, até 16 conexões por download).`n`nInstalar agora pelo winget? Sem ele, o turbo usa 8 conexões.")) { Install-CvMotores @('aria2') }
+            if (-not $script:CvT.aria2 -and (Confirm "O Modo turbo fica mais rápido com o aria2 (gratuito, até 16 conexões por download).`n`nBaixar agora da página oficial? Sem ele, o turbo usa 8 conexões.")) { Install-CvMotores @('aria2') }
         }
         Update-DlTurbo })
     $btnDlColar.Add_Click({ try { $tbDlUrl.Text = ([Windows.Clipboard]::GetText()).Trim() } catch {} })

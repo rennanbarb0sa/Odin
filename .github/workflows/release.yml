@@ -88,6 +88,11 @@ jobs:
           Remove-Item $dir, $c -Recurse -Force -EA SilentlyContinue
           Write-Host 'Trava da pasta de dados conferida.'
 
+      - name: Conferir que programa falso ou adulterado e recusado
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\motores.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

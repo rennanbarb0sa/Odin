@@ -28,7 +28,12 @@ $Ferr       = Join-Path $RaizOdin 'ferramentas'
 $PresentMon = Join-Path $Ferr 'PresentMon.exe'
 # Se não estiver em ferramentas, usa o PresentMon que o ROdin baixou (Desempenho) ou o instalado pela Intel
 if (-not (Test-Path $PresentMon)) {
-    foreach ($d in @((Join-Path $env:ProgramData 'Odin\motores\presentmon'), "$env:ProgramFiles\Intel\PresentMon\PresentMonApplication", "$env:ProgramFiles\Intel\PresentMon")) {
+    # só vale a versão que o ROdin baixou e conferiu (tem a ficha ao lado)
+    $pmFicha = Get-ChildItem -Path (Join-Path $env:ProgramData 'Odin\motores\oficial\presentmon\*\rodin-conferido.json') -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if ($pmFicha) { $pmArq = Get-ChildItem -LiteralPath $pmFicha.DirectoryName -Filter 'PresentMon*.exe' | Select-Object -First 1; if ($pmArq) { $PresentMon = $pmArq.FullName } }
+}
+if (-not (Test-Path $PresentMon)) {
+    foreach ($d in @("$env:ProgramFiles\Intel\PresentMon\PresentMonApplication", "$env:ProgramFiles\Intel\PresentMon")) {
         if (Test-Path -LiteralPath $d) { $pmArq = Get-ChildItem -LiteralPath $d -Filter 'PresentMon*.exe' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Service|Setup' } | Select-Object -First 1; if ($pmArq) { $PresentMon = $pmArq.FullName; break } }
     }
 }

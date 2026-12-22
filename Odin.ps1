@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.18'
+$OdinVersion = '1.2.19'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -747,38 +747,155 @@ $Prelude = @'
 $ProgressPreference = 'SilentlyContinue'
 function Log([string]$m) { $LogQ.Enqueue(("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $m)) }
 foreach ($m0 in @($script:SegLog)) { Log $m0 }
-# ---------------------------------------------------------------- Motores só de pastas protegidas (1.2.18)
-# Um programa achado numa pasta que programas comuns conseguem trocar (ex.: o winget do usuário, em AppData)
-# é copiado para a pasta de motores do ROdin, que é travada, e só a cópia é usada.
-$script:MotorSeguroCache = @{}
-function Get-MotorSeguro([string]$Exe, [string]$Nome) {
-    if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { return $null }
-    if ($script:Portatil) { return $Exe }
-    try { $it = Get-Item -LiteralPath $Exe -Force -EA Stop; if ($it.LinkType -and $it.Target) { $t = "$(@($it.Target)[0])"; if (-not [IO.Path]::IsPathRooted($t)) { $t = Join-Path (Split-Path $Exe) $t }; if (Test-Path -LiteralPath $t) { $Exe = (Resolve-Path -LiteralPath $t).ProviderPath } } } catch {}
-    if ($script:MotorSeguroCache.ContainsKey($Exe)) { return $script:MotorSeguroCache[$Exe] }
-    $dirO = Split-Path $Exe
-    if (-not (Test-GravavelPorUsuario $dirO) -and -not (Test-GravavelPorUsuario $Exe)) { $script:MotorSeguroCache[$Exe] = $Exe; return $Exe }
-    if (-not $script:DadosTravados) { Log "Atenção: $Nome está numa pasta que programas comuns podem alterar ($dirO) e a pasta do ROdin não está travada."; return $Exe }
-    $dest = Join-Path $DataDir "motores\copias\$Nome"
-    $alvo = Join-Path $dest (Split-Path $Exe -Leaf)
-    $orig = Get-Item -LiteralPath $Exe -Force
-    if (Test-Path -LiteralPath $alvo) {
-        $c = Get-Item -LiteralPath $alvo -Force
-        if ($c.Length -eq $orig.Length -and $c.LastWriteTimeUtc -eq $orig.LastWriteTimeUtc) { $script:MotorSeguroCache[$Exe] = $alvo; return $alvo }
+# ---------------------------------------------------------------- Motores oficiais, conferidos (1.2.19)
+# O ROdin só executa um programa auxiliar em dois casos:
+#  1) ele mesmo baixou da fonte oficial, conferiu (hash publicado, hash fixo ou assinatura digital) e guardou na pasta travada;
+#  2) está numa pasta que só administradores alteram (ex.: Arquivos de Programas).
+# Nada é executado nem copiado de pastas do usuário (winget em AppData, por exemplo).
+$script:MotoresOficiais = [ordered]@{
+    ffmpeg     = @{ Nome = 'FFmpeg'; Para = 'Vídeo, áudio e gravar tela'; Repo = 'BtbN/FFmpeg-Builds'; Arq = '^ffmpeg-master-latest-win64-gpl-shared\.zip$'; Pasta = 'ffmpeg'; Exe = 'ffmpeg.exe' }
+    ytdlp      = @{ Nome = 'yt-dlp'; Para = 'Baixar vídeos'; Repo = 'yt-dlp/yt-dlp'; Arq = '^yt-dlp\.exe$'; Pasta = 'yt-dlp'; Exe = 'yt-dlp.exe'
+        Junto = @{ Nome = 'Deno (usado pelo yt-dlp)'; Repo = 'denoland/deno'; Arq = '^deno-x86_64-pc-windows-msvc\.zip$'; Exe = 'deno.exe' } }
+    aria2      = @{ Nome = 'aria2'; Para = 'Modo turbo dos downloads'; Url = 'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip'; Sha = '67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288'; Pasta = 'aria2'; Exe = 'aria2c.exe' }
+    adb        = @{ Nome = 'ADB'; Para = 'Celular e TV Android'; Google = 'platform-tools'; Assin = 'Google LLC'; Pasta = 'platform-tools'; Exe = 'adb.exe' }
+    scrcpy     = @{ Nome = 'scrcpy'; Para = 'Ver a tela do celular'; Repo = 'Genymobile/scrcpy'; Arq = '^scrcpy-win64-v[\d\.]+\.zip$'; Pasta = 'scrcpy'; Exe = 'scrcpy.exe' }
+    presentmon = @{ Nome = 'PresentMon'; Para = 'Medir o FPS'; Repo = 'GameTechDev/PresentMon'; Arq = '^PresentMon-[\d\.]+-x64\.exe$'; Assin = 'Intel Corporation'; Pasta = 'presentmon'; Exe = 'PresentMon*.exe' }
+    speedtest  = @{ Nome = 'Speedtest CLI'; Para = 'Teste de velocidade da Ookla'; Url = 'https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-win64.zip'; Sha = '13e3d888b845d301a556419e31f14ab9bff57e3f06089ef2fd3bdc9ba6841efa'; Pasta = 'speedtest'; Exe = 'speedtest.exe' }
+    lhm        = @{ Nome = 'Leitor de sensores (LibreHardwareMonitor)'; Para = 'Temperaturas'; Repo = 'LibreHardwareMonitor/LibreHardwareMonitor'; Arq = '^LibreHardwareMonitor\.zip$'; Pasta = 'lhm'; Exe = 'LibreHardwareMonitorLib.dll' }
+}
+# Funções usadas aqui e dentro das tarefas em segundo plano (vão como texto)
+$script:MotorFuncoes = {
+# >>> motores-oficiais
+function Get-MotorOrigem($m) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # de onde baixar e qual a impressão digital publicada pela própria fonte
+    if ($m.Sha) { return @{ Url = $m.Url; Algo = 'SHA256'; Hash = $m.Sha; Versao = '' } }
+    if ($m.Google) {
+        $wc = New-Object Net.WebClient; $x = [xml]([Text.Encoding]::UTF8.GetString($wc.DownloadData('https://dl.google.com/android/repository/repository2-3.xml')).TrimStart([char]0xFEFF))
+        $mel = $null
+        foreach ($p in @($x.DocumentElement.remotePackage | Where-Object { $_.path -eq $m.Google -and "$($_.channelRef.ref)" -in @('', 'channel-0') })) {
+            $a = @($p.archives.archive | Where-Object { $_.'host-os' -eq 'windows' })[0]; if (-not $a) { continue }
+            $v = [version]("{0}.{1}.{2}" -f [int]$p.revision.major, [int]$p.revision.minor, [int]$p.revision.micro)
+            $sum = $a.complete.checksum; if ($sum -isnot [string]) { $sum = $sum.InnerText }
+            if (-not $p.revision.preview -and (-not $mel -or $v -gt $mel.V)) { $mel = @{ V = $v; Url = 'https://dl.google.com/android/repository/' + $a.complete.url; Hash = "$sum".Trim() } }
+        }
+        if (-not $mel) { throw 'a lista oficial do Google não trouxe o pacote do Windows' }
+        return @{ Url = $mel.Url; Algo = 'SHA1'; Hash = $mel.Hash; Versao = "$($mel.V)" }
     }
+    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$($m.Repo)/releases/latest" -Headers @{ 'User-Agent' = 'ROdin' } -TimeoutSec 40
+    $as = @($r.assets | Where-Object { $_.name -match $m.Arq })[0]
+    if (-not $as) { throw "a versão $($r.tag_name) não tem o arquivo esperado" }
+    if ("$($as.digest)" -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw 'a fonte oficial não publicou a impressão digital deste arquivo' }
+    @{ Url = [string]$as.browser_download_url; Algo = 'SHA256'; Hash = $matches[1]; Versao = [string]$r.tag_name }
+}
+function Test-MotorPacote([string]$Arquivo, [string]$Algo, [string]$Hash) {
+    if (-not $Hash) { return $false }
+    (Get-FileHash -LiteralPath $Arquivo -Algorithm $Algo -EA Stop).Hash -eq $Hash
+}
+function Test-MotorAssinatura([string]$Arquivo, [string]$Empresa) {
+    $s = Get-AuthenticodeSignature -LiteralPath $Arquivo
+    "$($s.Status)" -eq 'Valid' -and "$($s.SignerCertificate.Subject)" -match ('(^|,\s*)O="?' + [regex]::Escape($Empresa) + '"?(,|$)')
+}
+function Save-MotorConferido($m, $orig, [string]$Destino) {
+    # baixa para dentro da pasta protegida, confere e só então abre o pacote
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = 'SilentlyContinue'
+    $tmp = "$Destino-tmp"; New-Item -ItemType Directory -Force -Path $tmp, $Destino -EA Stop | Out-Null
     try {
-        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -EA Stop }
-        New-Item -ItemType Directory -Path $dest -Force -EA Stop | Out-Null
-        $arqs = @(Get-ChildItem -LiteralPath $dirO -Recurse -File -Force -EA SilentlyContinue)
-        $tam = ($arqs | Measure-Object Length -Sum).Sum
-        if ($tam -le 400MB -and $arqs.Count -le 2000) { Copy-Item -Path (Join-Path ([Management.Automation.WildcardPattern]::Escape($dirO)) '*') -Destination $dest -Recurse -Force -EA Stop }
-        else { Get-ChildItem -LiteralPath $dirO -File -Force | Where-Object { $_.Extension -match '^\.(exe|dll)$' } | Copy-Item -Destination $dest -Force -EA Stop }
-        Log "Segurança: $Nome copiado de $dirO para a pasta protegida do ROdin."
-        $script:MotorSeguroCache[$Exe] = $alvo; $alvo
-    } catch {
-        Log "Não consegui copiar $Nome para a pasta protegida: $($_.Exception.Message)"
-        if (Test-Path -LiteralPath $alvo) { $alvo } else { $null }
+        $nomeArq = [IO.Path]::GetFileName(([uri]$orig.Url).LocalPath); $pac = Join-Path $tmp $nomeArq
+        Invoke-WebRequest -Uri $orig.Url -OutFile $pac -UseBasicParsing -Headers @{ 'User-Agent' = 'ROdin' }
+        if (-not (Test-MotorPacote $pac $orig.Algo $orig.Hash)) { throw 'o arquivo baixado não bate com a impressão digital oficial; foi apagado e nada foi instalado' }
+        if ($nomeArq -like '*.zip') {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $x = Join-Path $tmp 'x'; [IO.Compression.ZipFile]::ExtractToDirectory($pac, $x)
+            $exe = @(Get-ChildItem -LiteralPath $x -Recurse -File -Filter $m.Exe)[0]; if (-not $exe) { throw "não achei $($m.Exe) no pacote" }
+            if ($m.Assin -and -not (Test-MotorAssinatura $exe.FullName $m.Assin)) { throw "a assinatura digital de $($exe.Name) não é da $($m.Assin); foi apagado e nada foi instalado" }
+            Get-ChildItem -LiteralPath $exe.DirectoryName -Force | Move-Item -Destination $Destino -Force -EA Stop
+            $nomeExe = $exe.Name
+        } else {
+            if ($m.Assin -and -not (Test-MotorAssinatura $pac $m.Assin)) { throw "a assinatura digital de $nomeArq não é da $($m.Assin); foi apagado e nada foi instalado" }
+            Move-Item -LiteralPath $pac -Destination $Destino -Force -EA Stop; $nomeExe = $nomeArq
+        }
+        $nomeExe
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue }
+}
+function Find-MotorOficial([string]$Base, [string]$Pasta) {
+    # a mais nova das versões conferidas; pasta sem a ficha de conferência não vale
+    $d = Join-Path $Base "oficial\$Pasta"; if (-not (Test-Path -LiteralPath $d)) { return $null }
+    foreach ($f in @(Get-ChildItem -LiteralPath $d -Directory -EA SilentlyContinue | ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName 'rodin-conferido.json') -EA SilentlyContinue } | Sort-Object LastWriteTimeUtc -Descending)) {
+        try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json; $e = Join-Path $f.DirectoryName ([IO.Path]::GetFileName([string]$j.Exe)); if ($j.Exe -and (Test-Path -LiteralPath $e -PathType Leaf)) { return $e } } catch {}
     }
+    $null
+}
+function Install-MotorOficial($m, [string]$Base, [switch]$Pendrive) {
+    # cada versão fica numa pasta própria: dá para atualizar mesmo com a antiga em uso
+    $o = Get-MotorOrigem $m; $oj = if ($m.Junto) { Get-MotorOrigem $m.Junto } else { $null }
+    $id = $o.Hash.Substring(0, 12).ToLower() + $(if ($oj) { '-' + $oj.Hash.Substring(0, 8).ToLower() } else { '' })
+    $dir = if ($Pendrive) { $Base } else { Join-Path $Base "oficial\$($m.Pasta)" }; New-Item -ItemType Directory -Force -Path $dir -EA Stop | Out-Null
+    $alvo = Join-Path $dir $(if ($Pendrive) { $m.Pasta } else { $id }); $ficha = Join-Path $alvo 'rodin-conferido.json'
+    if (-not $Pendrive -and (Test-Path -LiteralPath $ficha)) { (Get-Item -LiteralPath $ficha).LastWriteTimeUtc = [DateTime]::UtcNow; if (Find-MotorOficial $Base $m.Pasta) { return @{ Exe = (Find-MotorOficial $Base $m.Pasta); Nova = $false; Versao = $o.Versao } } }
+    $novo = Join-Path $dir ('_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        $exe = Save-MotorConferido $m $o $novo
+        if ($oj) { $nj = "$novo-j"; try { [void](Save-MotorConferido $m.Junto $oj $nj); Get-ChildItem -LiteralPath $nj -Force | Move-Item -Destination $novo -Force -EA Stop } finally { Remove-Item -LiteralPath $nj -Recurse -Force -EA SilentlyContinue } }
+        @{ Nome = $m.Nome; Exe = $exe; Fonte = $o.Url; Versao = $o.Versao; Algo = $o.Algo; Hash = $o.Hash; Em = (Get-Date -Format 's') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $novo 'rodin-conferido.json') -Encoding UTF8
+        if (Test-Path -LiteralPath $alvo) { Remove-Item -LiteralPath $alvo -Recurse -Force -EA Stop }
+        for ($i = 0; ; $i++) { try { Move-Item -LiteralPath $novo -Destination $alvo -EA Stop; break } catch { if ($i -ge 6) { throw }; Start-Sleep -Milliseconds 700 } }   # o antivírus às vezes segura a pasta
+    } finally { if (Test-Path -LiteralPath $novo) { Remove-Item -LiteralPath $novo -Recurse -Force -EA SilentlyContinue } }
+    if (-not $Pendrive) {   # versões antigas: perdem a ficha na hora; o que estiver em uso é apagado na próxima
+        foreach ($v in @(Get-ChildItem -LiteralPath $dir -Directory -EA SilentlyContinue | Where-Object { $_.FullName -ne $alvo })) { Remove-Item -LiteralPath (Join-Path $v.FullName 'rodin-conferido.json') -Force -EA SilentlyContinue; Remove-Item -LiteralPath $v.FullName -Recurse -Force -EA SilentlyContinue }
+    }
+    @{ Exe = (Join-Path $alvo $exe); Nova = $true; Versao = $o.Versao }
+}
+# >>> motores-oficiais-fim
+}
+. $script:MotorFuncoes
+$script:MotorSeguroCache = @{}; $script:MotorRecusado = @{}
+function Get-MotorSeguro([string]$Exe, [string]$Nome) {
+    # devolve o programa só se programas comuns não puderem trocá-lo; senão, $null (o ROdin oferece baixar o oficial)
+    if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { return $null }
+    if ($script:PendRaiz -and $Exe.StartsWith($script:PendRaiz, [StringComparison]::OrdinalIgnoreCase)) { return $Exe }
+    try { $it = Get-Item -LiteralPath $Exe -Force -EA Stop; if ($it.LinkType -and $it.Target) { $t = "$(@($it.Target)[0])"; if (-not [IO.Path]::IsPathRooted($t)) { $t = Join-Path (Split-Path $Exe) $t }; if (-not (Test-Path -LiteralPath $t)) { return $null }; $Exe = (Resolve-Path -LiteralPath $t).ProviderPath } } catch { return $null }
+    if ($Exe.StartsWith($DataDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $null }   # ali só vale o que tem ficha de conferência
+    if ($script:MotorSeguroCache.ContainsKey($Exe)) { return $script:MotorSeguroCache[$Exe] }
+    $r = if (-not (Test-GravavelPorUsuario (Split-Path $Exe)) -and -not (Test-GravavelPorUsuario $Exe)) { $Exe } else { $null }
+    if (-not $r -and -not $script:MotorRecusado[$Exe]) { $script:MotorRecusado[$Exe] = $true; Log "Segurança: não uso o $Nome de $(Split-Path $Exe) (programas comuns podem trocá-lo)." }
+    $script:MotorSeguroCache[$Exe] = $r; $r
+}
+function Get-MotorOficial([string]$Chave) {
+    $m = $script:MotoresOficiais[$Chave]; if (-not $m) { return $null }
+    if (-not $script:Portatil -and -not $script:DadosTravados) { return $null }
+    Find-MotorOficial (Join-Path $DataDir 'motores') $m.Pasta
+}
+$script:JobMotorOficial = {
+    . ([scriptblock]::Create($Arg.Fun)); $falhas = @(); $ok = @()
+    foreach ($k in $Arg.Keys) {
+        $m = $Arg.Lista[$k]; Log "Baixando $($m.Nome) da fonte oficial..."; if ($Arg.Prog) { Send $Arg.Prog @{ T = "Baixando e conferindo $($m.Nome)..." } }
+        try {
+            $r = Install-MotorOficial $m $Arg.Base -Pendrive:([bool]$Arg.Pendrive); $ok += $k
+            Log $(if ($r.Nova) { "$($m.Nome) $($r.Versao) baixado e conferido." } else { "$($m.Nome) já está na versão mais nova." })
+        } catch { $falhas += "$($m.Nome): $($_.Exception.Message)"; Log "Não instalei $($m.Nome): $($_.Exception.Message)" }
+    }
+    Send 'MotorOficialOk' @{ Ok = $ok; Falhas = $falhas; Volta = $Arg.Volta; VoltaArg = $Arg.VoltaArg }
+}
+function Start-MotorOficial([string[]]$Chaves, [string]$Volta, $VoltaArg = $null) {
+    if (-not $script:Portatil -and -not $script:DadosTravados) { Show-Aviso "Não baixei nada: a pasta de dados do ROdin ($DataDir) não está protegida, então um programa comum poderia trocar os arquivos.`n`nFeche e abra o ROdin. Se continuar, me mande o log." 'Pasta sem proteção'; if ($Handlers[$Volta]) { & $Handlers[$Volta] $VoltaArg }; return }
+    $l = @{}; foreach ($k in $Chaves) { $l[$k] = $script:MotoresOficiais[$k] }
+    Start-Task ('Baixar ' + (@($Chaves | ForEach-Object { $l[$_].Nome }) -join ', ')) $script:JobMotorOficial @{ Keys = $Chaves; Lista = $l; Base = (Join-Path $DataDir 'motores'); Fun = $script:MotorFuncoes.ToString(); Volta = $Volta; VoltaArg = $VoltaArg }
+}
+# 1.2.19: apaga as cópias feitas pela 1.2.18 (vinham de pastas do usuário, sem conferência)
+$script:MotoresParaBaixar = @()
+if ($script:DadosTravados) {
+    try {
+        $mc = Join-Path $DataDir 'motores\copias'
+        foreach ($a in @(@('adb', 'platform-tools'), @('presentmon', 'motores\presentmon'))) { $p = Join-Path $DataDir $a[1]; if ((Test-Path -LiteralPath $p) -or (Test-Path -LiteralPath (Join-Path $mc $a[0]))) { if (-not (Get-MotorOficial $a[0])) { $script:MotoresParaBaixar += $a[0] } } }
+        foreach ($a in @(@('ffmpeg', 'ffmpeg'), @('yt-dlp', 'ytdlp'), @('aria2c', 'aria2'), @('scrcpy', 'scrcpy'), @('speedtest', 'speedtest'), @('lhm', 'lhm'))) { if ((Test-Path -LiteralPath (Join-Path $mc $a[0])) -and -not (Get-MotorOficial $a[1])) { $script:MotoresParaBaixar += $a[1] } }
+        foreach ($p in @($mc, (Join-Path $DataDir 'platform-tools'), (Join-Path $DataDir 'motores\presentmon'))) {
+            if (-not (Test-Path -LiteralPath $p)) { continue }
+            Get-Process -EA SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($p + '\', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -EA SilentlyContinue
+            Start-Sleep -Milliseconds 200; Remove-Item -LiteralPath $p -Recurse -Force -EA SilentlyContinue
+            Log $(if (Test-Path -LiteralPath $p) { "Segurança: não consegui apagar $p agora (em uso); não é mais usado." } else { "Segurança: apaguei $p (programas sem conferência)." })
+        }
+    } catch { Log "Segurança: falha ao limpar motores antigos ($($_.Exception.Message))." }
 }
 function Prog([double]$p) { try { $Sync.Prog[[string]$TaskName] = [math]::Max(0, [math]::Min(100, $p)) } catch {} }
 function Send($k, $v) { $ResQ.Enqueue(@{ K = $k; V = $v }) }
@@ -2066,7 +2183,7 @@ $xamlText = @'
                     <TextBlock Text="Pendrive" FontWeight="SemiBold" VerticalAlignment="Center" Width="90"/>
                     <ComboBox x:Name="cbPenDrive"/>
                   </DockPanel>
-                  <CheckBox x:Name="chkPenMotores" Content="Levar os motores portáteis (FFmpeg, yt-dlp, aria2 e ADB, cerca de 250 MB)" IsChecked="True" Margin="0,0,0,6"/>
+                  <CheckBox x:Name="chkPenMotores" Content="Levar os motores portáteis (FFmpeg, yt-dlp, aria2 e ADB, cerca de 360 MB)" IsChecked="True" Margin="0,0,0,6"/>
                   <CheckBox x:Name="chkPenNome" Content="Mudar o nome do pendrive para ROdin" IsChecked="True" Margin="0,0,0,12"/>
                   <TextBlock Text="Nada no pendrive é apagado. Uma pasta ROdin antiga é substituída pela versão atual." Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,10"/>
                   <StackPanel Orientation="Horizontal">
@@ -6658,10 +6775,11 @@ Remove-ItemProperty -Path `$k -Name AdminCommandLine -EA SilentlyContinue
 "@ }
         'hp' { @"
 $rp
-`$exe = Get-ChildItem -Path "`$env:ProgramFiles\HP\HPIA", "`${env:ProgramFiles(x86)}\HP\HPIA", "`$env:LOCALAPPDATA\Microsoft\WinGet\Packages\HP.ImageAssistant*" -Filter HPImageAssistant.exe -Recurse -EA SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-if (-not `$exe) { Write-Host 'Instalando o HP Image Assistant...' -ForegroundColor Cyan; winget install --id HP.ImageAssistant -e -h --accept-package-agreements --accept-source-agreements
-  `$exe = Get-ChildItem -Path "`$env:ProgramFiles\HP\HPIA", "`${env:ProgramFiles(x86)}\HP\HPIA", "`$env:LOCALAPPDATA\Microsoft\WinGet\Packages\HP.ImageAssistant*" -Filter HPImageAssistant.exe -Recurse -EA SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
-if (-not `$exe) { Write-Host 'Não consegui instalar o HP Image Assistant pelo winget. Abrindo a página oficial para baixar.' -ForegroundColor Red; Start-Process '$($f[1])'; return }
+function Achar-HP { Get-ChildItem -Path "`$env:ProgramFiles\HP\HPIA", "`${env:ProgramFiles(x86)}\HP\HPIA" -Filter HPImageAssistant.exe -Recurse -EA SilentlyContinue | Where-Object { `$g = Get-AuthenticodeSignature -LiteralPath `$_.FullName; "`$(`$g.Status)" -eq 'Valid' -and "`$(`$g.SignerCertificate.Subject)" -match 'O="?(HP|Hewlett)' } | Select-Object -First 1 -ExpandProperty FullName }
+`$exe = Achar-HP
+if (-not `$exe) { Write-Host 'Instalando o HP Image Assistant em Arquivos de Programas...' -ForegroundColor Cyan; winget install --id HP.ImageAssistant -e -h --location "`$env:ProgramFiles\HP\HPIA" --accept-package-agreements --accept-source-agreements
+  `$exe = Achar-HP }
+if (-not `$exe) { Write-Host 'Não encontrei o HP Image Assistant em Arquivos de Programas com a assinatura da HP. Abrindo a página oficial: baixe, instale e clique em Procurar de novo.' -ForegroundColor Red; Start-Process '$($f[1])'; return }
 Write-Host 'Analisando o notebook e instalando drivers e BIOS da HP (pode demorar)...' -ForegroundColor Cyan
 Start-Process `$exe -ArgumentList '/Operation:Analyze', '/Action:Install', '/Selection:All', '/Category:Drivers,Firmware', '/Silent', '/Noninteractive', '/ReportFolder:"$log\hp"', '/SoftpaqDownloadFolder:"$log\hp-baixados"' -Wait
 Write-Host 'Relatório em: $log\hp'
@@ -6747,14 +6865,12 @@ $AndBloat = [ordered]@{
     'com.google.android.apps.subscriptions.red' = 'Google One'; 'com.google.android.apps.podcasts' = 'Google Podcasts'
 }
 
-function Find-AdbBruto {
-    $c = @((Join-Path $DataDir 'platform-tools\adb.exe'), "$env:LOCALAPPDATA\Microsoft\WinGet\Links\adb.exe")
-    if ($script:PendRaiz) { $c = @((Join-Path $script:PendRaiz 'motores\platform-tools\adb.exe')) + $c }
-    $g = Get-Command adb -EA SilentlyContinue; if ($g) { $c += $g.Source }
-    foreach ($p in $c) { if ($p -and (Test-Path $p)) { return $p } }
+function Find-Adb {
+    if ($script:PendRaiz) { $p = Join-Path $script:PendRaiz 'motores\platform-tools\adb.exe'; if (Test-Path -LiteralPath $p) { return $p } }
+    $a = Get-MotorOficial 'adb'; if ($a) { return $a }
+    foreach ($g in @(Get-Command adb.exe -CommandType Application -All -EA SilentlyContinue)) { $a = Get-MotorSeguro $g.Source 'ADB'; if ($a) { return $a } }
     $null
 }
-function Find-Adb { $a = Find-AdbBruto; if ($a) { Get-MotorSeguro $a 'adb' } else { $null } }
 function Set-AdbStatus {
     $Sync.Adb = Find-Adb
     $tAdbStatus.Text = if ($Sync.Adb) { 'ADB pronto. Nenhum celular conectado.' } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
@@ -6832,15 +6948,7 @@ function Need-Device {
     $true
 }
 
-$btnAdbBaixar.Add_Click({
-    Start-Task 'Baixar ADB (platform-tools)' {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $zip = Join-Path $Arg 'platform-tools.zip'
-        Invoke-WebRequest 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -UseBasicParsing
-        Expand-Archive $zip -DestinationPath $Arg -Force; Remove-Item $zip -Force
-        Send 'AdbPath' $null
-    } $DataDir
-})
+$btnAdbBaixar.Add_Click({ Start-MotorOficial @('adb') 'AdbPath' })
 $jobDevs = {
     & $Sync.Adb start-server 2>&1 | Out-Null
     $vistos = @{}; $tvs = 0
@@ -7815,13 +7923,13 @@ $Handlers['ShotPronto'] = { param($v)
         $btnTvShotSalvar.Tag = $v.P; $btnTvShotSalvar.Visibility = 'Visible'; Log 'Print salvo na Área de Trabalho.' } catch { Start-Process $v.P } }
 $btnTvShotSalvar.Add_Click({ if ($btnTvShotSalvar.Tag) { Start-Process explorer.exe "/select,`"$($btnTvShotSalvar.Tag)`"" } })
 $btnTvComoAtivar.Add_Click({ Show-Aviso "Como ligar a depuração na TV:`n`n1. Configurações > Sistema > Sobre (ou Preferências do dispositivo > Sobre).`n2. Clique 7 vezes em Build até aparecer 'Você é um desenvolvedor'.`n3. Volte e abra Opções do desenvolvedor.`n4. Ligue Depuração USB e Depuração de rede (ou ADB pela rede).`n5. Veja o IP da TV em Configurações > Rede, ou clique em Procurar TVs na rede.`n6. Na primeira conexão, aceite o aviso que aparece na TV." -Titulo 'Ativar na TV' })
-function Find-Scrcpy { $a = Find-ScrcpyBruto; if ($a) { Get-MotorSeguro $a 'scrcpy' } else { $null } }
-function Find-ScrcpyBruto {
-    $c = Get-Command scrcpy.exe -EA SilentlyContinue; if ($c) { return $c.Source }
-    $lk = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\scrcpy.exe"; if (Test-Path $lk) { return $lk }
-    foreach ($r in @("$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles", "${env:ProgramFiles(x86)}", (Join-Path $OdinDir 'motores'), (Join-Path $DataDir 'motores'))) { if ($r -and (Test-Path $r)) { $x = Get-ChildItem -LiteralPath $r -Filter scrcpy.exe -Recurse -Depth 4 -EA SilentlyContinue | Select-Object -First 1; if ($x) { return $x.FullName } } }
+function Find-Scrcpy {
+    if ($script:PendRaiz) { $x = Get-ChildItem -LiteralPath (Join-Path $script:PendRaiz 'motores') -Filter scrcpy.exe -Recurse -Depth 4 -EA SilentlyContinue | Select-Object -First 1; if ($x) { return $x.FullName } }
+    $a = Get-MotorOficial 'scrcpy'; if ($a) { return $a }
+    foreach ($g in @(Get-Command scrcpy.exe -CommandType Application -All -EA SilentlyContinue)) { $a = Get-MotorSeguro $g.Source 'scrcpy'; if ($a) { return $a } }
     $null
 }
+$Handlers['ScrcpyOk'] = { param($v) if (Find-Scrcpy) { Log 'scrcpy pronto. Clique de novo para ver a tela.' } }
 # abre o scrcpy sem herdar "janela escondida" (isso deixava a janela dele invisível) e mostra o motivo se ele fechar
 $jobEspelhar = {
     $log = Join-Path $env:TEMP ("rodin-scrcpy-" + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
@@ -7851,7 +7959,7 @@ $jobEspelhar = {
 $Handlers['EspelharDeNovo'] = { param($a) $a.Simples = $true; $a.Extra = @('--video-codec=h264', '--video-bit-rate=4M', '--max-fps=30'); Start-Task $a.Titulo $jobEspelhar $a }
 function Start-Espelhar([string]$serial, [string]$titulo) {
     $sc = Find-Scrcpy
-    if (-not $sc) { if (Confirm 'Para ver e controlar a tela no PC, o ROdin usa o scrcpy (grátis, cerca de 40 MB). Instalar agora?' -Titulo 'Ver a tela no PC' -Botao 'Instalar') { Start-Task 'Instalar scrcpy' { & winget install -e --id Genymobile.scrcpy --accept-package-agreements --accept-source-agreements --silent 2>&1 | Out-Null; Log 'scrcpy instalado. Clique de novo para ver a tela.' } }; return }
+    if (-not $sc) { if (Confirm 'Para ver e controlar a tela no PC, o ROdin usa o scrcpy (grátis, cerca de 12 MB). Baixar agora da página oficial?' -Titulo 'Ver a tela no PC' -Botao 'Instalar') { Start-MotorOficial @('scrcpy') 'ScrcpyOk' }; return }
     Log "Abrindo: $titulo..."; Start-Task $titulo $jobEspelhar @{ Exe = $sc; Serial = $serial; Titulo = $titulo; Extra = @(); Simples = $false }
 }
 $btnTvEspelhar.Add_Click({
@@ -8123,29 +8231,18 @@ $SessDir = Join-Path $DataDir 'sessoes'
 if (-not (Test-Path $SessDir)) { New-Item -ItemType Directory -Path $SessDir -Force | Out-Null }
 $script:Rec = $null
 # PresentMon (Intel, grátis): mede o FPS real de qualquer jogo
-function Find-PresentMon { $a = Find-PresentMonBruto; if ($a) { Get-MotorSeguro $a 'presentmon' } else { $null } }
-function Find-PresentMonBruto {
-    foreach ($d in @((Join-Path $DataDir 'motores\presentmon'), "$env:ProgramFiles\Intel\PresentMon\PresentMonApplication", "$env:ProgramFiles\Intel\PresentMon")) {
-        if (Test-Path -LiteralPath $d) { $f = Get-ChildItem -LiteralPath $d -Filter 'PresentMon*.exe' -Recurse -EA SilentlyContinue | Where-Object { $_.Name -notmatch 'Service|Setup' } | Select-Object -First 1; if ($f) { return $f.FullName } }
+function Find-PresentMon {
+    $a = Get-MotorOficial 'presentmon'; if ($a) { return $a }
+    foreach ($d in @("$env:ProgramFiles\Intel\PresentMon\PresentMonApplication", "$env:ProgramFiles\Intel\PresentMon")) {
+        if (Test-Path -LiteralPath $d) { foreach ($f in @(Get-ChildItem -LiteralPath $d -Filter 'PresentMon*.exe' -Recurse -EA SilentlyContinue | Where-Object { $_.Name -notmatch 'Service|Setup' })) { $a = Get-MotorSeguro $f.FullName 'PresentMon'; if ($a) { return $a } } }
     }
     $null
 }
 function Install-PresentMon {
     $tPmStatus.Text = 'Baixando o PresentMon (oficial da Intel, GitHub)...'
-    Start-Task 'Baixar PresentMon' {
-        try {
-            [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/GameTechDev/PresentMon/releases/latest' -Headers @{ 'User-Agent' = 'ROdin' } -TimeoutSec 30
-            $as = @($rel.assets | Where-Object { $_.name -match '^PresentMon-[\d\.]+-x64\.exe$' }) | Select-Object -First 1
-            if (-not $as) { $as = @($rel.assets | Where-Object { $_.name -match 'x64\.exe$' -and $_.name -notmatch 'Service|msi' }) | Select-Object -First 1 }
-            if (-not $as) { Send 'PmPronto' 'erro: arquivo não encontrado na versão mais nova'; return }
-            New-Item -ItemType Directory -Force -Path $Arg | Out-Null
-            Invoke-WebRequest -Uri $as.browser_download_url -OutFile (Join-Path $Arg $as.name) -UseBasicParsing -TimeoutSec 120
-            Send 'PmPronto' 'ok'
-        } catch { Send 'PmPronto' "erro: $($_.Exception.Message)" }
-    } (Join-Path $DataDir 'motores\presentmon')
+    Start-MotorOficial @('presentmon') 'PmPronto' 'ok'
 }
-$Handlers['PmPronto'] = { param($v) Update-PmStatus; if ($v -ne 'ok') { Log "PresentMon: $v" } else { Log 'PresentMon pronto: as próximas partidas gravam o FPS.' } }
+$Handlers['PmPronto'] = { param($v) Update-PmStatus; if (Find-PresentMon) { Log 'PresentMon pronto: as próximas partidas gravam o FPS.' } }
 function Update-PmStatus {
     $pm = Find-PresentMon
     if ($pm) { $tPmStatus.Text = 'Grava sozinho quando o Modo Partida liga. FPS medido pelo PresentMon (Intel).'; $tPmStatus.Foreground = Brush '#9A9AA5'; $tPmStatus.Cursor = $null; $tPmStatus.Tag = $null }
@@ -11289,13 +11386,14 @@ function Set-Qual($k, [int]$n) {
 }
 function Rate($v, $lims) { $s = 1; foreach ($l in $lims) { if ($v -ge $l) { $s++ } }; $s }
 
-function Find-SpeedCli { $a = Find-SpeedCliBruto; if ($a) { Get-MotorSeguro $a 'speedtest' } else { $null } }
-function Find-SpeedCliBruto {
-    $c = @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe"); $g = Get-Command speedtest -EA SilentlyContinue; if ($g) { $c += $g.Source }
-    foreach ($p in $c) { if ($p -and (Test-Path $p)) { return $p } }; $null
+function Find-SpeedCli {
+    $a = Get-MotorOficial 'speedtest'; if ($a) { return $a }
+    foreach ($g in @(Get-Command speedtest.exe -CommandType Application -All -EA SilentlyContinue)) { $a = Get-MotorSeguro $g.Source 'Speedtest'; if ($a) { return $a } }
+    $null
 }
 $cbSpeedSrv.Add_SelectionChanged({ $btnSpeedCli.Visibility = if ($cbSpeedSrv.SelectedIndex -eq 1 -and -not (Find-SpeedCli)) { 'Visible' } else { 'Collapsed' } })
-$btnSpeedCli.Add_Click({ if (Test-Winget) { Start-Console 'Instalando Speedtest CLI' 'winget install --id Ookla.Speedtest.CLI -e --accept-package-agreements --accept-source-agreements -h'; Log 'Depois de instalar, feche e abra o ROdin e escolha o servidor Ookla.' } })
+$btnSpeedCli.Add_Click({ $btnSpeedCli.IsEnabled = $false; Start-MotorOficial @('speedtest') 'SpeedCliOk' })
+$Handlers['SpeedCliOk'] = { param($v) $btnSpeedCli.IsEnabled = $true; if (Find-SpeedCli) { $btnSpeedCli.Visibility = 'Collapsed'; Log 'Speedtest da Ookla pronto para usar.' } }
 
 $script:SpTimer = New-Object Windows.Threading.DispatcherTimer; $script:SpTimer.Interval = [TimeSpan]::FromMilliseconds(50)
 $script:SpTimer.Add_Tick({
@@ -11502,6 +11600,11 @@ $jobTarefas = {
         $minhas = @(Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { ($_.TaskName -like 'Odin - *' -or $_.TaskName -like 'ROdin - *') -and "$(@($_.Actions)[0].Execute) $(@($_.Actions)[0].Arguments)" -like "*$dir*" })
         if ($minhas.Count -or $inseg) { Send 'TarefasInseguras' ([Math]::Max($minhas.Count, $inseg)) }
     }
+}
+$Handlers['MotorOficialOk'] = { param($v)
+    $script:MotorSeguroCache = @{}
+    if (@($v.Falhas).Count) { Show-Aviso ("Não instalei:`n`n" + (@($v.Falhas) -join "`n`n") + "`n`nConfira a internet e tente de novo. Se a conferência falhar outra vez, não use esse programa e me mande o log.") 'Download não concluído' }
+    if ($v.Volta -and $Handlers[$v.Volta]) { & $Handlers[$v.Volta] $v.VoltaArg }
 }
 $Handlers['TarefasInseguras'] = { param($v)
     [void](Add-Aviso 'Pasta do ROdin sem proteção' "$v tarefa(s) agendada(s) rodam o ROdin como administrador a partir de $OdinDir, que pode ser alterada sem administrador. Para ficar seguro, instale pelo ROdin-Setup.exe (vai para Arquivos de Programas) e ative as tarefas de novo por lá.")
@@ -12482,7 +12585,7 @@ $jobSmart = {
     $parts = @(Get-Partition -DiskNumber ([int]$Arg) -EA SilentlyContinue | Sort-Object Offset | ForEach-Object {
         $n = if ($_.DriveLetter) { "$($_.DriveLetter):" } elseif ($_.Type -match 'System|EFI') { 'EFI' } elseif ($_.Type -match 'Recovery' -or $_.GptType -match 'de94bba4') { 'Recuperação' } elseif ($_.Type -match 'Reserved') { 'Reservada' } else { 'Sem letra' }
         @{ N = $n; S = [double]$_.Size } })
-    $gb = $null; try { $sc = Get-Command smartctl.exe -EA SilentlyContinue; if (-not $sc) { foreach ($p in "$env:ProgramFiles\smartmontools\bin\smartctl.exe") { if (Test-Path $p) { $sc = $p } } } else { $sc = $sc.Source }
+    $gb = $null; try { $sc = $null; if (-not $sc) { foreach ($p in "$env:ProgramFiles\smartmontools\bin\smartctl.exe") { if (Test-Path $p) { $sc = $p } } } else { $sc = $sc.Source }
         if ($sc) { $o = & $sc -A "/dev/pd$Arg" 2>&1 | Out-String; if ($o -match 'Data Units Written:\s+([\d,\.]+)') { $gb = [double]($matches[1] -replace '[,\.]', '') * 512000 } elseif ($o -match 'Total_LBAs_Written\s.*\s(\d+)\s*$') { $gb = [double]$matches[1] * 512 } } } catch {}
     Send 'Smart' @{ Modelo = "$($f.FriendlyName)"; Saude = "$($f.HealthStatus)"; Temp = $c.Temperature; TempMax = $c.TemperatureMax; Wear = $c.Wear
         Horas = $c.PowerOnHours; ErrL = $c.ReadErrorsTotal; ErrE = $c.WriteErrorsTotal; Firmware = "$($f.FirmwareVersion)"; Disco = $Arg; Parts = $parts; Gravado = $gb; Tam = [double]$f.Size }
@@ -12674,6 +12777,7 @@ $timer.Add_Tick({
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
     if (-not $script:TarefasConferidas -and $script:tick -ge 40 -and -not $script:Portatil) { $script:TarefasConferidas = $true; Start-Task 'Conferir tarefas do ROdin' $jobTarefas @{ Exe = $(if (Test-Path -LiteralPath (Join-Path $OdinDir 'ROdin.exe')) { Join-Path $OdinDir 'ROdin.exe' } else { '' }); Ps1 = $PSCommandPath; Dir = $OdinDir; Seguro = (Test-RodinPastaSegura) } }
     elseif ($script:PreCarregado -and $script:PreMontar.Count -and $script:tick % 3 -eq 0) { Invoke-Etapa 'Pré-montar páginas' { Invoke-PreMontar } }
+    if ($script:MotoresParaBaixar.Count -and $script:tick -ge 20) { $nm = @($script:MotoresParaBaixar | Select-Object -Unique | ForEach-Object { $script:MotoresOficiais[$_].Nome }) -join ', '; $script:MotoresParaBaixar = @(); [void](Add-Aviso 'Programas para baixar de novo' "Por segurança, o ROdin agora só usa programas baixados e conferidos por ele. Baixe de novo quando precisar (uma vez só, o botão aparece na própria tela): $nm.") }
     if (-not $script:WinRing0Conferido -and $script:tick -ge 60) { $script:WinRing0Conferido = $true; Start-Task 'Conferir driver WinRing0' $jobWinRing0 }
     if ($script:tick % 10 -eq 5) { Invoke-Etapa 'Conta de luz' { Add-Energia; if ($pLuz.Visibility -eq 'Visible') { if ($script:tick % 60 -eq 5) { Show-Luz } else { Show-LuzAgora } } } }
     if ($script:tick % 2 -eq 0) { Invoke-Etapa 'Painel' { Update-Painel }; Invoke-Etapa 'Gráficos e alertas' { Update-Extras }; Invoke-Etapa 'Pendrive conectado' { Check-Usb } }
@@ -12682,30 +12786,12 @@ $timer.Add_Tick({
 })
 
 # ================================================================= PENDRIVE ROdin
-$script:PenMotores = [ordered]@{
-    ffmpeg = @{ Nome = 'FFmpeg'; Para = 'Vídeo, áudio e gravar tela'; Url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'; Pasta = 'ffmpeg'; Exe = 'ffmpeg.exe' }
-    ytdlp  = @{ Nome = 'yt-dlp'; Para = 'Baixar vídeos'; Url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'; Pasta = 'yt-dlp'; Exe = 'yt-dlp.exe' }
-    aria2  = @{ Nome = 'aria2'; Para = 'Modo turbo dos downloads'; Url = 'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip'; Pasta = 'aria2'; Exe = 'aria2c.exe' }
-    adb    = @{ Nome = 'ADB'; Para = 'Celular e TV Android'; Url = 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip'; Pasta = 'platform-tools'; Exe = 'adb.exe' }
-}
+$script:PenMotores = [ordered]@{}; foreach ($k0 in 'ffmpeg', 'ytdlp', 'aria2', 'adb') { $script:PenMotores[$k0] = $script:MotoresOficiais[$k0] }
 $script:JobPenMotores = {
-    $dir = $Arg.Dir; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    . ([scriptblock]::Create($Arg.Fun))
     foreach ($k in $Arg.Keys) {
-        $m = $Arg.Lista[$k]; Send 'PenProg' @{ T = "Baixando $($m.Nome)..." }
-        $tmp = Join-Path $env:TEMP ('odin-pen-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-        try {
-            $alvo = Join-Path $dir $m.Pasta; New-Item -ItemType Directory -Force -Path $alvo | Out-Null
-            if ($m.Url -like '*.zip') {
-                $z = Join-Path $tmp 'p.zip'; Invoke-WebRequest -Uri $m.Url -OutFile $z -UseBasicParsing -Headers @{ 'User-Agent' = 'Odin' }
-                Send 'PenProg' @{ T = "Extraindo $($m.Nome)..." }
-                Expand-Archive -LiteralPath $z -DestinationPath (Join-Path $tmp 'x') -Force
-                $exe = Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Recurse -Filter $m.Exe | Select-Object -First 1
-                if (-not $exe) { throw "não achei $($m.Exe) no pacote" }
-                Copy-Item -Path (Join-Path $exe.DirectoryName '*') -Destination $alvo -Recurse -Force
-            } else { Invoke-WebRequest -Uri $m.Url -OutFile (Join-Path $alvo $m.Exe) -UseBasicParsing -Headers @{ 'User-Agent' = 'Odin' } }
-            Log "$($m.Nome) salvo no pendrive."
-        } catch { Log "Não consegui baixar $($m.Nome): $($_.Exception.Message)" }
-        Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
+        $m = $Arg.Lista[$k]; Send 'PenProg' @{ T = "Baixando e conferindo $($m.Nome)..." }
+        try { [void](Install-MotorOficial $m $Arg.Dir -Pendrive); Log "$($m.Nome) conferido e salvo no pendrive." } catch { Log "Não coloquei $($m.Nome) no pendrive: $($_.Exception.Message)" }
     }
     Send 'PenMotoresOk' $Arg.Volta
 }
@@ -12867,7 +12953,7 @@ $Handlers['PenProg'] = { param($v) $tPenStatus.Text = $v.T; if ($null -ne $v.P) 
 $Handlers['PenCriado'] = { param($v)
     if (-not $v.Ok) { $pbPen.Visibility = 'Collapsed'; $btnPenCriar.IsEnabled = $true; $tPenStatus.Text = $v.Msg; return }
     $script:PenUltimaRaiz = $v.Raiz; $btnPenAbrir.Visibility = 'Visible'
-    if ($v.Motores) { Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $v.Raiz 'motores'); Keys = @($script:PenMotores.Keys); Lista = $script:PenMotores; Volta = 'criar' } }
+    if ($v.Motores) { Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $v.Raiz 'motores'); Keys = @($script:PenMotores.Keys); Lista = $script:PenMotores; Fun = $script:MotorFuncoes.ToString(); Volta = 'criar' } }
     else { $pbPen.Visibility = 'Collapsed'; $btnPenCriar.IsEnabled = $true; $tPenStatus.Text = "Pronto! Pendrive criado em $($v.Raiz). Para usar, dê dois cliques em ROdin."; Notify 'Pendrive ROdin pronto' "Pendrive criado em $($v.Raiz)." }
     Update-PenLista }
 $Handlers['PenMotoresOk'] = { param($v)
@@ -12877,13 +12963,13 @@ $Handlers['PenMotoresOk'] = { param($v)
 $btnPenAtualizarLista.Add_Click({ Update-PenLista })
 $btnPenCriar.Add_Click({
     $d = $script:PenLista[[math]::Max(0, $cbPenDrive.SelectedIndex)]; if (-not $d) { return }
-    if ($chkPenMotores.IsChecked -and $d.Livre -lt 600MB) { $tPenStatus.Text = 'O pendrive precisa de pelo menos 600 MB livres para levar os motores.'; return }
+    if ($chkPenMotores.IsChecked -and $d.Livre -lt 1000MB) { $tPenStatus.Text = 'O pendrive precisa de pelo menos 1 GB livre para levar os motores.'; return }
     if (-not (Confirm "Criar o ROdin portátil em $($d.Letra)?`n`nNada no pendrive é apagado.")) { return }
     $btnPenCriar.IsEnabled = $false; $btnPenAbrir.Visibility = 'Collapsed'; $pbPen.Visibility = 'Visible'; $pbPen.Value = 0
     Start-Task 'Criar pendrive ROdin' $script:JobPenCriar @{ Raiz = "$($d.Letra)\"; Origem = $OdinDir; Ico = $OdinIcoB64; Cfg = $CfgFile; Nome = [bool]$chkPenNome.IsChecked; Motores = [bool]$chkPenMotores.IsChecked } })
 $btnPenAbrir.Add_Click({ if ($script:PenUltimaRaiz) { Start-Process explorer.exe $script:PenUltimaRaiz } })
 $btnPenBaixar.Add_Click({ if (-not $script:PenFaltam.Count) { return }; $btnPenBaixar.IsEnabled = $false
-    Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $script:PendRaiz 'motores'); Keys = @($script:PenFaltam); Lista = $script:PenMotores; Volta = 'port' } })
+    Start-Task 'Baixar motores para o pendrive' $script:JobPenMotores @{ Dir = (Join-Path $script:PendRaiz 'motores'); Keys = @($script:PenFaltam); Lista = $script:PenMotores; Fun = $script:MotorFuncoes.ToString(); Volta = 'port' } })
 $btnPenDiag.Add_Click({ Go-Page 'pPainel'; try { $btnAnalisar.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))) } catch {} })
 $btnPenPainel.Add_Click({ Go-Page 'pPainel' })
 $chkPenVigia.Add_Click({ if (-not $script:PenVigiaMudando) { Set-PenVigia ([bool]$chkPenVigia.IsChecked) } })
@@ -12925,16 +13011,23 @@ Load-Sessoes
 if ($script:Cfg.DriverNv -and $script:Cfg.UltDriverCheck -ne (Get-Date -Format 'yyyy-MM-dd')) { $script:Cfg.UltDriverCheck = (Get-Date -Format 'yyyy-MM-dd'); Save-Cfg; Start-Task 'Verificar driver NVIDIA' $jobNvidia }
 Show-Bench
 if ($NativeErr) { Log "Aviso: recursos avançados indisponíveis ($NativeErr)" }
-# Leitor de sensores (LibreHardwareMonitor): procura a biblioteca instalada pelo winget ou na pasta de motores do ROdin
+# Leitor de sensores (LibreHardwareMonitor): usa a biblioteca oficial conferida ou a de Arquivos de Programas
 # 1.2.18: só usa o LibreHardwareMonitor 0.9.5 ou mais novo. As versões antigas usam o driver WinRing0,
 # que tem uma falha conhecida (CVE-2020-14979) e é marcado pelo antivírus; as novas usam o PawnIO.
 $script:LhmVersaoMin = [version]'0.9.5'
 function Find-LhmDll {
-    $d = Find-LhmDllBruto; $script:LhmAntigo = ''
-    if (-not $d) { return $null }
-    $v = $null; try { $v = [version](("$((Get-Item -LiteralPath $d).VersionInfo.FileVersion)" -replace '[^\d\.].*$', '').Trim('.')) } catch {}
-    if (-not $v -or $v -lt $script:LhmVersaoMin) { $script:LhmAntigo = if ($v) { "$v" } else { '?' }; return $null }
-    Get-MotorSeguro $d 'lhm'
+    $script:LhmAntigo = ''; $d = Get-MotorOficial 'lhm'; if ($d) { return $d }
+    $locais = @("$env:ProgramFiles\LibreHardwareMonitor", "${env:ProgramFiles(x86)}\LibreHardwareMonitor")
+    if ($script:PendRaiz) { $locais = @((Join-Path $script:PendRaiz 'ROdin\motores\lhm')) + $locais }
+    foreach ($l in $locais) {
+        if (-not $l -or -not (Test-Path -LiteralPath $l)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $l -Recurse -Filter 'LibreHardwareMonitorLib.dll' -EA SilentlyContinue)) {
+            $v = $null; try { $v = [version](("$($f.VersionInfo.FileVersion)" -replace '[^\d\.].*$', '').Trim('.')) } catch {}
+            if (-not $v -or $v -lt $script:LhmVersaoMin) { $script:LhmAntigo = if ($v) { "$v" } else { '?' }; continue }
+            $d = Get-MotorSeguro $f.FullName 'leitor de sensores'; if ($d) { $script:LhmAntigo = ''; return $d }
+        }
+    }
+    $null
 }
 function Test-PawnIO {
     if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO') { return $true }
@@ -12954,17 +13047,6 @@ function Update-LhmNota {
         $script:BtnLhm.Content = 'Instalar leitor de temperatura'
     }
 }
-function Find-LhmDllBruto {
-    $locais = @((Join-Path $DataDir 'motores\lhm'), "$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles\LibreHardwareMonitor", "${env:ProgramFiles(x86)}\LibreHardwareMonitor")
-    if ($script:PendRaiz) { $locais = @((Join-Path $script:PendRaiz 'ROdin\motores\lhm')) + $locais }
-    foreach ($l in $locais) {
-        if (-not $l -or -not (Test-Path -LiteralPath $l)) { continue }
-        if ($l -like '*WinGet\Packages') { $d = Get-ChildItem $l -Directory -Filter 'LibreHardwareMonitor*' -EA SilentlyContinue | Select-Object -First 1; if (-not $d) { continue }; $l = $d.FullName }
-        $f = Get-ChildItem -LiteralPath $l -Recurse -Filter 'LibreHardwareMonitorLib.dll' -EA SilentlyContinue | Select-Object -First 1
-        if ($f) { return $f.FullName }
-    }
-    $null
-}
 function Restart-Sampler {
     $Sync.Run = $false; Start-Sleep -Milliseconds 1800; $Sync.Run = $true
     $Sync.LhmDll = Find-LhmDll; $Sync.LhmTestado = $false
@@ -12974,30 +13056,23 @@ function Restart-Sampler {
 }
 function Install-Lhm {
     $script:BtnLhm.IsEnabled = $false; $script:BtnLhm.Content = 'Instalando...'
-    Start-Task 'Instalar leitor de temperatura' {
-        $wg = Get-Command winget -EA SilentlyContinue
-        if (-not $wg) { Send 'LhmPronto' 'sem-winget'; return }
-        if (-not $Arg.SoPawn) {
-            $acao = if ($Arg.Atualizar) { 'upgrade' } else { 'install' }
-            & winget $acao --id LibreHardwareMonitor.LibreHardwareMonitor -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}') { Log "  $_" } }
-        }
-        if (-not $Arg.TemPawn) {
-            Log '  Instalando o PawnIO (driver seguro dos sensores, namazso.PawnIO)...'
-            & winget install --id namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}') { Log "  $_" } }
-        }
+    if ($Sync.LhmDll) { & $Handlers['LhmBaixado'] $null } else { Start-MotorOficial @('lhm') 'LhmBaixado' }
+}
+$Handlers['LhmBaixado'] = { param($v)
+    if (-not (Find-LhmDll)) { Update-LhmNota; $script:BtnLhm.Content = 'Tentar de novo'; return }
+    if (Test-PawnIO) { & $Handlers['LhmPronto'] 'ok'; return }
+    Start-Task 'Instalar o PawnIO' {
+        if (-not (Get-Command winget -EA SilentlyContinue)) { Send 'LhmPronto' 'sem-winget'; return }
+        Log '  Instalando o PawnIO (driver seguro dos sensores, namazso.PawnIO)...'
+        & winget install --id namazso.PawnIO --source winget -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}' -and "$_" -notmatch '[KM]B / |\d%\s*$') { Log "  $_" } }
         Send 'LhmPronto' 'ok'
-    } @{ Atualizar = [bool]$script:LhmAntigo; TemPawn = (Test-PawnIO); SoPawn = [bool]($Sync.LhmDll -and -not $script:LhmAntigo) }
+    }
 }
 $Handlers['LhmPronto'] = { param($v)
-    if ($v -eq 'sem-winget') { Log 'O winget não está disponível neste PC.'; Update-LhmNota; return }
-    $script:MotorSeguroCache = @{}
-    if (Find-LhmDll) {
-        if (-not (Test-PawnIO)) { Log 'O leitor foi instalado, mas o PawnIO não. Sem ele não há temperatura da CPU nem sensores da placa-mãe.' }
-        else { Log 'Leitor de temperatura instalado. Ligando os sensores...' }
-        Restart-Sampler; $script:BtnLhm.Content = 'Instalado'
-    }
-    elseif ($script:LhmAntigo) { Log "O winget não atualizou o leitor de sensores (continua na versão $($script:LhmAntigo)). Tente de novo ou baixe a versão nova em github.com/LibreHardwareMonitor."; Update-LhmNota; $script:BtnLhm.Content = 'Tentar de novo' }
-    else { Log 'O leitor foi instalado, mas a biblioteca não foi encontrada. Reabra o ROdin.'; Update-LhmNota; $script:BtnLhm.Content = 'Tentar de novo' }
+    if ($v -eq 'sem-winget') { Log 'O winget não está disponível neste PC: instale o PawnIO pela página oficial (pawnio.eu).' }
+    elseif (-not (Test-PawnIO)) { Log 'O PawnIO não foi instalado. Sem ele não há temperatura da CPU nem sensores da placa-mãe.' }
+    else { Log 'Leitor de temperatura instalado. Ligando os sensores...' }
+    Restart-Sampler; Update-LhmNota; if (Test-PawnIO) { $script:BtnLhm.IsEnabled = $false; $script:BtnLhm.Content = 'Instalado' }
 }
 $Sync.LhmDll = Find-LhmDll
 if ($script:LhmAntigo) { Log "Leitor de sensores antigo (versão $($script:LhmAntigo), driver WinRing0) não foi carregado. Atualize em Desempenho > temperatura." }

@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 1.2.19 (22/12/2026)
+
+- Segurança: corrigida uma falha da 1.2.18. O ROdin copiava programas da pasta do winget do usuário sem conferir se eram os originais. Agora não executa nem copia nada de lá, e as cópias antigas são apagadas
+- FFmpeg, yt-dlp (com o Deno), aria2, ADB, scrcpy, PresentMon, Speedtest e o leitor de sensores são baixados direto da fonte oficial e conferidos antes de usar: impressão digital (hash) e, no ADB e no PresentMon, a assinatura digital do Google e da Intel. Se não bater, o arquivo é apagado e o ROdin avisa
+- Quem já usava esses programas precisa baixar de novo uma vez (o botão aparece na própria tela)
+- HP Image Assistant: só roda de Arquivos de Programas e com a assinatura da HP válida
+- Conversor: o yt-dlp não lê mais configurações nem plugins da pasta do usuário
+- Pendrive: os programas também são conferidos antes de ir para o pendrive
+- Teste automático novo: programa falso ou adulterado tem que ser recusado antes de cada versão sair
+
 ## 1.2.18 (22/12/2026)
 
 - Segurança: a pasta de dados do ROdin (C:\ProgramData\Odin) agora é travada na abertura: só administradores alteram, os outros usuários só leem
