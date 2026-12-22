@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.20'
+$OdinVersion = '1.2.21'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2758,10 +2758,10 @@ $xamlText = @'
                   <Button x:Name="btnMobRodLimpeza" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Limpeza"/></StackPanel></Button>
                   <Button x:Name="btnMobRodMais" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="Mais opções"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <DockPanel VerticalAlignment="Center">
                   <TextBlock x:Name="tMobRodIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" Foreground="#6CCB5F" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                  <TextBlock x:Name="tMobRodape" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
-                </StackPanel>
+                  <TextBlock x:Name="tMobRodape" TextTrimming="CharacterEllipsis" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
+                </DockPanel>
               </DockPanel>
             </Border>
           </StackPanel>
@@ -3433,8 +3433,8 @@ $xamlText = @'
                 </Viewbox>
                 <Image x:Name="imgTvHero" Height="164" Margin="6,0,0,0" Stretch="Uniform" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,16,0">
-                  <TextBlock Text="Sua TV sempre conectada!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="Controle, transmita, faça diagnóstico e gerencie apps da sua Android TV / Google TV pela rede." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
+                  <TextBlock x:Name="tTvHeroTit" Text="Sua TV sempre conectada!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="tTvHeroSub" Text="Controle, transmita, faça diagnóstico e gerencie apps da sua Android TV / Google TV pela rede." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
                 </StackPanel>
                 <Grid Grid.Column="2" Margin="0,14,24,14" MinWidth="190">
                   <Border x:Name="bdTvHeroChip" VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="10" Padding="9,2" Background="#1F22C55E" BorderBrush="#5922C55E" BorderThickness="1">
@@ -3477,14 +3477,19 @@ $xamlText = @'
             </Border>
             <Grid x:Name="gdTvBase">
               <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Border Style="{StaticResource Card}">
-                <StackPanel VerticalAlignment="Center">
-                  <Image x:Name="imgTvDev" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                <Grid VerticalAlignment="Center">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Image x:Name="imgTvDev" Grid.ColumnSpan="2" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                  <StackPanel x:Name="spTvDevTxt" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
                   <TextBlock x:Name="tTvDevEstado" Text="TV não conectada" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
                   <TextBlock x:Name="tTvDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
                   <TextBlock x:Name="tTvDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                   <Button x:Name="btnTvDesconectar" Content="Conectar" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
-                </StackPanel>
+                  </StackPanel>
+                </Grid>
               </Border>
             <Border x:Name="bdTvControle" Grid.Column="1" Style="{StaticResource Card}">
               <StackPanel>
@@ -3545,11 +3550,13 @@ $xamlText = @'
                   <TextBlock Text="Enviar arquivo para a TV" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
                   <Grid>
                     <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
-                    <StackPanel Margin="18,20">
-                      <TextBlock Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
-                      <TextBlock Text="Arraste arquivos APK para a janela&#x0a;ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
-                      <Button x:Name="btnTvApk3" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
-                    </StackPanel>
+                    <Grid x:Name="gdTvApk" Margin="18,20">
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                      <TextBlock x:Name="tTvApkIc" Grid.ColumnSpan="2" Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
+                      <TextBlock x:Name="tTvApkTxt" Grid.Row="1" Grid.ColumnSpan="2" TextWrapping="Wrap" Text="Arraste arquivos APK para a janela ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
+                      <Button x:Name="btnTvApk3" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
+                    </Grid>
                   </Grid>
                   <Button x:Name="btnTvEnviarArq" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="12.5" Content="Enviar arquivos (vídeos, fotos, músicas)"/>
                 </StackPanel>
@@ -3648,10 +3655,10 @@ $xamlText = @'
                   <Button x:Name="btnTvRodLimpeza" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Limpeza"/></StackPanel></Button>
                   <Button x:Name="btnTvRodMais" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="Mais opções"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <DockPanel VerticalAlignment="Center">
                   <TextBlock x:Name="tTvRodIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" Foreground="#6CCB5F" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                  <TextBlock x:Name="tTvRodape" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
-                </StackPanel>
+                  <TextBlock x:Name="tTvRodape" TextTrimming="CharacterEllipsis" Text="Pronto para uso" VerticalAlignment="Center" FontSize="13"/>
+                </DockPanel>
               </DockPanel>
             </Border>
           </StackPanel>
@@ -7879,6 +7886,7 @@ $btnMobRodMais.Add_Click({ param($s)
 })
 $btnTvShot.Add_Click({ Take-Shot 'Tv' })
 # cartão "Conectado", selo da faixa, chip de status e rodapé da aba TV
+$bdTvHero.Add_SizeChanged({ try { Set-LayoutAparelho 'Tv' 'btnTvApk3' 320 } catch { Log "Layout da TV: $($_.Exception.Message)" } })
 function Update-TvDevCard {
     $t = if ($Sync.TvSerial) { $script:TvInfo } else { $null }
     if ($t) {

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.2.21 (22/12/2026)
+
+- TV: a aba também se ajusta ao tamanho da janela. Aparelho e Instalar APK ficam lado a lado, e o controle remoto ocupa a largura toda
+- Celular e TV: o texto do rodapé não corta mais no meio da palavra
+
 ## 1.2.20 (22/12/2026)
 
 - Celular: a aba agora se ajusta ao tamanho da janela. Antes, fora da tela cheia, o texto quebrava letra por letra e os Passos 1 e 2 sumiam
