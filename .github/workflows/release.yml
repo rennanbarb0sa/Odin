@@ -59,6 +59,35 @@ jobs:
           $r = $ps.Invoke(); if ($ps.HadErrors -or "$r" -ne 'XAML ok') { $ps.Streams.Error | ForEach-Object { Write-Host $_ }; throw 'O XAML da janela não carregou.' }
           Write-Host 'XAML da janela carregou no WPF.'
 
+      - name: Conferir a trava da pasta de dados (seguranca)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: |
+          $txt = [IO.File]::ReadAllText((Resolve-Path 'Odin.ps1').Path)
+          $m = [regex]::Match($txt, '(?s)# >>> seguranca-pastas\r?\n(.*?)# >>> seguranca-pastas-fim')
+          if (-not $m.Success) { throw 'Nao achei o bloco de seguranca das pastas.' }
+          . ([scriptblock]::Create($m.Groups[1].Value))
+          $dir = Join-Path $env:ProgramData 'OdinTesteTrava'
+          Remove-Item $dir -Recurse -Force -EA SilentlyContinue
+          New-Item -ItemType Directory -Path "$dir\motores\x" -Force | Out-Null
+          Set-Content "$dir\motores\x\a.txt" 'teste'
+          # simula uma permissao frouxa deixada antes da trava
+          & icacls "$dir\motores" /grant '*S-1-5-11:(OI)(CI)M' | Out-Null
+          if (-not (Test-GravavelPorUsuario $dir)) { throw 'A pasta nova do ProgramData deveria aparecer como gravavel por usuarios.' }
+          if (-not (Protect-PastaDados $dir)) { $script:SegLog; throw 'Protect-PastaDados nao travou a pasta.' }
+          foreach ($p in @($dir, "$dir\motores", "$dir\motores\x", "$dir\motores\x\a.txt")) {
+            if (Test-GravavelPorUsuario $p) { & icacls $p; throw "Ainda gravavel por usuarios comuns: $p" }
+            Write-Host "ok (travada): $p  dono: $((Get-Acl $p).Owner)"
+          }
+          & icacls $dir
+          # pasta comum na raiz do C: (gravavel por Usuarios autenticados) tem que ser detectada
+          $c = 'C:\OdinTesteAberta'; New-Item -ItemType Directory -Path $c -Force | Out-Null
+          if (-not (Test-GravavelPorUsuario $c)) { & icacls $c; throw 'Uma pasta na raiz do C: deveria aparecer como gravavel.' }
+          if (Test-GravavelPorUsuario "$env:ProgramFiles" -IgnorarDono) { throw 'Arquivos de Programas nao deveria aparecer como gravavel.' }
+          if (Test-GravavelPorUsuario "$env:SystemRoot\System32" -IgnorarDono) { throw 'System32 nao deveria aparecer como gravavel.' }
+          Remove-Item $dir, $c -Recurse -Force -EA SilentlyContinue
+          Write-Host 'Trava da pasta de dados conferida.'
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

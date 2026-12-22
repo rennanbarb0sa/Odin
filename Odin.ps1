@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.17'
+$OdinVersion = '1.2.18'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -56,12 +56,77 @@ function Save-TemposAbertura([string]$pasta) {
     } catch {}
 }
 Add-MarcoAbertura 'Início do PowerShell e permissões'
+# ---------------------------------------------------------------- Segurança das pastas (1.2.18)
+# O ROdin roda como administrador. Tudo o que ele carrega ou executa (C# compilado, ADB, FFmpeg, leitor de sensores...)
+# precisa estar numa pasta que um programa comum, sem administrador, não consiga trocar.
+# >>> seguranca-pastas
+$script:SidEu = ''; try { $script:SidEu = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch {}
+# Usuários, Usuários autenticados, Todos, Interativo e a própria conta (um programa comum roda com ela)
+$script:SidsUsuarios = @('S-1-5-32-545', 'S-1-5-11', 'S-1-1-0', 'S-1-5-4') + @($script:SidEu | Where-Object { $_ })
+# donos aceitos: Administradores, SYSTEM e TrustedInstaller
+$script:SidsDonos = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+$script:SegLog = New-Object Collections.ArrayList
+function Test-DonoConfiavel([string]$Caminho) {
+    try { $script:SidsDonos -contains (Get-Acl -LiteralPath $Caminho -EA Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $false }
+}
+function Test-GravavelPorUsuario([string]$Caminho, [switch]$IgnorarDono) {
+    # $true quando uma conta sem administrador consegue criar, trocar ou apagar arquivos ali (ou mudar as permissões)
+    try {
+        $fs = ''; try { $fs = ([IO.DriveInfo]([IO.Path]::GetPathRoot($Caminho))).DriveFormat } catch {}
+        if ($fs -and $fs -notin @('NTFS', 'ReFS')) { return $true }   # FAT/exFAT (pen drive) não têm permissões
+        if (-not $IgnorarDono -and -not (Test-DonoConfiavel $Caminho)) { return $true }   # o dono sempre pode mudar as permissões
+        $acl = Get-Acl -LiteralPath $Caminho -EA Stop
+        # criar arquivo/pasta, apagar filho, apagar, mudar permissões, mudar dono, escrita/tudo genéricos
+        $mask = 0x2 -bor 0x4 -bor 0x40 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x10000000 -bor 0x40000000
+        foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+            if ("$($r.AccessControlType)" -ne 'Allow') { continue }
+            if ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+            if ($script:SidsUsuarios -contains $r.IdentityReference.Value -and ([int64]$r.FileSystemRights -band $mask)) { return $true }
+        }
+        $false
+    } catch { $true }
+}
+function Protect-PastaDados([string]$Dir) {
+    # trava a pasta de dados: Administradores e SYSTEM com controle total, Usuários só leitura, sem herdar do ProgramData
+    if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Path $Dir -Force -EA Stop | Out-Null }
+    if (-not (Test-GravavelPorUsuario $Dir)) { return $true }
+    $ic = "$env:SystemRoot\System32\icacls.exe"
+    # o que já estava lá antes da trava pode ter sido colocado por outro programa:
+    # o C# compilado é refeito sozinho, e dos motores só ficam os executáveis cujo dono é administrador, o sistema ou a própria conta
+    try { Remove-Item -LiteralPath (Join-Path $Dir 'cs') -Recurse -Force -EA Stop } catch {}
+    $mot = Join-Path $Dir 'motores'
+    if (Test-Path -LiteralPath $mot) {
+        $ok = $script:SidsDonos + @($script:SidEu)
+        foreach ($f in @(Get-ChildItem -LiteralPath $mot -Recurse -File -Force -EA SilentlyContinue | Where-Object { $_.Extension -match '^\.(exe|dll|sys|bat|cmd|ps1|psm1|com|scr)$' })) {
+            $o = try { (Get-Acl -LiteralPath $f.FullName -EA Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { '' }
+            if ($ok -notcontains $o) { try { Remove-Item -LiteralPath $f.FullName -Force -EA Stop; [void]$script:SegLog.Add("Segurança: apaguei $($f.FullName) (colocado por outra conta).") } catch {} }
+        }
+    }
+    & $ic $Dir /setowner '*S-1-5-32-544' /T /C /Q 2>&1 | Out-Null
+    & $ic $Dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q 2>&1 | Out-Null
+    $tirar = @('*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-3-0') + @($script:SidEu | Where-Object { $_ } | ForEach-Object { "*$_" })
+    & $ic $Dir /remove:g @tirar /C /Q 2>&1 | Out-Null
+    if (@(Get-ChildItem -LiteralPath $Dir -Force -EA SilentlyContinue).Count) { & $ic (Join-Path $Dir '*') /reset /T /C /Q 2>&1 | Out-Null }
+    $ok = -not (Test-GravavelPorUsuario $Dir)
+    [void]$script:SegLog.Add($(if ($ok) { "Segurança: a pasta $Dir foi travada (só administradores alteram)." } else { "Segurança: não consegui travar a pasta $Dir." }))
+    $ok
+}
+# >>> seguranca-pastas-fim
+$script:DadosTravados = $false
+if (-not $script:Portatil -and $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    try {
+        $dd0 = Join-Path $env:ProgramData 'Odin'; $old0 = Join-Path $env:ProgramData 'HubRennan'
+        if ((Test-Path $old0) -and -not (Test-Path $dd0)) { Rename-Item $old0 'Odin' -EA SilentlyContinue }   # mantém backups da versão anterior
+        $script:DadosTravados = [bool](Protect-PastaDados $dd0)
+    } catch { [void]$script:SegLog.Add("Segurança: falha ao conferir a pasta de dados ($($_.Exception.Message)).") }
+}
 # ---------------------------------------------------------------- C# compilado guardado (o compilador do Windows leva ~1 s por trecho; assim só compila quando o código muda)
 $script:CsCacheDir = if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME\cs" } else { Join-Path $env:ProgramData 'Odin\cs' }
 function Add-TypeCache([string]$Nome, [string]$Codigo, [switch]$IgnoreWarnings) {
     $hash = ''
     try { $sha = [Security.Cryptography.SHA256]::Create(); $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$Codigo|$($PSVersionTable.PSVersion)|$([Environment]::Version)"))) -replace '-', '').Substring(0, 16) } catch {}
-    $dll = if ($hash) { Join-Path $script:CsCacheDir "$Nome-$hash.dll" } else { $null }
+    $dll = if ($hash -and ($script:Portatil -or $script:DadosTravados)) { Join-Path $script:CsCacheDir "$Nome-$hash.dll" } else { $null }
+    if ($dll -and (Test-Path -LiteralPath $dll) -and -not $script:Portatil -and -not (Test-DonoConfiavel $dll)) { try { Remove-Item -LiteralPath $dll -Force -EA Stop } catch { $dll = $null } }
     if ($dll -and (Test-Path -LiteralPath $dll)) {
         try { Add-Type -Path $dll -ErrorAction Stop; return } catch { try { Remove-Item -LiteralPath $dll -Force -EA SilentlyContinue } catch {} }
     }
@@ -681,6 +746,40 @@ $Handlers = @{}   # resultados das tarefas em segundo plano; cada parte do ROdin
 $Prelude = @'
 $ProgressPreference = 'SilentlyContinue'
 function Log([string]$m) { $LogQ.Enqueue(("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $m)) }
+foreach ($m0 in @($script:SegLog)) { Log $m0 }
+# ---------------------------------------------------------------- Motores só de pastas protegidas (1.2.18)
+# Um programa achado numa pasta que programas comuns conseguem trocar (ex.: o winget do usuário, em AppData)
+# é copiado para a pasta de motores do ROdin, que é travada, e só a cópia é usada.
+$script:MotorSeguroCache = @{}
+function Get-MotorSeguro([string]$Exe, [string]$Nome) {
+    if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { return $null }
+    if ($script:Portatil) { return $Exe }
+    try { $it = Get-Item -LiteralPath $Exe -Force -EA Stop; if ($it.LinkType -and $it.Target) { $t = "$(@($it.Target)[0])"; if (-not [IO.Path]::IsPathRooted($t)) { $t = Join-Path (Split-Path $Exe) $t }; if (Test-Path -LiteralPath $t) { $Exe = (Resolve-Path -LiteralPath $t).ProviderPath } } } catch {}
+    if ($script:MotorSeguroCache.ContainsKey($Exe)) { return $script:MotorSeguroCache[$Exe] }
+    $dirO = Split-Path $Exe
+    if (-not (Test-GravavelPorUsuario $dirO) -and -not (Test-GravavelPorUsuario $Exe)) { $script:MotorSeguroCache[$Exe] = $Exe; return $Exe }
+    if (-not $script:DadosTravados) { Log "Atenção: $Nome está numa pasta que programas comuns podem alterar ($dirO) e a pasta do ROdin não está travada."; return $Exe }
+    $dest = Join-Path $DataDir "motores\copias\$Nome"
+    $alvo = Join-Path $dest (Split-Path $Exe -Leaf)
+    $orig = Get-Item -LiteralPath $Exe -Force
+    if (Test-Path -LiteralPath $alvo) {
+        $c = Get-Item -LiteralPath $alvo -Force
+        if ($c.Length -eq $orig.Length -and $c.LastWriteTimeUtc -eq $orig.LastWriteTimeUtc) { $script:MotorSeguroCache[$Exe] = $alvo; return $alvo }
+    }
+    try {
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -EA Stop }
+        New-Item -ItemType Directory -Path $dest -Force -EA Stop | Out-Null
+        $arqs = @(Get-ChildItem -LiteralPath $dirO -Recurse -File -Force -EA SilentlyContinue)
+        $tam = ($arqs | Measure-Object Length -Sum).Sum
+        if ($tam -le 400MB -and $arqs.Count -le 2000) { Copy-Item -Path (Join-Path ([Management.Automation.WildcardPattern]::Escape($dirO)) '*') -Destination $dest -Recurse -Force -EA Stop }
+        else { Get-ChildItem -LiteralPath $dirO -File -Force | Where-Object { $_.Extension -match '^\.(exe|dll)$' } | Copy-Item -Destination $dest -Force -EA Stop }
+        Log "Segurança: $Nome copiado de $dirO para a pasta protegida do ROdin."
+        $script:MotorSeguroCache[$Exe] = $alvo; $alvo
+    } catch {
+        Log "Não consegui copiar $Nome para a pasta protegida: $($_.Exception.Message)"
+        if (Test-Path -LiteralPath $alvo) { $alvo } else { $null }
+    }
+}
 function Prog([double]$p) { try { $Sync.Prog[[string]$TaskName] = [math]::Max(0, [math]::Min(100, $p)) } catch {} }
 function Send($k, $v) { $ResQ.Enqueue(@{ K = $k; V = $v }) }
 function Fmt([double]$b) {
@@ -6648,13 +6747,14 @@ $AndBloat = [ordered]@{
     'com.google.android.apps.subscriptions.red' = 'Google One'; 'com.google.android.apps.podcasts' = 'Google Podcasts'
 }
 
-function Find-Adb {
+function Find-AdbBruto {
     $c = @((Join-Path $DataDir 'platform-tools\adb.exe'), "$env:LOCALAPPDATA\Microsoft\WinGet\Links\adb.exe")
     if ($script:PendRaiz) { $c = @((Join-Path $script:PendRaiz 'motores\platform-tools\adb.exe')) + $c }
     $g = Get-Command adb -EA SilentlyContinue; if ($g) { $c += $g.Source }
     foreach ($p in $c) { if ($p -and (Test-Path $p)) { return $p } }
     $null
 }
+function Find-Adb { $a = Find-AdbBruto; if ($a) { Get-MotorSeguro $a 'adb' } else { $null } }
 function Set-AdbStatus {
     $Sync.Adb = Find-Adb
     $tAdbStatus.Text = if ($Sync.Adb) { 'ADB pronto. Nenhum celular conectado.' } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
@@ -7715,7 +7815,8 @@ $Handlers['ShotPronto'] = { param($v)
         $btnTvShotSalvar.Tag = $v.P; $btnTvShotSalvar.Visibility = 'Visible'; Log 'Print salvo na Área de Trabalho.' } catch { Start-Process $v.P } }
 $btnTvShotSalvar.Add_Click({ if ($btnTvShotSalvar.Tag) { Start-Process explorer.exe "/select,`"$($btnTvShotSalvar.Tag)`"" } })
 $btnTvComoAtivar.Add_Click({ Show-Aviso "Como ligar a depuração na TV:`n`n1. Configurações > Sistema > Sobre (ou Preferências do dispositivo > Sobre).`n2. Clique 7 vezes em Build até aparecer 'Você é um desenvolvedor'.`n3. Volte e abra Opções do desenvolvedor.`n4. Ligue Depuração USB e Depuração de rede (ou ADB pela rede).`n5. Veja o IP da TV em Configurações > Rede, ou clique em Procurar TVs na rede.`n6. Na primeira conexão, aceite o aviso que aparece na TV." -Titulo 'Ativar na TV' })
-function Find-Scrcpy {
+function Find-Scrcpy { $a = Find-ScrcpyBruto; if ($a) { Get-MotorSeguro $a 'scrcpy' } else { $null } }
+function Find-ScrcpyBruto {
     $c = Get-Command scrcpy.exe -EA SilentlyContinue; if ($c) { return $c.Source }
     $lk = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\scrcpy.exe"; if (Test-Path $lk) { return $lk }
     foreach ($r in @("$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles", "${env:ProgramFiles(x86)}", (Join-Path $OdinDir 'motores'), (Join-Path $DataDir 'motores'))) { if ($r -and (Test-Path $r)) { $x = Get-ChildItem -LiteralPath $r -Filter scrcpy.exe -Recurse -Depth 4 -EA SilentlyContinue | Select-Object -First 1; if ($x) { return $x.FullName } } }
@@ -8022,7 +8123,8 @@ $SessDir = Join-Path $DataDir 'sessoes'
 if (-not (Test-Path $SessDir)) { New-Item -ItemType Directory -Path $SessDir -Force | Out-Null }
 $script:Rec = $null
 # PresentMon (Intel, grátis): mede o FPS real de qualquer jogo
-function Find-PresentMon {
+function Find-PresentMon { $a = Find-PresentMonBruto; if ($a) { Get-MotorSeguro $a 'presentmon' } else { $null } }
+function Find-PresentMonBruto {
     foreach ($d in @((Join-Path $DataDir 'motores\presentmon'), "$env:ProgramFiles\Intel\PresentMon\PresentMonApplication", "$env:ProgramFiles\Intel\PresentMon")) {
         if (Test-Path -LiteralPath $d) { $f = Get-ChildItem -LiteralPath $d -Filter 'PresentMon*.exe' -Recurse -EA SilentlyContinue | Where-Object { $_.Name -notmatch 'Service|Setup' } | Select-Object -First 1; if ($f) { return $f.FullName } }
     }
@@ -10388,7 +10490,7 @@ foreach ($r in @(@('Cpu', 'Processador'), @('Gpu', 'Placa de vídeo'), @('Ssd', 
 }
 $script:TempNota = New-Object Windows.Controls.StackPanel; $script:TempNota.Margin = '0,6,0,0'
 $tnT = New-Object Windows.Controls.TextBlock; $tnT.Style = $win.FindResource('Sub'); $tnT.FontSize = 11; $tnT.TextWrapping = 'Wrap'
-$tnT.Text = 'A placa-mãe não informa a temperatura da CPU ao Windows. O ROdin precisa do leitor de sensores (gratuito, do LibreHardwareMonitor).'
+$tnT.Text = 'A placa-mãe não informa a temperatura da CPU ao Windows. O ROdin precisa do leitor de sensores (gratuito, do LibreHardwareMonitor).'; $script:TnLhm = $tnT
 [void]$script:TempNota.Children.Add($tnT)
 $script:BtnLhm = New-Object Windows.Controls.Button; $script:BtnLhm.Content = 'Instalar leitor de temperatura'; $script:BtnLhm.Style = $win.FindResource('Ghost'); $script:BtnLhm.HorizontalAlignment = 'Left'; $script:BtnLhm.Margin = '0,6,0,0'
 $script:BtnLhm.Add_Click({ Install-Lhm }); [void]$script:TempNota.Children.Add($script:BtnLhm)
@@ -11187,7 +11289,8 @@ function Set-Qual($k, [int]$n) {
 }
 function Rate($v, $lims) { $s = 1; foreach ($l in $lims) { if ($v -ge $l) { $s++ } }; $s }
 
-function Find-SpeedCli {
+function Find-SpeedCli { $a = Find-SpeedCliBruto; if ($a) { Get-MotorSeguro $a 'speedtest' } else { $null } }
+function Find-SpeedCliBruto {
     $c = @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe"); $g = Get-Command speedtest -EA SilentlyContinue; if ($g) { $c += $g.Source }
     foreach ($p in $c) { if ($p -and (Test-Path $p)) { return $p } }; $null
 }
@@ -11338,9 +11441,24 @@ function Get-OdinTaskAction([string]$sw) {
     }
     New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ("-NoLogo -NonInteractive -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`" $sw").Trim() -WorkingDirectory $OdinDir
 }
+# 1.2.18: as tarefas rodam o ROdin com privilégio máximo. Se a pasta do ROdin puder ser alterada por um programa comum,
+# esse programa trocaria o ROdin e ganharia administrador na próxima vez que a tarefa rodasse. Por isso só agenda em pasta segura.
+function Test-RodinPastaSegura {
+    $pf = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+    $dentroPF = [bool](@($pf | Where-Object { $OdinDir.StartsWith($_.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }).Count)
+    foreach ($p in @($OdinDir, (Join-Path $OdinDir 'modulos'), $PSCommandPath, (Join-Path $OdinDir 'ROdin.exe'))) {
+        if ($p -and (Test-Path -LiteralPath $p) -and (Test-GravavelPorUsuario $p -IgnorarDono:$dentroPF)) { return $false }
+    }
+    $true
+}
 function Set-OdinTask([string]$name, [string]$arg, $trigger, [bool]$on) {
     $tn = "Odin - $name"
     try {
+        if ($on -and -not (Test-RodinPastaSegura)) {
+            Log "Não agendei $tn`: a pasta do ROdin ($OdinDir) pode ser alterada sem permissão de administrador."
+            Show-Aviso "Não dá para agendar ""$name"" com o ROdin nesta pasta:`n$OdinDir`n`nA tarefa roda como administrador, e essa pasta pode ser alterada por qualquer programa sem permissão de administrador. Um programa mal-intencionado poderia trocar o ROdin e ganhar acesso total ao PC.`n`nInstale o ROdin pelo instalador (ROdin-Setup.exe, vai para Arquivos de Programas) e ative de novo por lá." 'Pasta sem proteção'
+            return $false
+        }
         Unregister-ScheduledTask -TaskName $tn -Confirm:$false -EA SilentlyContinue
         if (-not $on) { Log "Tarefa removida: $tn"; return $true }
         $act = Get-OdinTaskAction $arg
@@ -11357,7 +11475,7 @@ function Test-OdinTask($name) { [bool](Get-ScheduledTask -TaskName "Odin - $name
 # mais (ex.: ROdin movido ou trocado pelo instalador) ou que ainda usam o jeito antigo na mesma pasta.
 # Tarefas que apontam para outro ROdin que ainda existe não são mexidas.
 $jobTarefas = {
-    $exe = [string]$Arg.Exe; $ps1 = [string]$Arg.Ps1; $dir = [string]$Arg.Dir; $n = 0
+    $exe = [string]$Arg.Exe; $ps1 = [string]$Arg.Ps1; $dir = [string]$Arg.Dir; $n = 0; $inseg = 0
     $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     foreach ($t in @(Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { $_.TaskName -like 'Odin - *' -or $_.TaskName -like 'ROdin - *' })) {
         $a = @($t.Actions)[0]; if (-not $a) { continue }
@@ -11372,6 +11490,7 @@ $jobTarefas = {
         $existe = Test-Path -LiteralPath $alvo
         $mesma = ((Split-Path $alvo).TrimEnd('\')) -eq $dir.TrimEnd('\')
         if ($existe -and -not $mesma) { Log "Tarefa $($t.TaskName) aponta para outro ROdin ($alvo); deixei como está."; continue }
+        if (-not $Arg.Seguro) { $inseg++; Log "Tarefa $($t.TaskName) não foi corrigida: a pasta $dir não é protegida."; continue }
         try {
             $na = if ($novoAr) { New-ScheduledTaskAction -Execute $novoEx -Argument $novoAr -WorkingDirectory $dir } else { New-ScheduledTaskAction -Execute $novoEx -WorkingDirectory $dir }
             Set-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Action $na -EA Stop | Out-Null
@@ -11379,6 +11498,13 @@ $jobTarefas = {
         } catch { Log "Não consegui corrigir a tarefa $($t.TaskName): $($_.Exception.Message)" }
     }
     if ($n) { Send 'TarefasCorrigidas' $n }
+    if (-not $Arg.Seguro) {
+        $minhas = @(Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { ($_.TaskName -like 'Odin - *' -or $_.TaskName -like 'ROdin - *') -and "$(@($_.Actions)[0].Execute) $(@($_.Actions)[0].Arguments)" -like "*$dir*" })
+        if ($minhas.Count -or $inseg) { Send 'TarefasInseguras' ([Math]::Max($minhas.Count, $inseg)) }
+    }
+}
+$Handlers['TarefasInseguras'] = { param($v)
+    [void](Add-Aviso 'Pasta do ROdin sem proteção' "$v tarefa(s) agendada(s) rodam o ROdin como administrador a partir de $OdinDir, que pode ser alterada sem administrador. Para ficar seguro, instale pelo ROdin-Setup.exe (vai para Arquivos de Programas) e ative as tarefas de novo por lá.")
 }
 $Handlers['TarefasCorrigidas'] = { param($v)
     $q = [int]$v; $txt = if ($q -eq 1) { '1 tarefa do ROdin apontava para uma pasta antiga e foi corrigida.' } else { "$q tarefas do ROdin apontavam para uma pasta antiga e foram corrigidas." }
@@ -12546,8 +12672,9 @@ $timer.Add_Tick({
     Invoke-Etapa 'Arrastar arquivos' { Check-Drop }
     Invoke-Etapa 'Avisos no canto' { Watch-Banners }
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
-    if (-not $script:TarefasConferidas -and $script:tick -ge 40 -and -not $script:Portatil) { $script:TarefasConferidas = $true; Start-Task 'Conferir tarefas do ROdin' $jobTarefas @{ Exe = $(if (Test-Path -LiteralPath (Join-Path $OdinDir 'ROdin.exe')) { Join-Path $OdinDir 'ROdin.exe' } else { '' }); Ps1 = $PSCommandPath; Dir = $OdinDir } }
+    if (-not $script:TarefasConferidas -and $script:tick -ge 40 -and -not $script:Portatil) { $script:TarefasConferidas = $true; Start-Task 'Conferir tarefas do ROdin' $jobTarefas @{ Exe = $(if (Test-Path -LiteralPath (Join-Path $OdinDir 'ROdin.exe')) { Join-Path $OdinDir 'ROdin.exe' } else { '' }); Ps1 = $PSCommandPath; Dir = $OdinDir; Seguro = (Test-RodinPastaSegura) } }
     elseif ($script:PreCarregado -and $script:PreMontar.Count -and $script:tick % 3 -eq 0) { Invoke-Etapa 'Pré-montar páginas' { Invoke-PreMontar } }
+    if (-not $script:WinRing0Conferido -and $script:tick -ge 60) { $script:WinRing0Conferido = $true; Start-Task 'Conferir driver WinRing0' $jobWinRing0 }
     if ($script:tick % 10 -eq 5) { Invoke-Etapa 'Conta de luz' { Add-Energia; if ($pLuz.Visibility -eq 'Visible') { if ($script:tick % 60 -eq 5) { Show-Luz } else { Show-LuzAgora } } } }
     if ($script:tick % 2 -eq 0) { Invoke-Etapa 'Painel' { Update-Painel }; Invoke-Etapa 'Gráficos e alertas' { Update-Extras }; Invoke-Etapa 'Pendrive conectado' { Check-Usb } }
     if ($script:tick % 10 -eq 0) { Invoke-Etapa 'Modo Partida' { Watch-Partida; Watch-AutoPartida }; Invoke-Etapa 'Jogos' { Watch-Jogos } }
@@ -12799,7 +12926,35 @@ if ($script:Cfg.DriverNv -and $script:Cfg.UltDriverCheck -ne (Get-Date -Format '
 Show-Bench
 if ($NativeErr) { Log "Aviso: recursos avançados indisponíveis ($NativeErr)" }
 # Leitor de sensores (LibreHardwareMonitor): procura a biblioteca instalada pelo winget ou na pasta de motores do ROdin
+# 1.2.18: só usa o LibreHardwareMonitor 0.9.5 ou mais novo. As versões antigas usam o driver WinRing0,
+# que tem uma falha conhecida (CVE-2020-14979) e é marcado pelo antivírus; as novas usam o PawnIO.
+$script:LhmVersaoMin = [version]'0.9.5'
 function Find-LhmDll {
+    $d = Find-LhmDllBruto; $script:LhmAntigo = ''
+    if (-not $d) { return $null }
+    $v = $null; try { $v = [version](("$((Get-Item -LiteralPath $d).VersionInfo.FileVersion)" -replace '[^\d\.].*$', '').Trim('.')) } catch {}
+    if (-not $v -or $v -lt $script:LhmVersaoMin) { $script:LhmAntigo = if ($v) { "$v" } else { '?' }; return $null }
+    Get-MotorSeguro $d 'lhm'
+}
+function Test-PawnIO {
+    if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO') { return $true }
+    [bool](Get-Service -Name 'PawnIO' -EA SilentlyContinue)
+}
+function Update-LhmNota {
+    if (-not $script:TnLhm -or -not $script:BtnLhm) { return }
+    $script:BtnLhm.IsEnabled = $true
+    if ($script:LhmAntigo) {
+        $script:TnLhm.Text = "O leitor de sensores instalado é antigo (versão $($script:LhmAntigo)) e usa um driver com falha de segurança conhecida (WinRing0). O ROdin não usa mais essa versão: atualize para a 0.9.5 ou mais nova, que usa o driver seguro PawnIO."
+        $script:BtnLhm.Content = 'Atualizar leitor de sensores'
+    } elseif ($Sync.LhmDll -and -not (Test-PawnIO)) {
+        $script:TnLhm.Text = 'Falta o PawnIO, o driver seguro que o leitor de sensores usa para ler a temperatura, o consumo e a frequência da CPU e os sensores da placa-mãe.'
+        $script:BtnLhm.Content = 'Instalar o PawnIO'
+    } else {
+        $script:TnLhm.Text = 'A placa-mãe não informa a temperatura da CPU ao Windows. O ROdin precisa do leitor de sensores (gratuito, do LibreHardwareMonitor) e do driver PawnIO.'
+        $script:BtnLhm.Content = 'Instalar leitor de temperatura'
+    }
+}
+function Find-LhmDllBruto {
     $locais = @((Join-Path $DataDir 'motores\lhm'), "$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles\LibreHardwareMonitor", "${env:ProgramFiles(x86)}\LibreHardwareMonitor")
     if ($script:PendRaiz) { $locais = @((Join-Path $script:PendRaiz 'ROdin\motores\lhm')) + $locais }
     foreach ($l in $locais) {
@@ -12822,16 +12977,49 @@ function Install-Lhm {
     Start-Task 'Instalar leitor de temperatura' {
         $wg = Get-Command winget -EA SilentlyContinue
         if (-not $wg) { Send 'LhmPronto' 'sem-winget'; return }
-        & winget install --id LibreHardwareMonitor.LibreHardwareMonitor -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}') { Log "  $_" } }
+        if (-not $Arg.SoPawn) {
+            $acao = if ($Arg.Atualizar) { 'upgrade' } else { 'install' }
+            & winget $acao --id LibreHardwareMonitor.LibreHardwareMonitor -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}') { Log "  $_" } }
+        }
+        if (-not $Arg.TemPawn) {
+            Log '  Instalando o PawnIO (driver seguro dos sensores, namazso.PawnIO)...'
+            & winget install --id namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { if ("$_" -match '\w{4,}') { Log "  $_" } }
+        }
         Send 'LhmPronto' 'ok'
-    }
+    } @{ Atualizar = [bool]$script:LhmAntigo; TemPawn = (Test-PawnIO); SoPawn = [bool]($Sync.LhmDll -and -not $script:LhmAntigo) }
 }
 $Handlers['LhmPronto'] = { param($v)
-    if ($v -eq 'sem-winget') { Log 'O winget não está disponível neste PC.'; $script:BtnLhm.IsEnabled = $true; $script:BtnLhm.Content = 'Instalar leitor de temperatura'; return }
-    if (Find-LhmDll) { Log 'Leitor de temperatura instalado. Ligando os sensores...'; Restart-Sampler; $script:BtnLhm.Content = 'Instalado' }
-    else { Log 'O leitor foi instalado, mas a biblioteca não foi encontrada. Reabra o ROdin.'; $script:BtnLhm.IsEnabled = $true; $script:BtnLhm.Content = 'Tentar de novo' }
+    if ($v -eq 'sem-winget') { Log 'O winget não está disponível neste PC.'; Update-LhmNota; return }
+    $script:MotorSeguroCache = @{}
+    if (Find-LhmDll) {
+        if (-not (Test-PawnIO)) { Log 'O leitor foi instalado, mas o PawnIO não. Sem ele não há temperatura da CPU nem sensores da placa-mãe.' }
+        else { Log 'Leitor de temperatura instalado. Ligando os sensores...' }
+        Restart-Sampler; $script:BtnLhm.Content = 'Instalado'
+    }
+    elseif ($script:LhmAntigo) { Log "O winget não atualizou o leitor de sensores (continua na versão $($script:LhmAntigo)). Tente de novo ou baixe a versão nova em github.com/LibreHardwareMonitor."; Update-LhmNota; $script:BtnLhm.Content = 'Tentar de novo' }
+    else { Log 'O leitor foi instalado, mas a biblioteca não foi encontrada. Reabra o ROdin.'; Update-LhmNota; $script:BtnLhm.Content = 'Tentar de novo' }
 }
 $Sync.LhmDll = Find-LhmDll
+if ($script:LhmAntigo) { Log "Leitor de sensores antigo (versão $($script:LhmAntigo), driver WinRing0) não foi carregado. Atualize em Desempenho > temperatura." }
+Update-LhmNota
+# Driver WinRing0 que sobrou de versões antigas do leitor (ou de outros programas): oferece remover, só com confirmação
+$jobWinRing0 = {
+    $l = @(Get-CimInstance Win32_SystemDriver -EA SilentlyContinue | Where-Object { $_.Name -like 'WinRing0*' -or "$($_.PathName)" -like '*WinRing0*' } | ForEach-Object { $_.Name })
+    if ($l.Count) { Send 'WinRing0Achado' ($l -join ',') }
+}
+$Handlers['WinRing0Achado'] = { param($v)
+    if ([string]$script:Cfg.WinRing0Visto -eq [string]$v) { return }
+    $script:Cfg.WinRing0Visto = [string]$v; Save-Cfg
+    $msg = "Encontrei o driver WinRing0 instalado no Windows ($v).`n`nEle vem de versões antigas do LibreHardwareMonitor e de alguns programas de ventoinha e RGB. Tem uma falha de segurança conhecida (CVE-2020-14979) e o antivírus costuma avisar sobre ele. O ROdin não usa mais esse driver.`n`nQuer remover? Se outro programa ainda depender dele, esse programa pode deixar de ler sensores até ser atualizado."
+    if (-not (Confirm $msg -Titulo 'Driver antigo de sensores' -Botao 'Remover o driver')) { Log 'WinRing0: mantido (você escolheu não remover).'; return }
+    Start-Task 'Remover driver WinRing0' {
+        foreach ($n in @(([string]$Arg) -split ',' | Where-Object { $_ })) {
+            & sc.exe stop $n 2>&1 | Out-Null
+            $r = & sc.exe delete $n 2>&1
+            if ($LASTEXITCODE -eq 0) { Log "WinRing0: serviço $n removido (some de vez após reiniciar)." } else { Log "WinRing0: não consegui remover $n ($(($r | Out-String).Trim()))." }
+        }
+    } $v
+}
 $jobLhmTeste = {
     $dll = $Arg.Dll; $marca = Join-Path $Arg.Dir 'lhm-ok.txt'; $ruim = Join-Path $Arg.Dir 'lhm-travou.txt'
     $ver = try { (Get-Item -LiteralPath $dll).VersionInfo.FileVersion } catch { '' }

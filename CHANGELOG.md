@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.18 (22/12/2026)
+
+- Segurança: a pasta de dados do ROdin (C:\ProgramData\Odin) agora é travada na abertura: só administradores alteram, os outros usuários só leem
+- Segurança: o ROdin não carrega nem executa mais programas de pastas que qualquer programa comum consegue trocar (ex.: o winget do seu usuário). ADB, scrcpy, FFmpeg, yt-dlp, PresentMon, Speedtest e o leitor de sensores achados lá são copiados para a pasta protegida e só a cópia é usada
+- Segurança: o C# compilado guardado só é usado se a pasta estiver travada e o arquivo for de um administrador
+- Segurança: "Iniciar com o Windows" e as rotinas agendadas (que rodam como administrador) só são criadas se o ROdin estiver numa pasta protegida, como a do instalador. Em outra pasta, o ROdin explica e sugere o instalador
+- Leitor de sensores: só usa o LibreHardwareMonitor 0.9.5 ou mais novo (driver seguro PawnIO). A versão antiga, com o driver WinRing0, não é mais carregada e o botão oferece atualizar e instalar o PawnIO
+- Se sobrar o driver WinRing0 no Windows, o ROdin avisa uma vez e oferece remover (só com sua confirmação)
+
 ## 1.2.17 (18/12/2026)
 
 - Nova janela "Apps sem uso no celular": filtros (nunca abertos, mais de 6 meses, acima de 500 MB), busca, ordem, marcar vários e desinstalar ou desativar ali mesmo

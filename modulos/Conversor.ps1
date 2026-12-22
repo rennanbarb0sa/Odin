@@ -745,7 +745,8 @@ function Show-CvArquivo([string]$p) {
 function Set-CvPastaLabels { $tCvPasta.Text = $script:CvCfg.PastaConv; $tDlPasta.Text = $script:CvCfg.PastaDl }
 
 # ---------------------------------------------------------------- Motores
-function Find-CvExe([string]$exe) {
+function Find-CvExe([string]$exe) { $a = Find-CvExeBruto $exe; if ($a -and (Get-Command Get-MotorSeguro -EA SilentlyContinue)) { Get-MotorSeguro $a ([IO.Path]::GetFileNameWithoutExtension($exe)) } else { $a } }
+function Find-CvExeBruto([string]$exe) {
     if ($script:PendRaiz) { $pm = Get-ChildItem -LiteralPath (Join-Path $script:PendRaiz 'motores') -Recurse -Filter $exe -File -EA SilentlyContinue | Select-Object -First 1; if ($pm) { return $pm.FullName } }
     $c = Get-Command $exe -CommandType Application -EA SilentlyContinue | Select-Object -First 1
     if ($c) { return $c.Source }
