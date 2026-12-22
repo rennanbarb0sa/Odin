@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.20 (22/12/2026)
+
+- Celular: a aba agora se ajusta ao tamanho da janela. Antes, fora da tela cheia, o texto quebrava letra por letra e os Passos 1 e 2 sumiam
+- Celular, janela menor: aparelho e Instalar APK ficam lado a lado, a Conexão ocupa a largura toda, os cartões de resumo ficam 2 por linha e a faixa do topo diminui
+- Celular: o campo Código fica sempre junto do nome dele
+
 ## 1.2.19 (22/12/2026)
 
 - Segurança: corrigida uma falha da 1.2.18. O ROdin copiava programas da pasta do winget do usuário sem conferir se eram os originais. Agora não executa nem copia nada de lá, e as cópias antigas são apagadas

@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.19'
+$OdinVersion = '1.2.20'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2501,8 +2501,8 @@ $xamlText = @'
                 </Viewbox>
                 <Image x:Name="imgMobHero" Height="164" Margin="6,0,0,0" Stretch="Uniform" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,16,0">
-                  <TextBlock Text="Seu celular sempre seguro!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="Faça backup, gerencie seus dados e mantenha tudo sincronizado entre seu smartphone e o computador." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
+                  <TextBlock x:Name="tMobHeroTit" Text="Seu celular sempre seguro!" FontSize="32" FontWeight="Bold" Foreground="#FFFFFFFE" FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="tMobHeroSub" Text="Faça backup, gerencie seus dados e mantenha tudo sincronizado entre seu smartphone e o computador." FontSize="16" Foreground="#FFC3D2EA" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="640" HorizontalAlignment="Left"/>
                 </StackPanel>
                 <Grid Grid.Column="2" Margin="0,14,24,14" MinWidth="190">
                   <Border x:Name="bdMobHeroChip" VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="10" Padding="9,2" Background="#1F22C55E" BorderBrush="#5922C55E" BorderThickness="1">
@@ -2528,14 +2528,19 @@ $xamlText = @'
             </Border>
             <Grid x:Name="gdMobBase">
               <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Border Style="{StaticResource Card}">
-                <StackPanel VerticalAlignment="Center">
-                  <Image x:Name="imgMobDev" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                <Grid VerticalAlignment="Center">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Image x:Name="imgMobDev" Grid.ColumnSpan="2" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                  <StackPanel x:Name="spMobDevTxt" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
                   <TextBlock x:Name="tMobDevEstado" Text="Nenhum celular" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
                   <TextBlock x:Name="tMobDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
                   <TextBlock x:Name="tMobDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                   <Button x:Name="btnMobDesconectar" Content="Procurar celulares" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
-                </StackPanel>
+                  </StackPanel>
+                </Grid>
               </Border>
               <Border Grid.Column="1" Style="{StaticResource Card}">
                 <StackPanel>
@@ -2566,8 +2571,7 @@ $xamlText = @'
                         <WrapPanel>
                           <TextBlock Text="IP:porta de pareamento" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
                           <TextBox x:Name="txtPairIp" Width="160" Margin="0,0,8,8"/>
-                          <TextBlock Text="Código" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/>
-                          <TextBox x:Name="txtWifiCode" Width="80" Margin="0,0,8,8"/>
+                          <StackPanel Orientation="Horizontal"><TextBlock Text="Código" VerticalAlignment="Center" Margin="0,0,6,8" FontSize="12.5"/><TextBox x:Name="txtWifiCode" Width="80" Margin="0,0,8,8"/></StackPanel>
                           <Button x:Name="btnPair" Content="Parear"/>
                         </WrapPanel>
                         <TextBlock x:Name="tPairRes" FontSize="12.5" TextWrapping="Wrap"/>
@@ -2594,11 +2598,13 @@ $xamlText = @'
                   <TextBlock Text="Arquivo do PC para o celular" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
                   <Grid>
                     <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
-                    <StackPanel Margin="18,20">
-                      <TextBlock Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
-                      <TextBlock Text="Arraste arquivos APK para a janela&#x0a;ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
-                      <Button x:Name="btnApk" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
-                    </StackPanel>
+                    <Grid x:Name="gdMobApk" Margin="18,20">
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                      <TextBlock x:Name="tMobApkIc" Grid.ColumnSpan="2" Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
+                      <TextBlock x:Name="tMobApkTxt" Grid.Row="1" Grid.ColumnSpan="2" TextWrapping="Wrap" Text="Arraste arquivos APK para a janela ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
+                      <Button x:Name="btnApk" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
+                    </Grid>
                   </Grid>
                 </StackPanel>
               </Border>
@@ -6914,6 +6920,34 @@ function New-Anel([double]$pct, [int]$tam, [string]$cor) {
     [void]$g.Children.Add($pa); $g
 }
 # cartão "Conectado", selo da faixa e rodapé da aba Celular
+# Celular e TV em janela menor: a linha de baixo (3 colunas) vira 2 linhas, o cartão largo ocupa a largura toda e a faixa do topo encolhe
+function Set-LayoutAparelho([string]$P, [string]$BtnApk, [double]$LarguraApk) {
+    $u = { param($n) $win.FindName($n) }
+    $g = & $u "gd${P}Base"; $hero = & $u "bd${P}Hero"; $w = $hero.ActualWidth; if ($w -lt 50) { return }
+    $modo = if ($w -lt 800) { 2 } elseif ($w -lt 1240) { 1 } else { 0 }   # 0 = largo, 1 = médio, 2 = estreito
+    if ($script:LayoutAp[$P] -eq $modo) { return }; $script:LayoutAp[$P] = $modo; $est = $modo -gt 0
+    $gl = { param($v, $t) New-Object Windows.GridLength $v, ([Windows.GridUnitType]$t) }
+    $por = { param($e, $l, $c, $sl, $sc) [Windows.Controls.Grid]::SetRow($e, $l); [Windows.Controls.Grid]::SetColumn($e, $c); [Windows.Controls.Grid]::SetRowSpan($e, $sl); [Windows.Controls.Grid]::SetColumnSpan($e, $sc) }
+    $cd = $g.ColumnDefinitions; $ch = $g.Children
+    if ($est) { $cd[0].Width = & $gl 1 'Star'; $cd[1].Width = & $gl 1 'Star'; $cd[2].Width = & $gl 0 'Pixel'; & $por $ch[2] 0 1 1 1; & $por $ch[1] 1 0 1 2 }
+    else { $cd[0].Width = & $gl 232 'Pixel'; $cd[1].Width = & $gl 1 'Star'; $cd[2].Width = & $gl $LarguraApk 'Pixel'; & $por $ch[1] 0 1 1 1; & $por $ch[2] 0 2 1 1 }
+    # cartão do aparelho: imagem ao lado do texto
+    $im = & $u "img${P}Dev"; $tx = & $u "sp${P}DevTxt"
+    if ($est) { & $por $im 0 0 2 1; & $por $tx 0 1 2 1; $im.Height = $(if ($modo -eq 2) { 62 } else { 84 }); $im.Margin = '0,0,16,0' } else { & $por $im 0 0 1 2; & $por $tx 1 0 1 2; $im.Height = 104; $im.Margin = '0,0,0,10' }
+    foreach ($e in $tx.Children) { if ($e -is [Windows.Controls.TextBlock]) { $e.HorizontalAlignment = $(if ($est) { 'Left' } else { 'Center' }); $e.TextAlignment = $(if ($est) { 'Left' } else { 'Center' }) } }
+    # instalar APK: texto e botão na mesma linha (no estreito, um embaixo do outro)
+    $ic = & $u "t${P}ApkIc"; $t = & $u "t${P}ApkTxt"; $b = & $u $BtnApk; $ga = & $u "gd${P}Apk"
+    $ic.Visibility = $(if ($est) { 'Collapsed' } else { 'Visible' }); $ga.Margin = $(if ($est) { '16,14' } else { '18,20' })
+    if ($modo -eq 1) { & $por $t 1 0 1 1; & $por $b 1 1 1 1; $t.Margin = '0,0,14,0'; $t.TextAlignment = 'Left'; $t.HorizontalAlignment = 'Left'; $t.VerticalAlignment = 'Center'; $b.VerticalAlignment = 'Center' }
+    else { & $por $t 1 0 1 2; & $por $b 2 0 1 2; $t.Margin = $(if ($est) { '0,0,0,10' } else { '0,10,0,16' }); $t.TextAlignment = 'Center'; $t.HorizontalAlignment = 'Center' }
+    # faixa do topo
+    $hi = & $u "img${P}Hero"; $ht = & $u "t${P}HeroTit"; $hs = & $u "t${P}HeroSub"
+    $hero.Height = @(170, 140, 120)[$modo]; $hi.Height = @(164, 134, 84)[$modo]; $ht.FontSize = @(32, 24, 18)[$modo]; $hs.FontSize = @(16, 13.5, 12)[$modo]
+    $ht.TextWrapping = $(if ($est) { 'Wrap' } else { 'NoWrap' }); $ht.TextTrimming = $(if ($est) { 'None' } else { 'CharacterEllipsis' }); $hi.Parent.Children[2].Margin = $(if ($est) { '18,0,12,0' } else { '26,0,16,0' })
+    if ($P -eq 'Mob') { $ugMobVisao.Columns = $(if ($est) { 2 } else { 4 }); $gdMobGeral.ColumnDefinitions[0].Width = & $gl $(if ($modo -eq 2) { 2 } else { 3 }) 'Star' }
+}
+$script:LayoutAp = @{}
+$bdMobHero.Add_SizeChanged({ try { Set-LayoutAparelho 'Mob' 'btnApk' 340 } catch { Log "Layout do Celular: $($_.Exception.Message)" } })
 function Update-MobDevCard {
     $d = $script:MobAlvo; $v = $script:MobVisaoUlt
     if ($d) {
@@ -6928,7 +6962,7 @@ function Update-MobDevCard {
         $tAdbStatus.Text = "ADB pronto. Conectado $via.`nDispositivo: $($d.Nome)$(if ($d.And) { "  |  Android $($d.And)" })"
     } else {
         $tMobDevEstado.Text = 'Nenhum celular'; $tMobDevEstado.Foreground = Brush '#9A9AA5'; $imgMobDev.Opacity = 0.45
-        $tMobDevNome.Text = ''; $tMobDevSub.Text = 'Conecte pelo cabo USB ou sem cabo, nos passos ao lado.'
+        $tMobDevNome.Text = ''; $tMobDevSub.Text = 'Conecte pelo cabo USB ou sem cabo, nos passos desta tela.'
         $btnMobDesconectar.Content = 'Procurar celulares'
         $tMobHeroChip.Text = 'Nenhum celular conectado'; $tMobHeroChip.Foreground = Brush '#FFB7C8E4'; $elMobHeroChip.Fill = Brush '#FF8FA6C8'; $bdMobHeroChip.Background = Brush '#26B7C8E4'; $bdMobHeroChip.BorderBrush = Brush '#4DB7C8E4'
         $bdMobConIc.BorderBrush = Brush '#9A9AA5'; $tMobConIc.Foreground = Brush '#9A9AA5'
