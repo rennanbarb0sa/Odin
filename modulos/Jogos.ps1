@@ -44,7 +44,7 @@ $script:NvAjustes = @(
     @{ I = 0x00CE2691L; G = 'Desempenho'; N = 'Qualidade das texturas'; D = 'Troca um pouco de nitidez por desempenho.'; P = 0L; T = @{ 4294967286L = 'Alta qualidade'; 0L = 'Qualidade'; 10L = 'Desempenho'; 20L = 'Alto desempenho' } }
     @{ I = 0x20C1221EL; G = 'Desempenho'; N = 'Otimização de threads'; D = 'Deixa o driver usar mais núcleos do processador.'; P = 0L; T = @{ 0L = 'Automático'; 1L = 'Ligada'; 2L = 'Desligada' } }
     @{ I = 0x00A879CFL; G = 'Atraso e imagem'; N = 'V-Sync'; D = 'Evita a imagem cortada, mas pode aumentar o atraso.'; P = 0x60925292L; T = @{ 0x60925292L = 'O jogo decide'; 0x08416747L = 'Desligado'; 0x47814940L = 'Ligado'; 0x32610244L = 'Ligado, 1/2 da taxa'; 0x71271021L = 'Ligado, 1/3 da taxa'; 0x13245256L = 'Ligado, 1/4 da taxa'; 0x18888888L = 'Rápido' } }
-    @{ I = 0x007BA09EL; G = 'Atraso e imagem'; N = 'Baixa latência do driver'; D = 'Se o jogo tem Reflex ligado, o Reflex é quem manda.'; P = 0L; T = @{ 0L = 'O jogo decide'; 1L = 'Ligada' } }
+    @{ I = 0x007BA09EL; G = 'Atraso e imagem'; N = 'Baixa latência do driver'; D = 'Se o jogo tem Reflex ligado, o Reflex é quem manda.'; P = 0L; T = @{ 0L = 'O jogo decide'; 1L = 'Ligada ou Ultra' } }
     @{ I = 0x10A879CFL; G = 'Atraso e imagem'; N = 'G-SYNC / FreeSync'; D = 'Se este jogo pode usar a taxa variável do monitor.'; P = 0L; T = @{ 0L = 'Permitido'; 1L = 'Desligado'; 2L = 'Não permitido'; 3L = 'Trocado por ULMB'; 4L = 'Taxa fixa' } }
     @{ I = 0x10E41E01L; G = 'Atraso e imagem'; N = 'DLSS trocado pelo driver'; D = 'Se o driver usa outra versão do DLSS no lugar da que veio no jogo.'; P = 0L; T = @{ 0L = 'Não'; 1L = 'Sim' } }
 )
@@ -70,8 +70,48 @@ function Get-NvTexto([string]$Jogo, [string]$Exe, [string]$Gpu, [string]$Drv, $R
 }
 # Largura de coluna em número, nunca em texto: em português "1.15" vira 115. Positivo = proporção, negativo = pontos fixos.
 function Get-CjLargura([double]$v) { if ($v -lt 0) { New-Object Windows.GridLength (-$v) } else { New-Object Windows.GridLength $v, ([Windows.GridUnitType]::Star) } }
+# Qual .exe deve valer: '' = deixar como está. O que a pessoa escolheu à mão nunca é trocado.
+function Get-CjExeNovo($Perfil, $Jogo) {
+    if (-not $Perfil -or $Perfil.ExeManual -or "$($Perfil.Fonte)" -eq 'Manual' -or -not $Perfil.Exe -or -not $Jogo -or -not $Jogo.Exe) { return '' }
+    if ("$($Perfil.Exe)" -eq "$($Jogo.Exe)") { return '' }
+    if ($Jogo.ExeCerto) { "$($Jogo.Exe)" } else { '' }
+}
 # >>> central-jogos-fim
 
+# ---------------------------------------------------------------- .exe certo de cada jogo (1.2.32)
+# Passa os ajustes ligados para o .exe certo (desliga no antigo, liga no novo) sem marcar como escolha manual
+function Move-CjExe($j, [string]$novo) {
+    $p = $script:Perfis[$j.Id]; $m = [bool]$p.ExeManual; $ant = Split-Path "$($p.Exe)" -Leaf
+    Set-PerfilOpcao $j 'Exe' $novo; $p = $script:Perfis[$j.Id]; if ($p) { $p.ExeManual = $m; Save-Perfis }
+    $ant
+}
+function Repair-ExeJogos {
+    foreach ($j in @($script:Jogos)) {
+        $p = $script:Perfis[$j.Id]; $novo = Get-CjExeNovo $p $j; if (-not $novo -or -not (Test-Path -LiteralPath $novo)) { continue }
+        $on = @(foreach ($o in @(@('Gpu', 'placa dedicada'), @('Prio', 'prioridade alta'), @('Fso', 'tela cheia'))) { if ($p[$o[0]]) { $o[1] } })
+        $ant = Move-CjExe $j $novo; $leaf = Split-Path $novo -Leaf; Log "$($j.Nome): o .exe certo é $leaf (estava $ant)."
+        if ($on.Count) { [void](Add-Aviso "$($j.Nome): ajustes no jogo certo" "Estavam no $ant. Agora valem no ${leaf}: $($on -join ', ')." 'pOtimizar' 'Ver') }
+    }
+}
+# O jogo abriu por outro .exe: se o ROdin não tinha certeza, aprende; se tinha, só avisa (uma vez por .exe)
+$script:CjExeAvisado = @{}
+function Test-ExeAberto($j, $p, [string]$aberto) {
+    if (-not $p -or -not $p.Exe -or $p.Exe -eq $aberto) { return }
+    if (-not $p.ExeManual -and -not $j.ExeCerto -and @($j.Exes).Count -lt 2) { $ant = Move-CjExe $j $aberto; Log "$($j.Nome): aprendi que o jogo é o $(Split-Path $aberto -Leaf) (estava $ant)."; return }
+    if ($script:CjExeAvisado["$($j.Id)|$aberto"] -or -not ($p.Gpu -or $p.Prio -or $p.Fso)) { return }; $script:CjExeAvisado["$($j.Id)|$aberto"] = 1
+    [void](Add-Aviso "$($j.Nome): ajustes em outro .exe" "Você abriu o $(Split-Path $aberto -Leaf), mas os ajustes valem para o $(Split-Path $p.Exe -Leaf). Dá para trocar na aba Windows do jogo." 'pOtimizar' 'Ver')
+}
+function New-CjEscolheExe($j) {
+    $op = @(@($j.Exes) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }); if ($op.Count -lt 2) { return $null }
+    $at = "$(Get-PerfilExe $j)"; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Esta pasta tem mais de um jogo' 16 '#FFFFFF' 'SemiBold')); $t = New-CjT 'Os ajustes valem para o que estiver marcado. Se você trocar, eles passam para o outro.' 13 '#9A9AA5'; $t.Margin = '0,2,0,6'; [void]$c.S.Children.Add($t)
+    foreach ($x in $op) {
+        $rb = New-Object Windows.Controls.RadioButton; $rb.GroupName = 'CjExe'; $rb.IsChecked = $x -eq $at; $rb.Tag = $x; $rb.Foreground = Brush '#FFFFFF'; $rb.Margin = '0,5,0,5'; $rb.VerticalContentAlignment = 'Center'; $rb.Cursor = 'Hand'; $er = $win.TryFindResource([Windows.Controls.RadioButton]); if ($er) { $rb.Style = $er }
+        $rel = "$(Split-Path $x)".Substring([math]::Min("$(Split-Path $x)".Length, "$($j.Dir)".Length)).Trim('\'); $s = New-Object Windows.Controls.StackPanel; $s.Orientation = 'Horizontal'; $s.Margin = '6,0,0,0'
+        [void]$s.Children.Add((New-CjT (Split-Path $x -Leaf) 14 '#FFFFFF' 'SemiBold')); $q = New-CjT $(if ($rel) { "pasta $rel" } else { 'na pasta principal' }) 12.5 '#9A9AA5'; $q.Margin = '10,1,12,0'; [void]$s.Children.Add($q)
+        if ($x -eq "$($j.Exe)" -and $j.ExeCerto) { [void]$s.Children.Add((New-CjSelo 'recomendado' 'ok')) }; $rb.Content = $s
+        $rb.Add_Click({ param($s) if ("$($s.Tag)" -ne "$(Get-PerfilExe $script:JogoSel)") { Set-PerfilOpcao $script:JogoSel 'Exe' ([string]$s.Tag); Show-Jogo $script:JogoSel } }); [void]$c.S.Children.Add($rb) }
+    $c.B
+}
 # ---------------------------------------------------------------- Histórico: tempo jogado (a partir da 1.2.29) e FPS já medido
 $script:CjArq = Join-Path $DataDir 'partidas.json'; $script:CjPart = $null; $script:CjVista = 'lista'; $script:CjAba = 'Resumo'; $script:CjFonte = 'Todos'
 function Get-CjPartidas {
@@ -316,6 +356,7 @@ function New-CjTabela([string]$titulo, $linhas) {
     $c.B
 }
 function Show-CjWindows($j) {
+    $ex = New-CjEscolheExe $j; if ($ex) { [void]$spJogo.Children.Add($ex) }
     [void]$spJogo.Children.Add((New-CjTabela 'Só para este jogo' @($script:CjLin | Where-Object { $_.Tipo -eq 'perfil' })))
     [void]$spJogo.Children.Add((New-CjTabela 'Vale para todos os jogos' @($script:CjLin | Where-Object { $_.Tipo -eq 'tweak' })))
     $b = New-CjBtn $(if ($script:CjAvanc) { 'Avançado  ▴' } else { 'Avançado  ▾' }) 'Ghost' $null { $script:CjAvanc = -not $script:CjAvanc; Show-Jogo $script:JogoSel }; $b2 = New-CjBtn 'Mais ajustes em Sistema' 'Ghost' $null { Set-OtzTab 'Sistema' }; $b2.Margin = '8,0,0,0'

@@ -195,16 +195,17 @@ jobs:
             if ($dentro -and $l -match '^\s*-\s*(.+)$') { $itens += "- $($matches[1].Trim())" }
           }
           $txt = @(
-            "## Baixar"
-            ""
-            "- **ROdin-Setup-$ver.exe**: instalador (recomendado)."
-            "- **ROdin.zip**: versão portátil. Extraia e abra o **ROdin.exe**."
-            ""
-            "Quem já tem o ROdin recebe o aviso de atualização sozinho."
-            ""
             "## Novidades"
             ""
           ) + $itens + @(
+            ""
+            "## Baixar"
+            ""
+            "**ROdin-Setup-$ver.exe**: instalador (recomendado)."
+            ""
+            "**ROdin.zip**: versão portátil. Extraia e abra o **ROdin.exe**."
+            ""
+            "Quem já tem o ROdin recebe o aviso de atualização sozinho."
             ""
             '> O Windows pode mostrar *"O Windows protegeu o computador"* porque o programa ainda não tem assinatura digital: clique em **Mais informações > Executar assim mesmo**.'
           )

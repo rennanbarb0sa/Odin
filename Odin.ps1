@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.31'
+$OdinVersion = '1.2.32'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5461,14 +5461,28 @@ $jobJogos = {
     $out = New-Object System.Collections.ArrayList
     $script:JogoExtra = @{}
     # Acha o executável principal: o .exe maior, fora de instaladores, anti-cheat e relatórios de erro
+# >>> exe-principal
+    # Escolhe o .exe do jogo. $L = lista de @{ P = caminho; B = nome sem .exe; T = tamanho; N = pastas abaixo da raiz }
+    # Devolve P = escolhido, C = certeza (o nome bate), Ops = jogos diferentes na mesma pasta (ex.: Call of Duty)
+    function Select-MainExe($L, [string]$Nome) {
+        $r = @{ P = $null; C = $false; Ops = @() }; $n = { param($s) ("$s" -replace '[^A-Za-z0-9]', '').ToLower() }
+        $ruim = '(?i)unins|setup|install|redist|dxsetup|crash(handler|report|sender|logs|pad|dump)|report(er|ing)|helper|launcher|bootstrap|anti-?cheat|beservice|battleye|_be$|(^|[_-])eac([_-]|$)|ue4prereq|dotnet|updat(e|er)$|cefprocess|quicksfv|touchup|clean(up|er)|download|wizard|broker|service$|cfg$|config|convert|compiler|resource(copy|info)|console\d*$|(dedicated|[_-])server|editor$|benchmark'
+        $c = @($L | Where-Object { $_.B -notmatch $ruim }); if (-not $c.Count) { return $r }
+        $ch = & $n $Nome; $ini = -join @([regex]::Matches(($Nome -replace '[^\p{L}\p{N} ]', ' '), '\S+') | ForEach-Object { $_.Value.Substring(0, 1).ToLower() })
+        $e = @($c | Where-Object { $_.B -match '(?i)-(Win64|WinGDK)-Shipping$' } | Sort-Object { $_.T } -Descending)[0]   # jogos em Unreal: o da raiz só chama este
+        if (-not $e -and $ch.Length -ge 3) { $e = @($c | Where-Object { (& $n $_.B) -eq $ch } | Sort-Object { $_.N }, { -$_.T })[0] }
+        if (-not $e -and $ini.Length -ge 3) { $e = @($c | Where-Object { (& $n $_.B) -eq $ini } | Sort-Object { $_.N }, { -$_.T })[0] }
+        if ($e) { $r.C = $true }
+        $g = @($c | Where-Object { $_.T -gt 1MB } | Sort-Object { $_.T } -Descending)
+        if (-not $e -and $ch.Length -ge 3) { $e = @($g | Where-Object { $b = & $n $_.B; $b.Length -ge 3 -and ($ch.Contains($b) -or $b.Contains($ch)) })[0] }
+        if (-not $e) { $e = $g[0] }; if (-not $e) { return $r }
+        $r.P = $e.P; $o = @($g | Where-Object { $_.P -eq $e.P -or ($_.T -ge 80MB -and $_.T -ge 0.3 * $g[0].T) }); if ($o.Count -ge 2 -and $o.Count -le 6) { $r.Ops = @($o | Sort-Object { $_.P -ne $e.P }, { $_.B } | ForEach-Object { $_.P }) }
+        $r
+    }
+    # >>> exe-principal-fim
     function Find-MainExe($dir, $nome) {
-        $ruim = 'unins|setup|install|redist|vcredist|dxsetup|crash|report|helper|launcher|easyanticheat|beservice|battleye|eac|ue4prereq|dotnet|update|cefprocess|webhelper|uninstall|quicksfv|touchup|cleanup'
-        $c = @(Get-ChildItem -LiteralPath $dir -Filter *.exe -Recurse -Depth 3 -File -EA SilentlyContinue | Where-Object { $_.BaseName -notmatch $ruim -and $_.Length -gt 1MB })
-        if (-not $c.Count) { return $null }
-        $chave = ("$nome" -replace '[^A-Za-z0-9]', '').ToLower()
-        $par = $c | Where-Object { $chave -and $chave.Length -ge 3 -and (($_.BaseName -replace '[^A-Za-z0-9]', '').ToLower()) -and ($chave.Contains((($_.BaseName -replace '[^A-Za-z0-9]', '').ToLower())) -or (($_.BaseName -replace '[^A-Za-z0-9]', '').ToLower()).Contains($chave)) } | Sort-Object Length -Descending | Select-Object -First 1
-        if ($par) { return $par.FullName }
-        ($c | Sort-Object Length -Descending | Select-Object -First 1).FullName
+        $raiz = "$dir".TrimEnd('\')
+        Select-MainExe @(Get-ChildItem -LiteralPath $dir -Filter *.exe -Recurse -Depth 3 -File -EA SilentlyContinue | ForEach-Object { @{ P = $_.FullName; B = $_.BaseName; T = $_.Length; N = $_.FullName.Substring($raiz.Length).Split('\').Count } }) $nome
     }
     # >>> capas-steam
     # A Steam guarda as capas em appcache\librarycache: antes direto na pasta do jogo (header.jpg), agora em subpastas com nome embaralhado (library_header.jpg).
@@ -5484,8 +5498,8 @@ $jobJogos = {
     # >>> capas-steam-fim
     function Add-J($nome, $fonte, $dir, $exe, $appid, $app, $tam, $ult, $capa, $capag) {
         if ($nome -and $dir -and (Test-Path -LiteralPath $dir)) {
-            if (-not $exe) { try { $exe = Find-MainExe $dir $nome } catch {} }
-            [void]$out.Add([pscustomobject]@{ Id = ("$fonte|$dir").ToLower(); Nome = "$nome".Trim(); Fonte = $fonte; Dir = "$dir".TrimEnd('\'); Exe = $exe; AppId = $appid; App = $app; Tam = $tam; Ultima = $ult; Capa = $capa; CapaG = $capag; ExeAuto = [bool]$exe })
+            $fe = @{ C = [bool]$exe; Ops = @() }; if (-not $exe) { try { $fe = Find-MainExe $dir $nome; $exe = $fe.P } catch { Log "Não achei o .exe de ${nome}: $($_.Exception.Message)" } }
+            [void]$out.Add([pscustomobject]@{ Id = ("$fonte|$dir").ToLower(); Nome = "$nome".Trim(); Fonte = $fonte; Dir = "$dir".TrimEnd('\'); Exe = $exe; AppId = $appid; App = $app; Tam = $tam; Ultima = $ult; Capa = $capa; CapaG = $capag; ExeAuto = [bool]$exe; ExeCerto = [bool]$fe.C; Exes = @($fe.Ops) })
         }
     }
     try {
@@ -5777,7 +5791,7 @@ function Watch-Jogos {
     foreach ($pr in @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 })) {
         $path = $null; try { $path = $pr.Path } catch {}
         if (-not $path) { continue }
-        if ($path -match '(?i)launcher|crash|report|setup|unins|helper|updater|redist|anticheat|easyanticheat|battleye') { continue }
+        if ($path -match '(?i)launcher|bootstrap|crash(handler|report|sender|logs|pad|dump)|report(er|ing)|setup|unins|helper|updater|redist|anticheat|easyanticheat|battleye') { continue }
         $lp = $path.ToLower()
         $j = $lista | Where-Object { $lp.StartsWith(("$($_.Dir)".TrimEnd('\') + '\').ToLower()) } | Select-Object -First 1
         if ($j) { Start-JogoSessao $j $pr; return }
@@ -5787,6 +5801,7 @@ function Start-JogoSessao($j, $pr) {
     $script:ExeVisto[$j.Id] = $pr.Path
     $p = $script:Perfis[$j.Id]
     if ($p -and -not $p.Exe) { $p.Exe = $pr.Path; Save-Perfis }
+    try { Test-ExeAberto $j $p $pr.Path } catch { Log "Conferir .exe aberto: $($_.Exception.Message)" }
     $s = @{ Id = $j.Id; Nome = $j.Nome; Pid = $pr.Id; Inicio = (Get-Date); Partida = $false; Perfil = [bool]$p; Itens = @() }
     if ($p) {
         if ($p.Gpu) { $s.Itens += 'placa de vídeo dedicada' }
@@ -9665,7 +9680,7 @@ try { if ((Test-Path -LiteralPath $script:TlArqRodin) -and (Get-Item -LiteralPat
 $jobLinha = {
     $dias = [int]$Arg.Dias; $ini = (Get-Date).Date.AddDays(-$dias + 1); $agora = Get-Date
     $ev = New-Object System.Collections.ArrayList
-    function Dados($e) { $h = @{}; try { $i = 0; foreach ($d in @(([xml]$e.ToXml()).Event.EventData.Data)) { $nm = if ($d.Name) { "$($d.Name)" } else { "p$i" }; $h[$nm] = "$($d.'#text')"; $i++ } } catch {}; $h }
+    function Dados($e) { $h = @{}; try { $i = 0; foreach ($d in @(([xml]$e.ToXml()).Event.EventData.Data)) { $nm = if ($d.Name) { "$($d.Name)" } else { "p$i" }; $h[$nm] = $(if ($d -is [string]) { $d } else { "$($d.'#text')" }); $i++ } } catch {}; $h }
     function Pegar([string]$log, [string]$prov, [int[]]$ids) { try { @(Get-WinEvent -FilterHashtable @{ LogName = $log; ProviderName = $prov; Id = $ids; StartTime = $ini } -EA Stop) } catch { @() } }
     function Novo($t, [string]$tipo, [string]$cat, [string]$tit, [string]$det, $x = $null) { [void]$ev.Add([pscustomobject]@{ T = $t; Tipo = $tipo; Cat = $cat; Tit = $tit; Det = $det; X = $x; SemHora = $false }) }
     function Dur([double]$seg) { $m = [int][math]::Round($seg / 60); if ($m -lt 60) { "$m min" } elseif ($m -lt 1440) { "$([int][math]::Floor($m / 60)) h $($m % 60) min" } else { "$([int][math]::Floor($m / 1440)) dia(s) e $([int][math]::Floor(($m % 1440) / 60)) h" } }
@@ -13155,7 +13170,7 @@ $btnFormatar.Add_Click({
     $btnFormatar.IsEnabled = $false; $tDiscos.Text = "Formatando $($i.Unidade)... não feche o ROdin."
     Start-Task "Formatar $($i.Unidade)" $jobFormatar @{ Letra = $i.Letra; Fs = $fs; Rotulo = $txtFormatoRotulo.Text; Odin = $script:OdinPath }
 })
-$Handlers['Jogos'] = { param($v) $script:Jogos = @($v | Where-Object { $_ }); Show-Jogos }
+$Handlers['Jogos'] = { param($v) $script:Jogos = @($v | Where-Object { $_ }); try { Repair-ExeJogos } catch { Log "Conferir .exe dos jogos: $($_.Exception.Message)" }; Show-Jogos }
 Start-Task 'Procurar jogos' $jobJogos
 $script:SmartDados = @{}
 $Handlers['Discos'] = { param($v)

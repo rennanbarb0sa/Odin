@@ -4,6 +4,8 @@
 # >>> aviso-atualizacao
 # Lista de novidades das notas da versão, em texto simples
 function Get-UpdItens([string]$Notas) {
+    # nas notas do GitHub vale só a parte Novidades (a outra é a lista de arquivos para baixar)
+    $m = [regex]::Match("$Notas", '(?ms)^##\s*Novidades\s*$(.*?)(?=^##\s|\z)'); if ($m.Success) { $Notas = $m.Groups[1].Value }
     @("$Notas" -split "`r?`n" | Where-Object { $_ -match '^\s*[-•*]\s+\S' } | ForEach-Object { (($_ -replace '^\s*[-•*]\s+', '') -replace '\*\*|`', '' -replace '\[([^\]]+)\]\([^)]+\)', '$1').Trim() } | Where-Object { $_ -and $_ -notmatch '(?i)sha-?256' })
 }
 function Get-UpdResumo([string]$Notas, [int]$Max = 130) {

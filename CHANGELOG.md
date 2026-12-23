@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.32 (23/12/2026)
+
+- Corrigido: em alguns jogos, como Dota 2 e Call of Duty, os ajustes iam para o .exe errado e não valiam. Ao abrir, o ROdin passa os ajustes que você já ligou para o jogo certo e avisa
+- Quando há mais de um jogo na mesma pasta, você escolhe para qual valem os ajustes, na aba Windows
+- Corrigido: a hora dos desligamentos inesperados na Linha do tempo
+- Corrigido: o resumo do aviso de versão nova mostrava o nome do arquivo em vez da novidade
+- Aba NVIDIA: a baixa latência aparece como Ligada ou Ultra, porque o driver usa o mesmo número para as duas
+
 ## 1.2.31 (23/12/2026)
 
 - Aviso de versão nova: notificação do Windows com os botões Atualizar agora, O que mudou e Depois, mesmo com o ROdin só perto do relógio
