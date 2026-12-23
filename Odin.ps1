@@ -6,9 +6,9 @@
     Licença: MIT.
 #>
 
-param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
+param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.26'
+$OdinVersion = '1.2.27'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -29,7 +29,7 @@ if ($Abrir) {
 # ---------------------------------------------------------------- Admin
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and -not ($Monitor -or $Manutencao)) {
-    $extra = if ($Bandeja) { ' -Bandeja' } else { '' }
+    $extra = $(if ($Bandeja) { ' -Bandeja' }) + $(if ($Seguro) { ' -Seguro' })
     Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`"$extra"
     exit
 }
@@ -119,6 +119,26 @@ if (-not $script:Portatil -and $principal.IsInRole([Security.Principal.WindowsBu
         if ((Test-Path $old0) -and -not (Test-Path $dd0)) { Rename-Item $old0 'Odin' -EA SilentlyContinue }   # mantém backups da versão anterior
         $script:DadosTravados = [bool](Protect-PastaDados $dd0)
     } catch { [void]$script:SegLog.Add("Segurança: falha ao conferir a pasta de dados ($($_.Exception.Message)).") }
+}
+# ---------------------------------------------------------------- Modo seguro (1.2.27): conta as tentativas de abrir; depois de 2 falhas seguidas, mostra a janela simples
+$script:AbArq = Join-Path $(if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME" } else { Join-Path $env:ProgramData 'Odin' }) 'abertura.json'
+function Save-Abertura([int]$N, [string]$Falha = '') { try { @{ N = $N; Pid = $PID; Falha = $Falha; Versao = $OdinVersion } | ConvertTo-Json -Compress | Set-Content -LiteralPath $script:AbArq -Encoding UTF8 -EA Stop } catch {} }
+$script:AbN = 0; $script:AbFalha = ''
+if (-not $Monitor -and -not $Manutencao) {
+    try { if (Test-Path -LiteralPath $script:AbArq) { $ab = Get-Content -LiteralPath $script:AbArq -Raw -Encoding UTF8 | ConvertFrom-Json; $script:AbN = [int]$ab.N; $script:AbFalha = "$($ab.Falha)"
+        # outra janela do ROdin ainda abrindo (dois cliques seguidos) não é falha
+        if ($script:AbN -and [int]$ab.Pid -ne $PID -and (Get-Process -Id ([int]$ab.Pid) -EA SilentlyContinue | Where-Object { $_.Name -eq 'powershell' })) { $script:AbN = 0 } } } catch {}
+    if ($Seguro) { $script:AbFalha = 'PEDIDO' }
+    if ($Seguro -or $script:AbN -ge 2) {
+        $ms = Join-Path $OdinDir 'modulos\ModoSeguro.ps1'
+        if (Test-Path -LiteralPath $ms) {
+            Save-Abertura $script:AbN $script:AbFalha
+            $pm = Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$ms`" -App `"$OdinDir`" -DataDir `"$(Split-Path $script:AbArq)`" -CfgDir `"$script:OdinCfgDir`" -PidRodin $PID"
+            $null = $pm.Handle; $pm.WaitForExit(); if ($pm.ExitCode -ne 0) { exit 0 }
+        }
+        $script:AbN = 0
+    }
+    Save-Abertura ($script:AbN + 1)
 }
 # ---------------------------------------------------------------- C# compilado guardado (o compilador do Windows leva ~1 s por trecho; assim só compila quando o código muda)
 $script:CsCacheDir = if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME\cs" } else { Join-Path $env:ProgramData 'Odin\cs' }
@@ -10648,7 +10668,7 @@ Update-AvSino $false
 $NavDef = @(
     @('INÍCIO', @(@('pPainel', 'E80F', 'Painel'), @('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))),
     @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E945', 'Otimizar'), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
-    @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Baixar vídeos'), @('pGravar', 'E714', 'Gravar tela'))),
+    @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
     @('PROGRAMAS', @(@('pProgramas', 'E719', 'Programas'), @('pDesinstalar', 'E71D', 'Desinstalador'))),
     @('MANUTENÇÃO', @(@('pBackup', 'E74E', 'Backup e formatação'), @('pReparo', 'E90F', 'Reparo e segurança'), @('pRede', 'E701', 'Rede e internet'), @('pDrivers', 'E896', 'Drivers'), @('pPerifericos', 'E765', 'Periféricos'))),
     @('DISPOSITIVOS', @(,@('pDispositivos', 'E772', 'Dispositivos Android', @(@('pAndroid', 'E8EA', 'Celular'), @('pTv', 'E7F4', 'TV'), @('breve:carro', 'E804', 'Multimídia', 'breve'))))),
@@ -10788,7 +10808,7 @@ $script:PaletaFuncoes = @(
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
     @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp'), @('Ferramentas de PDF', 'pConversor|pdf', 'pdf juntar dividir comprimir ocr word'),
-    @('Baixar vídeos', 'pConversor|dl', 'baixar youtube instagram tiktok download video'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
+    @('Downloads', 'pConversor|dl', 'downloads baixar videos youtube instagram tiktok download video'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
     @('Instalar programas', 'pProgramas', 'instalar programas winget kit'), @('Atualizar programas', 'pProgramas', 'atualizar programas update'),
     @('Desinstalar e apps pré-instalados', 'pDesinstalar', 'desinstalar bloatware remover apps'), @('Backup antes de formatar', 'pBackup', 'backup formatar wifi drivers copiar'),
     @('Reparar o Windows (SFC, DISM)', 'pReparo', 'reparar sfc dism chkdsk erro'), @('Pontos de restauração', 'pReparo', 'restauracao ponto'),
@@ -13376,6 +13396,7 @@ $timer.Add_Tick({
     $script:tick++
     if ($script:tick % 20 -eq 0 -and $Error.Count) { try { $eL = $Error.ToArray(); $Error.Clear(); Add-ErrosMudos @(Get-ErrosMudos $eL '') } catch {} }
     if ($script:tick % 60 -eq 0) { Save-ErrosMudos }
+    if ($script:tick -eq 6) { Save-Abertura 0 }   # abriu e a tela está respondendo
     Invoke-Etapa 'Arrastar arquivos' { Check-Drop }
     Invoke-Etapa 'Avisos no canto' { Watch-Banners }
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
@@ -13782,4 +13803,4 @@ try {
     if (-not $Bandeja) { $win.Show(); Close-Splash; try { $win.Activate() | Out-Null } catch {} } else { Close-Splash }
     Add-MarcoAbertura $(if ($Bandeja) { 'Pronto (na bandeja)' } else { 'Mostrar a janela' }); Save-TemposAbertura $DataDir
     [void]$app.Run()
-} catch { Close-Splash; $m = $_.Exception.Message; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }
+} catch { Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }

@@ -27,7 +27,7 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 |---|---|
 | **Início** | Painel com medidores, temperaturas, gráfico em tempo real e nota de saúde · Modo Partida · Overlay de FPS para jogos · Desempenho |
 | **Meu PC** | Ficha do PC · Linha do tempo (ligou, desligou, telas azuis, drivers, atualizações e o que mudou antes de um problema) · Conta de luz (quanto o PC gasta em reais) · Limpeza · Otimizar com Central Desfazer · Inicialização · Arquivos · Discos |
-| **Mídia e documentos** | Converter (vídeo, áudio, imagem, H.264 até 720p para multimídia, cortar trechos com player) · PDF · Baixar vídeos · Gravar tela com webcam, som e Gravador rápido |
+| **Mídia e documentos** | Converter (vídeo, áudio, imagem, H.264 até 720p para multimídia, cortar trechos com player) · PDF · Downloads (vídeos e músicas) · Gravar tela com webcam, som e Gravador rápido |
 | **Programas** | Instalar e atualizar pelo winget · Desinstalador em lote · Remoção de bloatware |
 | **Manutenção** | Drivers · Rede e internet (velocidade, diagnóstico) · Periféricos · Backup e formatação · Reparo e segurança |
 | **Dispositivos Android** | Celular e TV pelo ADB: visão geral, backup, limpeza, fotos repetidas, apps sem uso, espelhar tela e controle remoto |
@@ -38,6 +38,14 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 - Windows 10 (1809 ou mais novo) ou Windows 11, 64 bits.
 - Pede permissão de administrador ao abrir (precisa dela para limpar, otimizar e ler os sensores).
 - Para temperaturas detalhadas, o próprio ROdin oferece instalar o leitor de sensores (LibreHardwareMonitor) e o driver PawnIO.
+
+## Se o ROdin não abrir
+
+Depois de duas falhas seguidas, aparece o **modo seguro**: tentar de novo, voltar para a versão anterior, restaurar as configurações de fábrica ou abrir a pasta do log. Para abrir na hora, execute `ROdin.exe -Seguro` na pasta do programa.
+
+## Desinstalar
+
+Use **Configurações do Windows > Aplicativos**. O desinstalador pergunta se quer apagar também os dados e remove as tarefas agendadas, os atalhos e as exceções do antivírus que o ROdin criou. Os ajustes feitos no Windows continuam: desfaça antes em **Otimizar > Central Desfazer**, se quiser.
 
 ## Privacidade e conexões
 

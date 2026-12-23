@@ -397,7 +397,7 @@ $script:CvXaml = @'
       <StackPanel x:Name="spCvAbas" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="btnCvTabConv" Content="Converter"/>
         <Button x:Name="btnCvTabPdf" Content="PDF" Style="{DynamicResource Ghost}"/>
-        <Button x:Name="btnCvTabDl" Content="Baixar vídeos" Style="{DynamicResource Ghost}"/>
+        <Button x:Name="btnCvTabDl" Content="Downloads" Style="{DynamicResource Ghost}"/>
       </StackPanel>
       <StackPanel>
         <TextBlock x:Name="tCvTitulo" Text="Conversor" Style="{DynamicResource H1}"/>
@@ -773,7 +773,7 @@ $script:CvMotPorAba = @{ conv = @('ffmpeg', 'magick', 'soffice'); pdf = @('qpdf'
 function Show-CvMotores {
     $wpCvMotores.Children.Clear()
     $falta = 0; $chaves = @($script:CvMotores.Keys); if ($script:CvTab -and $script:CvMotPorAba[$script:CvTab]) { $chaves = @($script:CvMotPorAba[$script:CvTab]) }
-    $nomeAba = @{ conv = 'do Converter'; pdf = 'do PDF'; dl = 'do Baixar vídeos' }[[string]$script:CvTab]
+    $nomeAba = @{ conv = 'do Converter'; pdf = 'do PDF'; dl = 'de Downloads' }[[string]$script:CvTab]
     foreach ($k in $chaves) {
         $m = $script:CvMotores[$k]; $ok = [bool]$script:CvT[$k]; if (-not $ok -and -not $m.Opcional) { $falta++ }
         $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 12; $bd.Padding = '10,4'; $bd.Margin = '0,4,8,0'; $bd.Background = Brush '#14FFFFFF'
@@ -845,7 +845,7 @@ function Set-CvTab([string]$t) {
     foreach ($p in @(@($btnCvTabConv, 'conv'), @($btnCvTabPdf, 'pdf'), @($btnCvTabDl, 'dl'))) {
         if ($p[1] -eq $t) { $p[0].ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $p[0].Style = $ghost }
     }
-    if ($script:CvNoMenu) { try { $spCvAbas.Visibility = 'Collapsed'; $tCvTitulo.Text = switch ($t) { 'conv' { 'Converter' } 'pdf' { 'PDF' } 'dl' { 'Baixar vídeos' } } } catch {} }
+    if ($script:CvNoMenu) { try { $spCvAbas.Visibility = 'Collapsed'; $tCvTitulo.Text = switch ($t) { 'conv' { 'Converter' } 'pdf' { 'PDF' } 'dl' { 'Downloads' } } } catch {} }
     $tCvSub.Text = switch ($t) {
         'conv' { 'Vídeo, áudio, imagem e documentos. Tudo é processado no seu PC, offline e sem limite de tamanho.' }
         'pdf'  { 'Ferramentas de PDF que funcionam sem internet. Seus arquivos não saem do PC.' }

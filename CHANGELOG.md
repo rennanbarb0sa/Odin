@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.2.27 (23/12/2026)
+
+- Baixar vídeos agora se chama Downloads
+- Modo seguro: se o ROdin falhar duas vezes seguidas ao abrir, aparece uma janela simples para tentar de novo, voltar para a versão anterior, restaurar as configurações de fábrica ou abrir a pasta do log. Também abre com ROdin.exe -Seguro
+- Desinstalar: pergunta se quer manter ou apagar os dados, e sempre remove as tarefas agendadas, os atalhos, o link rodin: e as exceções do antivírus que o ROdin criou
+- Os testes automáticos de cada versão agora incluem o modo seguro e a desinstalação completa
+
 ## 1.2.26 (23/12/2026)
 
 - Segurança: um pacote do ROdin achado na pasta Downloads só é oferecido se for igual ao publicado no GitHub. Antes, qualquer zip com "odin" no nome e versão maior era oferecido

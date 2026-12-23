@@ -53,7 +53,15 @@ static class Programa
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.WorkingDirectory = pasta;
-            Process.Start(psi);
+            Process p = Process.Start(psi);
+            // se o Odin.ps1 nem conseguir começar (arquivo danificado), abre o modo seguro
+            string ms = Path.Combine(pasta, @"modulos\ModoSeguro.ps1");
+            if (p != null && p.WaitForExit(8000) && p.ExitCode != 0 && File.Exists(ms))
+            {
+                var ps2 = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File " + Aspas(ms));
+                ps2.UseShellExecute = false; ps2.CreateNoWindow = true; ps2.WorkingDirectory = pasta;
+                Process.Start(ps2);
+            }
             return 0;
         }
         catch (Exception e)

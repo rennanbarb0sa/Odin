@@ -1,4 +1,4 @@
-; Instalador do ROdin (Inno Setup 6). O GitHub Actions compila sozinho a cada versão:
+﻿; Instalador do ROdin (Inno Setup 6). O GitHub Actions compila sozinho a cada versão:
 ;   ISCC.exe /DMyAppVersion=1.2.11 instalador\rodin-setup.iss
 ; O ROdin.exe precisa estar na raiz do repositório antes (o workflow compila ele primeiro).
 
@@ -68,6 +68,36 @@ Name: "{autodesktop}\ROdin"; Filename: "{app}\ROdin.exe"; WorkingDir: "{app}"; T
 [Run]
 Filename: "{app}\ROdin.exe"; Description: "Abrir o ROdin agora"; Flags: postinstall nowait skipifsilent shellexec
 
-[UninstallRun]
-; tira as tarefas agendadas criadas pelo ROdin (iniciar com o Windows, monitor, manutenção)
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask -TaskName 'Odin*','ROdin*' -EA SilentlyContinue | Unregister-ScheduledTask -Confirm:$false"""; Flags: runhidden; RunOnceId: "RodinTasks"
+[Code]
+{ Pergunta sobre os dados antes de tudo e roda a limpeza (modulos\Desinstalar.ps1) antes de apagar o programa.
+  Sem janela (/VERYSILENT) mantém os dados; com /TUDO apaga. }
+var
+  ApagarTudo: Boolean;
+
+function InitializeUninstall(): Boolean;
+var
+  R: Integer;
+begin
+  Result := True;
+  ApagarTudo := Pos('/TUDO', Uppercase(GetCmdTail)) > 0;
+  if ApagarTudo or UninstallSilent then Exit;
+  R := TaskDialogMsgBox('Apagar também os dados do ROdin?',
+    'São as configurações, o histórico e os programas que o ROdin baixou (ADB, FFmpeg e outros). Seus backups e arquivos convertidos não são apagados.' + #13#10#13#10 +
+    'Os ajustes que o ROdin fez no Windows continuam valendo. Se quiser desfazer, cancele agora e use Otimizar > Central Desfazer.',
+    mbConfirmation, MB_YESNOCANCEL, ['Manter os dados'#13#10'Se instalar de novo, tudo volta como estava.', 'Apagar os dados', 'Cancelar'], 0);
+  Result := R <> IDCANCEL;
+  ApagarTudo := R = IDNO;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Cod: Integer;
+  P: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    P := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\modulos\Desinstalar.ps1') + '"';
+    if ApagarTudo then P := P + ' -Tudo';
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), P, '', SW_HIDE, ewWaitUntilTerminated, Cod);
+  end;
+end;
