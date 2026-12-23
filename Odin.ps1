@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.21'
+$OdinVersion = '1.2.22'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2561,7 +2561,19 @@ $xamlText = @'
                   <ComboBox x:Name="cbDev" Visibility="Collapsed"/>
                   <TextBlock x:Name="tMobDevsNota" Style="{StaticResource Sub}" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
                   <Border Height="1" Background="#2E2E34" Margin="0,12,0,14"/>
-                  <TextBlock Text="Conectar sem cabo (Android 11 ou mais novo)" Style="{StaticResource H2}"/>
+                  <StackPanel x:Name="spMobSalvos" Visibility="Collapsed">
+                    <DockPanel Margin="0,0,0,10">
+                      <CheckBox x:Name="chkMobAuto" DockPanel.Dock="Right" Content="Conectar sozinho ao abrir esta aba" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                      <StackPanel>
+                        <TextBlock Text="Celulares salvos" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
+                        <TextBlock Text="Conecte sem digitar nada. Se a porta mudou, o ROdin procura a nova. Só precisa estar com a Depuração por Wi-Fi ligada no celular. Botão direito: renomear ou esquecer." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DockPanel>
+                    <WrapPanel x:Name="wpMobSalvos"/>
+                    <TextBlock x:Name="tMobSalvosRes" FontSize="12.5" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,4"/>
+                    <Border Height="1" Background="#2E2E34" Margin="0,6,0,14"/>
+                  </StackPanel>
+                  <TextBlock x:Name="tMobNovoTit" Text="Conectar sem cabo (Android 11 ou mais novo)" Style="{StaticResource H2}"/>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <Border Background="#1E1E22" CornerRadius="12" Padding="14,12" Margin="0,0,6,0">
@@ -3452,7 +3464,6 @@ $xamlText = @'
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="btnTvProcurar" Style="{StaticResource Ghost}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Procurar TVs na rede"/></StackPanel></Button>
-                    <WrapPanel x:Name="wpTvUsadas" VerticalAlignment="Center"/>
                   </StackPanel>
                   <Border x:Name="bdTvConIc" Width="44" Height="44" CornerRadius="22" BorderThickness="2" BorderBrush="#9A9AA5" Margin="0,0,14,8" VerticalAlignment="Center">
                     <TextBlock x:Name="tTvConIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="18" Foreground="#9A9AA5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -3463,7 +3474,19 @@ $xamlText = @'
                   </StackPanel>
                 </DockPanel>
                 <Border Height="1" Background="#2E2E34" Margin="0,8,0,14"/>
-                <TextBlock Text="Conectar à TV (Android TV / Google TV)" Style="{StaticResource H2}" FontSize="15"/>
+                <StackPanel x:Name="spTvSalvos" Visibility="Collapsed">
+                    <DockPanel Margin="0,0,0,10">
+                      <CheckBox x:Name="chkTvAuto" DockPanel.Dock="Right" Content="Conectar sozinho ao abrir esta aba" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                      <StackPanel>
+                        <TextBlock Text="TVs salvas" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
+                        <TextBlock Text="Conecte com um clique. Botão direito numa TV: renomear ou esquecer." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DockPanel>
+                    <WrapPanel x:Name="wpTvSalvos"/>
+                    <TextBlock x:Name="tTvSalvosRes" FontSize="12.5" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,4"/>
+                    <Border Height="1" Background="#2E2E34" Margin="0,6,0,14"/>
+                  </StackPanel>
+                <TextBlock x:Name="tTvNovoTit" Text="Conectar à TV (Android TV / Google TV)" Style="{StaticResource H2}" FontSize="15"/>
                 <WrapPanel>
                   <TextBlock Text="IP da TV" VerticalAlignment="Center" Margin="0,0,8,8" Style="{StaticResource Sub}"/>
                   <TextBox x:Name="txtTvIp" Width="190" Margin="0,0,8,8" ToolTip="Ex.: 192.168.1.50 (veja em Configurações > Rede da TV)"/>
@@ -4057,9 +4080,9 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
-        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' } }
+        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' }; try { Start-CelAuto } catch {} }
         'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', $gdTvDiag), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
-        'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
+        'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvAuto -ne $false -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
         'pDrivers'       { if ($null -eq $lvDrvHist.ItemsSource) { Show-DrvHist } }
         'pReparo'        { if (-not $ugSeguranca.Children.Count -and -not $script:PreReparo) { Start-Task 'Segurança do PC' $jobSeguranca; Start-Task 'Listar pontos de restauração' $jobPontos }; $script:PreReparo = $true }
         'pRede'          { Draw-Monitor }
@@ -6997,7 +7020,8 @@ $jobDevs = {
         $p = "$_" -split '\s+'; $ser = $p[0]; $st = $p[1]
         $model = if ("$_" -match 'model:(\S+)') { $matches[1] -replace '_', ' ' } else { '' }
         $via = if ($ser -match '^\d+\.\d+\.\d+\.\d+:\d+$') { 'Wi-Fi' } elseif ($ser -match '_adb-tls-connect') { 'Wi-Fi' } else { 'Cabo USB' }
-        $nome = $model; $and = ''; $tv = $false; $sn = $ser
+        $nome = $model; $and = ''; $tv = $false; $sn = $ser; $ipw = ''; $ptw = ''
+        if ($ser -match '^(\d+\.\d+\.\d+\.\d+):(\d+)$') { $ipw = $matches[1]; $ptw = $matches[2] }
         if ($st -eq 'device') {
             $q = { param($k) ("$(& $Sync.Adb -s $ser shell getprop $k 2>&1)").Trim() }
             $car = & $q 'ro.build.characteristics'; $tv = ($car -match 'tv') -or ($ser -eq $Sync.TvSerial)
@@ -7006,7 +7030,8 @@ $jobDevs = {
         } elseif ($ser -eq $Sync.TvSerial) { $tv = $true }
         if ($tv) { $tvs++; return }
         if ($vistos[$sn]) { return }; $vistos[$sn] = $true
-        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device') }
+        if ($st -eq 'device' -and $via -eq 'Wi-Fi' -and -not $ipw) { foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln".Contains(($ser -replace '\._adb-tls-connect.*$', '')) -and "$ln" -match '(\d+\.\d+\.\d+\.\d+):(\d+)') { $ipw = $matches[1]; $ptw = $matches[2]; break } } }
+        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw }
     })
     Log ("{0} celular(es) encontrado(s)." -f $devs.Count)
     Send 'AdbDevs' @{ Devs = $devs; Tvs = $tvs }
@@ -7036,7 +7061,7 @@ $jobConnect = {
         Send 'ConnRes' @{ Ok = $false; T = $m } }
 }
 $Handlers['PairRes'] = { param($v) $tPairRes.Text = $v.T; $tPairRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#FF99A4' }; $btnPair.IsEnabled = $true }
-$Handlers['ConnRes'] = { param($v) $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
+$Handlers['ConnRes'] = { param($v) if ($v.Ok) { $script:CelEsquecido = @{} }; $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
 $btnAdbProcurar.Add_Click({ if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs } else { Log 'Baixe o ADB primeiro.' } })
 function Start-MobVisao { Start-Task 'Visão geral do celular' $jobMobVisao @{ Bk = [string]$script:Cfg.MobBackupDir } }
 $cbDev.Add_SelectionChanged({ if ($cbDev.SelectedItem) { $Sync.Serial = $cbDev.SelectedItem.Tag; if ($Sync.Serial) { Start-MobVisao } else { $ugMobVisao.Children.Clear(); $bdMobAvisos.Visibility = 'Collapsed' } } })
@@ -7070,6 +7095,7 @@ function Show-MobDevs($devs, [int]$tvs) {
     $tMobDevsNota.Text = if ($tvs) { 'A TV conectada não aparece aqui: ela fica em Dispositivos Android > TV.' } else { '' }
     if ($alvo) { $ix = [array]::IndexOf(@($script:MobDevs), $alvo); if ($cbDev.SelectedIndex -ne $ix) { $cbDev.SelectedIndex = $ix } } elseif ($script:MobDevs.Count) { $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
     $script:MobAlvo = $alvo; if (-not $alvo) { $script:MobVisaoUlt = $null }
+    try { Save-CelSalvos $script:MobDevs; Show-CelSalvos } catch { Log "Celulares salvos: $($_.Exception.Message)" }
     try { Update-MobDevCard } catch {}
 }
 $jobMobVisao = {
@@ -7916,7 +7942,7 @@ function Set-TvImagens {
 $btnTvDesconectar.Add_Click({
     if (-not $Sync.TvSerial) { Invoke-Clique $btnTvConnect; return }
     Start-Task 'Desconectar a TV' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "TV desconectada ($Arg)." } "$($Sync.TvSerial)"
-    $Sync.TvSerial = $null; $script:TvInfo = $null; $tTvStatus.Text = 'Desconectada'; $tTvStatus.Foreground = Brush '#9A9AA5'; try { Update-TvDevCard } catch {}
+    $Sync.TvSerial = $null; $script:TvInfo = $null; $tTvStatus.Text = 'Desconectada'; $tTvStatus.Foreground = Brush '#9A9AA5'; try { Update-TvDevCard } catch {}; Show-TvUsadas
 })
 $btnTvApk3.Add_Click({ $f = Pick-Apk; if ($f) { Install-Apk 'Tv' $f } })
 # Transmitir: manda o arquivo para a pasta Download da TV e pede para a TV abrir (APK vai para a instalação)
@@ -8115,7 +8141,7 @@ $btnTvConnect.Add_Click({
     $ip = $txtTvIp.Text.Trim(); if (-not $ip) { Log 'Digite o IP da TV (Configurações > Rede, na própria TV).'; return }
     $script:Cfg.TvIp = $ip; Save-Cfg
     if ($ip -notmatch ':') { $ip = "$ip`:5555" }
-    $tTvStatus.Text = 'Conectando...'
+    $tTvStatus.Text = 'Conectando...'; $script:TvOcupada = $ip -replace ':5555$', ''; Show-TvUsadas
     Start-Task 'Conectar TV' {
         $o = (& $Sync.Adb connect $Arg 2>&1 | Out-String).Trim(); Log "  $o"
         Start-Sleep 1
@@ -11865,15 +11891,108 @@ function TvAdb([string]$args2) {
 function TvKey($code) { TvAdb "shell input keyevent $code" }
 $bdRemote.Add_MouseWheel({ param($s, $e) TvKey $(if ($e.Delta -gt 0) { 24 } else { 25 }); $e.Handled = $true })
 try { Show-TvAppsFileira } catch { Log "Fileira de apps da TV: $($_.Exception.Message)" }
+# ---------------------------------------------------------------- Celulares e TVs salvos (1.2.22)
+function Format-Uso([string]$quando) {
+    $d = [datetime]::MinValue; if (-not $quando -or -not [datetime]::TryParse($quando, [ref]$d)) { return '' }
+    $n = ((Get-Date).Date - $d.Date).Days
+    if ($n -le 0) { "hoje às $($d.ToString('HH:mm'))" } elseif ($n -eq 1) { "ontem às $($d.ToString('HH:mm'))" } elseif ($n -lt 14) { "há $n dias" } elseif ($n -lt 60) { "há $([int][math]::Floor($n / 7)) semanas" } else { "há $([int][math]::Floor($n / 30)) meses" }
+}
+function New-CartaoSalvo($o) {
+    # $o: Nome, Linha, Uso, Conectado, Ocupado, Icone, Dado, Clique, Renomear, Esquecer
+    $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 12; $bd.BorderThickness = 1; $bd.Padding = '12,10'; $bd.Margin = '0,0,10,10'; $bd.Width = 314
+    $bd.Background = Brush '#1E1E22'; $bd.BorderBrush = if ($o.Conectado) { Brush $AccentHex } else { Brush '#2E2E34' }
+    $dp = New-Object Windows.Controls.DockPanel
+    $b = New-Object Windows.Controls.Button; $b.Margin = '10,0,0,0'; $b.Padding = '12,6'; $b.FontSize = 12.5; $b.MinHeight = 32; $b.VerticalAlignment = 'Center'; $b.Tag = $o
+    $b.Content = $(if ($o.Ocupado) { 'Conectando...' } elseif ($o.Conectado) { 'Desconectar' } else { 'Conectar' }); $b.IsEnabled = -not $o.Ocupado; if ($o.Conectado) { $b.Style = $win.FindResource('Ghost') }
+    $b.Add_Click({ param($s) & $s.Tag.Clique $s.Tag.Dado ([bool]$s.Tag.Conectado) }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b)
+    $ic = New-Object Windows.Controls.Border; $ic.Width = 36; $ic.Height = 36; $ic.CornerRadius = 9; $ic.Margin = '0,0,12,0'; $ic.Background = Brush $AccentSel; $ic.VerticalAlignment = 'Center'
+    $it = New-Object Windows.Controls.TextBlock; $it.Text = [string][char]$o.Icone; $it.FontFamily = $win.FindResource('Icons'); $it.FontSize = 16; $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $it.Foreground = Brush $AccentHex; $ic.Child = $it
+    [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
+    $tx = New-Object Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
+    foreach ($l in @(@($o.Nome, 13.5, '#FFFFFF'), @($o.Linha, 11.5, '#9A9AA5'), @($(if ($o.Conectado) { "● conectad$($o.Gen) agora" } elseif ($o.Uso) { "usad$($o.Gen) $($o.Uso)" } else { '' }), 11.5, $(if ($o.Conectado) { '#6CCB5F' } else { '#9A9AA5' })))) {
+        if (-not $l[0]) { continue }; $t = New-Object Windows.Controls.TextBlock; $t.Text = [string]$l[0]; $t.FontSize = $l[1]; $t.Foreground = Brush $l[2]; $t.TextTrimming = 'CharacterEllipsis'; if ($l[1] -gt 13) { $t.FontWeight = 'SemiBold' }; [void]$tx.Children.Add($t) }
+    [void]$dp.Children.Add($tx); $bd.Child = $dp; $bd.ToolTip = "$($o.Nome)`n$($o.Linha)`nBotão direito: renomear ou esquecer"
+    $m = New-Object Windows.Controls.ContextMenu
+    foreach ($a in @(@('Renomear', $o.Renomear), @('Esquecer', $o.Esquecer))) { $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $a[0]; $mi.Tag = @{ F = $a[1]; D = $o.Dado }; $mi.Add_Click({ param($x) & $x.Tag.F $x.Tag.D }); [void]$m.Items.Add($mi) }
+    $bd.ContextMenu = $m; $bd
+}
+# Celulares: Cfg.CelSalvos = Id (número de série), Nome, Apelido, Ip, Porta, Uso
+$script:CelOcupado = ''; $script:CelEsquecido = @{}
+function Get-CelSalvos { , @(@($script:Cfg.CelSalvos) | Where-Object { $_ -and $_.Id }) }
+function Test-CelConectado($c) { @($script:MobDevs | Where-Object { $_ -and $_.Ok -and $_.Via -eq 'Wi-Fi' -and "$($_.Sn)" -eq "$($c.Id)" })[0] }
+function Save-CelSalvos($devs) {
+    $l = Get-CelSalvos; $mudou = $false
+    foreach ($d in @($devs)) {
+        if (-not $d -or -not $d.Ok -or $d.Via -ne 'Wi-Fi' -or -not $d.Sn -or -not $d.Ip -or $script:CelEsquecido["$($d.Sn)"]) { continue }
+        $a = @($l | Where-Object { "$($_.Id)" -eq "$($d.Sn)" })[0]
+        $novo = [pscustomobject]@{ Id = "$($d.Sn)"; Nome = "$($d.Nome)"; Apelido = "$(if ($a) { $a.Apelido })"; Ip = "$($d.Ip)"; Porta = "$($d.Porta)"; Uso = (Get-Date -Format 's') }
+        $l = @(@($novo) + @($l | Where-Object { "$($_.Id)" -ne "$($d.Sn)" }) | Select-Object -First 8); $mudou = $true
+    }
+    if ($mudou) { $script:Cfg.CelSalvos = @($l); Save-Cfg }
+}
+function Show-CelSalvos {
+    $l = Get-CelSalvos; $wpMobSalvos.Children.Clear()
+    $spMobSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tMobNovoTit.Text = $(if ($l.Count) { 'Conectar um celular novo (Android 11 ou mais novo)' } else { 'Conectar sem cabo (Android 11 ou mais novo)' })
+    foreach ($c in $l) {
+        [void]$wpMobSalvos.Children.Add((New-CartaoSalvo @{ Nome = $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); Linha = "$($c.Ip) · porta $($c.Porta)"; Uso = (Format-Uso $c.Uso); Conectado = [bool](Test-CelConectado $c); Ocupado = ($script:CelOcupado -eq "$($c.Id)"); Icone = 0xE8EA; Gen = 'o'; Dado = $c
+            Clique = { param($c, $con) if ($con) { $d = Test-CelConectado $c; if ($d) { Start-Task 'Desconectar o celular' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "Celular desconectado ($Arg)."; Send 'AdbPath' $null } "$($d.Serial)" } } else { Start-CelSalvo $c } }
+            Renomear = { param($c) $n = Ask-Texto 'Nome para este celular (só aparece no ROdin):' 'Renomear celular' $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); if ($n) { foreach ($x in (Get-CelSalvos)) { if ("$($x.Id)" -eq "$($c.Id)") { $x.Apelido = "$n".Trim() } }; Save-Cfg; Show-CelSalvos } }
+            Esquecer = { param($c) $script:CelEsquecido["$($c.Id)"] = $true; $script:Cfg.CelSalvos = @((Get-CelSalvos) | Where-Object { "$($_.Id)" -ne "$($c.Id)" }); Save-Cfg; Show-CelSalvos; Log "Celular esquecido: $($c.Nome). O pareamento continua valendo no celular." } }))
+    }
+    if ($l.Count -and -not $txtPairIp.Text.Trim()) { $txtPairIp.Text = "$($l[0].Ip):" }
+}
+function Start-CelSalvo($c, [bool]$Auto = $false) {
+    if (-not $Sync.Adb) { Log 'Baixe o ADB primeiro.'; return }; if ($script:CelOcupado) { return }
+    $script:CelOcupado = "$($c.Id)"; $tMobSalvosRes.Visibility = 'Collapsed'; Show-CelSalvos
+    Start-Task "Conectar $(if ($c.Apelido) { $c.Apelido } else { $c.Nome })" $jobCelSalvo @{ Id = "$($c.Id)"; Ip = "$($c.Ip)"; Porta = "$($c.Porta)"; Nome = $(if ($c.Apelido) { "$($c.Apelido)" } else { "$($c.Nome)" }); Auto = $Auto }
+}
+$jobCelSalvo = {
+    # 1) o próprio celular anuncia na rede o endereço e a porta atuais; 2) sem anúncio, tenta o último endereço
+    $ok = $false; $alvo = ''; $m = ''
+    try {
+        & $Sync.Adb start-server 2>&1 | Out-Null
+        $tent = { param($x) $o = (& $Sync.Adb connect $x 2>&1 | Out-String).Trim(); $e = "$(& $Sync.Adb devices 2>&1 | Out-String)"; @{ O = $o; Ok = ($o -match '(?i)connected to' -and $o -notmatch '(?i)failed' -and $e -match ([regex]::Escape($x) + '\s+device')) } }
+        for ($i = 0; $i -lt 5 -and -not $alvo; $i++) {
+            $porIp = ''
+            foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln" -match '(\d+\.\d+\.\d+\.\d+):(\d+)') { $e1 = "$($matches[1]):$($matches[2])"; if ("$ln".Contains("adb-$($Arg.Id)-")) { $alvo = $e1; break } elseif ($matches[1] -eq $Arg.Ip -and "$ln" -notmatch 'adb-\w+-') { $porIp = $e1 } } }
+            if (-not $alvo) { $alvo = $porIp }; if (-not $alvo) { Start-Sleep -Milliseconds 800 }
+        }
+        $lista = @(@($alvo, "$($Arg.Ip):$($Arg.Porta)") | Where-Object { $_ -match ':\d+$' } | Select-Object -Unique); $r = $null
+        foreach ($x in $lista) { $r = & $tent $x; if ($r.Ok) { $ok = $true; $alvo = $x; break } }
+        $m = if ($ok) { "✓ $($Arg.Nome) conectado$(if ($alvo -ne "$($Arg.Ip):$($Arg.Porta)") { ' (o endereço mudou e foi atualizado)' })." }
+             elseif ($r -and $r.O -match '(?i)authenticat|unauthorized') { "$($Arg.Nome) não reconhece mais este PC. Faça o Passo 1 (parear) de novo." }
+             else { "Não achei o $($Arg.Nome) na rede. No celular, ligue Opções do desenvolvedor › Depuração por Wi-Fi e confira se ele está no mesmo Wi-Fi do PC." }
+    } catch { $m = "Não conectou: $($_.Exception.Message)" }
+    Send 'CelConn' @{ Ok = $ok; T = $m; Alvo = $alvo; Auto = $Arg.Auto }
+}
+$Handlers['CelConn'] = { param($v)
+    $script:CelOcupado = ''; if ($v.Ok) { $Sync.Serial = $v.Alvo; Start-Task 'Procurar celulares' $jobDevs }
+    if ($v.Auto -and -not $v.Ok) { Log "Conectar sozinho: $($v.T)"; Show-CelSalvos; return }
+    $tMobSalvosRes.Text = $v.T; $tMobSalvosRes.Foreground = $(if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }); $tMobSalvosRes.Visibility = 'Visible'; Show-CelSalvos
+}
+function Start-CelAuto {
+    if ($script:CelAutoTentou -or $script:Cfg.MobAuto -eq $false -or -not $Sync.Adb -or $Sync.Serial) { return }
+    $l = Get-CelSalvos; if ($l.Count) { $script:CelAutoTentou = $true; Start-CelSalvo $l[0] $true }
+}
+$chkMobAuto.IsChecked = ($script:Cfg.MobAuto -ne $false); $chkMobAuto.Add_Click({ $script:Cfg.MobAuto = [bool]$chkMobAuto.IsChecked; Save-Cfg })
+$chkTvAuto.IsChecked = ($script:Cfg.TvAuto -ne $false); $chkTvAuto.Add_Click({ $script:Cfg.TvAuto = [bool]$chkTvAuto.IsChecked; Save-Cfg })
+# TVs: Cfg.TvsUsadas = Ip, Nome, Apelido, Uso
+$script:TvOcupada = ''
 function Show-TvUsadas {
-    $wpTvUsadas.Children.Clear()
-    foreach ($t in @($script:Cfg.TvsUsadas)) { if (-not $t) { continue }
-        $b = New-Object Windows.Controls.Button; $b.Content = "$($t.Nome)"; $b.ToolTip = "$($t.Ip)"; $b.Tag = "$($t.Ip)"; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,6,8'
-        $b.Add_Click({ param($s) $txtTvIp.Text = [string]$s.Tag; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }); [void]$wpTvUsadas.Children.Add($b) }
+    $l = @(@($script:Cfg.TvsUsadas) | Where-Object { $_ -and $_.Ip }); $wpTvSalvos.Children.Clear()
+    $spTvSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tTvNovoTit.Text = $(if ($l.Count) { 'Conectar uma TV nova (Android TV / Google TV)' } else { 'Conectar à TV (Android TV / Google TV)' })
+    foreach ($t in $l) {
+        $con = $Sync.TvSerial -and ("$($Sync.TvSerial)" -replace ':5555$', '') -eq "$($t.Ip)"
+        [void]$wpTvSalvos.Children.Add((New-CartaoSalvo @{ Nome = $(if ($t.Apelido) { $t.Apelido } else { $t.Nome }); Linha = "$($t.Ip)"; Uso = (Format-Uso "$($t.Uso)"); Conectado = [bool]$con; Ocupado = ($script:TvOcupada -eq "$($t.Ip)"); Icone = 0xE7F4; Gen = 'a'; Dado = $t
+            Clique = { param($t, $con) if ($con) { Invoke-Clique $btnTvDesconectar } else { $txtTvIp.Text = "$($t.Ip)"; Invoke-Clique $btnTvConnect } }
+            Renomear = { param($t) $n = Ask-Texto 'Nome para esta TV (só aparece no ROdin):' 'Renomear TV' $(if ($t.Apelido) { $t.Apelido } else { $t.Nome }); if ($n) { $t | Add-Member -NotePropertyName Apelido -NotePropertyValue "$n".Trim() -Force; Save-Cfg; Show-TvUsadas } }
+            Esquecer = { param($t) $script:Cfg.TvsUsadas = @(@($script:Cfg.TvsUsadas) | Where-Object { $_ -and "$($_.Ip)" -ne "$($t.Ip)" }); if (("$($script:Cfg.TvIp)" -replace ':5555$', '') -eq "$($t.Ip)") { $script:Cfg.TvIp = '' }; Save-Cfg; Show-TvUsadas; Log "TV esquecida: $($t.Nome)." } }))
+    }
 }
 function Add-TvUsada([string]$ip, [string]$nome) {
-    $ip = $ip -replace ':5555$', ''; $l = @(@($script:Cfg.TvsUsadas) | Where-Object { $_ -and "$($_.Ip)" -ne $ip })
-    $script:Cfg.TvsUsadas = @(@([pscustomobject]@{ Ip = $ip; Nome = $(if ($nome) { $nome } else { $ip }) }) + $l | Select-Object -First 6); Save-Cfg; Show-TvUsadas
+    $ip = $ip -replace ':5555$', ''; $todas = @(@($script:Cfg.TvsUsadas) | Where-Object { $_ }); $a = @($todas | Where-Object { "$($_.Ip)" -eq $ip })[0]
+    $novo = [pscustomobject]@{ Ip = $ip; Nome = $(if ($nome) { $nome } elseif ($a) { "$($a.Nome)" } else { $ip }); Apelido = "$(if ($a) { $a.Apelido })"; Uso = $(if ($nome) { Get-Date -Format 's' } elseif ($a) { "$($a.Uso)" } else { '' }) }
+    $script:Cfg.TvsUsadas = @(@($novo) + @($todas | Where-Object { "$($_.Ip)" -ne $ip }) | Select-Object -First 6); Save-Cfg; Show-TvUsadas
 }
 $btnTvProcurar.Add_Click({
     $btnTvProcurar.IsEnabled = $false; $btnTvProcurar.Content = 'Procurando...'
@@ -12491,7 +12610,7 @@ $btnReport.Add_Click({
 })
 $tSobre.Text = "ROdin $OdinVersion  ·  central do PC, celular e TV`nPasta do programa: $(Split-Path $PSCommandPath)`nDados: $DataDir" + $(if ($RepoOk) { "`nProjeto: github.com/$OdinRepo" } else { '' }) + "`nSe mudar a pasta do ROdin de lugar, ligue de novo as opções automáticas."
 if ($script:Cfg.TvIp) { $txtTvIp.Text = $script:Cfg.TvIp }
-Show-TvUsadas
+Show-TvUsadas; Show-CelSalvos
 if ($RepoOk -and $script:Cfg.AutoUpdate -and $script:Cfg.UltUpdCheck -ne (Get-Date -Format 'yyyy-MM-dd')) { $script:Cfg.UltUpdCheck = (Get-Date -Format 'yyyy-MM-dd'); Save-Cfg; Check-Update $false }
 
 # ================================================================= Resultados das tarefas
@@ -12532,7 +12651,7 @@ $HandlersBase = @{
         $txtAndInfo.Text = $txt }
     'Pkgs'        = { param($v) $PkgProf[$v.K].Data = $v.D; Filter-Pkgs $v.K; if ($v.K -eq 'Tv') { Show-TvLoja }; Log ("{0} apps no total, {1} instalados pelo usuário." -f @($v.D.All).Count, @($v.D.User).Count) }
     'RefreshPkgs' = { param($v) Load-Pkgs $v }
-    'TvConn'      = { param($v) $Sync.TvSerial = $v.Serial; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
+    'TvConn'      = { param($v) $script:TvOcupada = ''; $Sync.TvSerial = $v.Serial; if (-not $v.Serial) { Show-TvUsadas }; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
         $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)" } } else { $null }; try { Update-TvDevCard } catch {} }
     'TvInfo'      = { param($v) $txtTvInfo.Text = $v.Text; $tTvScore.Text = $v.Score; $tTvScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
     'Update'      = { param($v)

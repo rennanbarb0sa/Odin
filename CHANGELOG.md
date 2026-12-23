@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.22 (22/12/2026)
+
+- Celulares salvos: todo celular conectado pelo Wi-Fi vira um cartão. Um clique em Conectar, sem digitar IP. Se a porta ou o IP mudou, o ROdin procura o endereço novo e atualiza o cartão
+- TVs salvas: as TVs já usadas agora aparecem em cartões, com o último uso e o botão Conectar ou Desconectar
+- Opção de conectar sozinho ao abrir a aba, no Celular e na TV (vem ligada e dá para desligar)
+- Botão direito no cartão: renomear ou esquecer
+- Se não conectar, o ROdin diz o motivo e o que fazer no celular
+
 ## 1.2.21 (22/12/2026)
 
 - TV: a aba também se ajusta ao tamanho da janela. Aparelho e Instalar APK ficam lado a lado, e o controle remoto ocupa a largura toda
