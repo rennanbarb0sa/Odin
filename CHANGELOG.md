@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.2.35 (23/12/2026)
+
+- Corrigido: ao instalar ou restaurar um APK pelo PC, o app aparecia duplicado em celulares com Pasta Segura ou Dual Messenger. Agora ele entra só no perfil principal
+
 ## 1.2.34 (23/12/2026)
 
 - Configurar o MW4 por dentro, na Central de jogos: sombras, texturas, DLSS, Reflex e as outras opções de vídeo, com Desempenho, Equilibrado, Qualidade ou uma por uma

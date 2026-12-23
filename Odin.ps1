@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.34'
+$OdinVersion = '1.2.35'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -7967,7 +7967,7 @@ function Install-Apk($k, $files) {
     if (-not (Need-For $k)) { return }
     $files = @($files | Where-Object { $_ -like '*.apk' })
     if (-not $files.Count) { Log 'Nenhum arquivo .apk.'; return }
-    Start-Task 'Instalar APK' { foreach ($f in $Arg) { Log ("  {0}: {1}" -f (Split-Path $f -Leaf), ((A install -r $f) -replace '\s+', ' ').Trim()) } } $files (Get-Ser $k)
+    Start-Task 'Instalar APK' { foreach ($f in $Arg) { Log ("  {0}: {1}" -f (Split-Path $f -Leaf), ((A install -r --user 0 $f) -replace '\s+', ' ').Trim()) } } $files (Get-Ser $k)
 }
 function Pick-Apk {
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Aplicativos Android (*.apk)|*.apk'; $d.Multiselect = $true
@@ -12406,7 +12406,7 @@ $btnApkRestore.Add_Click({
     Start-Task 'Restaurar apps (APK)' {
         foreach ($d in Get-ChildItem $Arg -Directory) {
             $apks = @(Get-ChildItem $d.FullName -Filter *.apk | ForEach-Object { $_.FullName }); if (-not $apks.Count) { continue }
-            $r = if ($apks.Count -eq 1) { A install -r $apks[0] } else { $a = @('install-multiple', '-r') + $apks; A @a }
+            $r = if ($apks.Count -eq 1) { A install -r --user 0 $apks[0] } else { $a = @('install-multiple', '-r', '--user', '0') + $apks; A @a }
             Log ("  {0}: {1}" -f $d.Name, (($r -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)).Trim())
         }
         Log 'Restauração concluída.'

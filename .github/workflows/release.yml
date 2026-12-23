@@ -138,6 +138,11 @@ jobs:
         shell: powershell
         run: .\testes\configjogo.ps1
 
+      - name: Conferir a instalacao de APK so no perfil principal
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\apk.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
