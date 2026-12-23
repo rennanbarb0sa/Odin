@@ -103,6 +103,11 @@ jobs:
         shell: powershell
         run: .\testes\excecao.ps1
 
+      - name: Conferir o registro de erros
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\erros.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

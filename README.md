@@ -51,8 +51,8 @@ Algumas funções precisam da internet. Como em qualquer site, o serviço acessa
 |---|---|---|
 | `api.github.com` e `github.com` | Ver se há versão nova do ROdin (uma vez por dia) | Desligar a busca automática em Configurações |
 | `nvidia.com` e `gfwsl.geforce.com` | Ver se há driver novo. Envia só o modelo da placa (uma vez por dia, só com placa NVIDIA) | Desmarcar "Verificar driver novo da NVIDIA uma vez por dia" em Configurações |
-| `1.1.1.1` (Cloudflare) | Ping mostrado no Painel e no Overlay | Sem opção para desligar por enquanto |
-| `google.com/s2/favicons` | Ícones da lista de programas para instalar. Baixa uma vez e guarda. A lista é fixa, não é a dos seus programas | Sem opção para desligar por enquanto |
+| `1.1.1.1` (Cloudflare) | Ping mostrado no Painel e no Overlay | Painel: desligar em Configurações > Internet e privacidade. Overlay: só mede com ele aberto |
+| `google.com/s2/favicons` | Ícones da lista de programas para instalar. Baixa uma vez e guarda. A lista é fixa, não é a dos seus programas | Desligar em Configurações > Internet e privacidade |
 
 **Quando você usa a função**
 
@@ -60,7 +60,7 @@ Algumas funções precisam da internet. Como em qualquer site, o serviço acessa
 |---|---|
 | `play.google.com` e `play-lh.googleusercontent.com` | Nome e ícone dos apps do celular e da TV conectados. Envia o nome do pacote de cada app mostrado (uma vez por app) |
 | `speed.cloudflare.com` | Teste de velocidade |
-| Servidores da Ookla | Teste de velocidade, se você escolher o Speedtest |
+| Servidores da Ookla | Teste de velocidade, se você escolher o Speedtest e aceitar os termos deles |
 | Amazon Web Services (São Paulo, EUA, Frankfurt) | Medir a latência até regiões de servidores de jogos |
 | `8.8.8.8`, `9.9.9.9`, OpenDNS | Diagnóstico de rede e comparação de DNS |
 | `github.com`, `dl.google.com`, `install.speedtest.net` | Baixar os programas auxiliares da tabela abaixo |

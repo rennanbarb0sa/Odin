@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.24'
+$OdinVersion = '1.2.25'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -916,6 +916,50 @@ function A {
 . ([scriptblock]::Create($Prelude))
 
 # ---------------------------------------------------------------- Modos automáticos (sem janela)
+# ---------------------------------------------------------------- Erros que não aparecem na tela (1.2.25)
+# O PowerShell guarda em $Error até os erros tratados com catch {} vazio. O ROdin lê essa lista e grava um resumo em erros.txt
+# (função, linha e mensagem, com os repetidos somados), sem senhas, chaves nem o nome da pasta do usuário.
+$script:ErroFuncoes = {
+# >>> erros-mudos
+function Hide-Sigilo([string]$t) {
+    if ($env:USERPROFILE) { $t = $t -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%' }
+    $t = $t -replace '([A-Z0-9]{5}-){4}[A-Z0-9]{5}', '*****' -replace '(?i)\b(senha|password|passwd|pwd|token|secret|keymaterial|key=)(\W{0,3})\S+', '$1$2***' -replace '(https?://[^\s\?"'']+)\?\S+', '$1?...'
+    $t = ($t -replace '\s+', ' ').Trim(); if ($t.Length -gt 260) { $t = $t.Substring(0, 260) + '...' }; $t
+}
+function Get-ErrosMudos($Lista, [string]$Onde) {
+    # devolve só o que pode ser defeito; "não existe" (arquivo, registro, serviço) é resposta esperada em muitas consultas
+    foreach ($x in @($Lista)) {
+        $e = if ($x -is [Management.Automation.ErrorRecord]) { $x } elseif ($x -and $x.ErrorRecord) { $x.ErrorRecord } else { continue }
+        $id = "$($e.FullyQualifiedErrorId)"; $cat = "$($e.CategoryInfo.Category)"
+        if ($cat -eq 'ObjectNotFound' -and $id -notmatch '^CommandNotFoundException$') { continue }
+        if ($id -match '^NativeCommandError|GetItemProperty|GetCommandCommand|PipelineStopped|StopUpstream') { continue }
+        $f = "$($e.InvocationInfo.MyCommand)"; $pilha = @("$($e.ScriptStackTrace)" -split "`r?`n")[0]; if ($pilha -match '^(?:at|em) ([^,]+),') { $f = $matches[1] }; if ($f -match '[\r\n]' -or $f.Length -gt 60) { $f = '' }
+        $cod = Hide-Sigilo "$($e.InvocationInfo.Line)"; if ($cod.Length -gt 140) { $cod = $cod.Substring(0, 140) + '...' }
+        @{ Onde = $(if ($Onde) { $Onde } else { 'tela' }); Fn = $f; Linha = [int]$e.InvocationInfo.ScriptLineNumber; Msg = (Hide-Sigilo "$($e.Exception.Message)"); Cod = $cod }
+    }
+}
+# >>> erros-mudos-fim
+}
+. $script:ErroFuncoes
+$script:ErrosMudos = [ordered]@{}; $script:ErrosMudou = $false
+$script:ErrArq = Join-Path $DataDir 'erros.txt'
+function Add-ErrosMudos($Lista) {
+    foreach ($m in @($Lista)) { if (-not $m) { continue }; $k = "$($m.Onde)|$($m.Linha)|$($m.Msg)"
+        if ($script:ErrosMudos.Contains($k)) { $script:ErrosMudos[$k].N++; $script:ErrosMudos[$k].Fim = Get-Date } elseif ($script:ErrosMudos.Count -lt 300) { $m.N = 1; $m.Ini = Get-Date; $m.Fim = $m.Ini; $script:ErrosMudos[$k] = $m } else { continue }
+        $script:ErrosMudou = $true }
+}
+function Save-ErrosMudos {
+    if (-not $script:ErrosMudou) { return }; $script:ErrosMudou = $false
+    try {
+        $sb = New-Object Text.StringBuilder; [void]$sb.AppendLine("=== ROdin $OdinVersion, aberto em $($script:ErrAbriu) ===")
+        foreach ($m in $script:ErrosMudos.Values) { [void]$sb.AppendLine("[$($m.Fim.ToString('dd/MM HH:mm:ss'))] $($m.N)x $($m.Onde)$(if ($m.Fn) { " > $($m.Fn)" }), linha $($m.Linha): $($m.Msg)"); if ($m.Cod) { [void]$sb.AppendLine("      $($m.Cod)") } }
+        [IO.File]::WriteAllText($script:ErrArq, $script:ErrAntes + $sb.ToString(), (New-Object Text.UTF8Encoding $true))
+    } catch {}
+}
+# guarda as sessões anteriores (até uns 200 KB) e encurta o log quando passa de 1 MB
+$script:ErrAbriu = Get-Date -Format 'dd/MM/yyyy HH:mm'; $script:ErrAntes = ''
+try { if (Test-Path -LiteralPath $script:ErrArq) { $x0 = [IO.File]::ReadAllText($script:ErrArq); if ($x0.Length -gt 200000) { $x0 = $x0.Substring($x0.Length - 150000); $q0 = $x0.IndexOf('=== ROdin'); if ($q0 -gt 0) { $x0 = $x0.Substring($q0) } }; $script:ErrAntes = $x0 } } catch {}
+try { if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 1MB) { $l0 = @(Get-Content -LiteralPath $LogFile -Tail 4000 -Encoding UTF8); [IO.File]::WriteAllLines($LogFile, [string[]]$l0, (New-Object Text.UTF8Encoding $true)) } } catch {}
 function HLog([string]$m) { try { Add-Content -Path $LogFile -Value ("[{0}] {1}" -f (Get-Date -Format 'dd/MM HH:mm:ss'), $m) -Encoding UTF8 } catch {} }
 if ($Monitor) {
     if ($NativeErr) { HLog "Monitor do provedor: $NativeErr"; exit }
@@ -962,11 +1006,11 @@ function Start-Task([string]$Nome, [scriptblock]$Code, $Arg = $null, [string]$Se
     $rs.SessionStateProxy.SetVariable('ResQ', $ResQ)
     $rs.SessionStateProxy.SetVariable('Sync', $Sync)
     $rs.SessionStateProxy.SetVariable('Arg', $Arg)
-    $rs.SessionStateProxy.SetVariable('TaskName', $Nome)
+    $rs.SessionStateProxy.SetVariable('TaskName', $Nome); $rs.SessionStateProxy.SetVariable('ErroFn', $script:ErroFuncoes.ToString())
     $tid = [guid]::NewGuid().ToString('N'); $rs.SessionStateProxy.SetVariable('TaskId', $tid)
     $ps = [powershell]::Create()
     $ps.Runspace = $rs
-    $body = $Prelude + "`ntry { `$Sync.Comecou[`$TaskId] = 1 } catch {}`nLog ('Iniciando: ' + `$TaskName)`ntry {`n" + $Code.ToString() + "`n} catch { Log ('Erro: ' + `$_.Exception.Message) }`nLog ('Concluído: ' + `$TaskName)"
+    $body = $Prelude + "`ntry { `$Sync.Comecou[`$TaskId] = 1 } catch {}`nLog ('Iniciando: ' + `$TaskName)`ntry {`n" + $Code.ToString() + "`n} catch { Log ('Erro: ' + `$_.Exception.Message) }`ntry { if (`$Error.Count) { . ([scriptblock]::Create(`$ErroFn)); `$em = @(Get-ErrosMudos `$Error.ToArray() `$TaskName); if (`$em.Count) { Send 'ErrosMudos' `$em } } } catch {}`nLog ('Concluído: ' + `$TaskName)"
     [void]$ps.AddScript($body)
     $h = $ps.BeginInvoke()
     [void]$script:Jobs.Add(@{ PS = $ps; H = $h; RS = $rs; Nome = $Nome; Ini = (Get-Date); Tid = $tid })
@@ -1032,7 +1076,7 @@ function Brush([string]$hex) { if ($script:ColorMap -and $script:ColorMap.Contai
 $AccentHex = '#60CDFF'
 try {
     $av = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' -Name AccentColor -EA Stop).AccentColor
-    $bt = [BitConverter]::GetBytes([int]$av)
+    $bt = [BitConverter]::GetBytes([int64]$av)
     $rgb = @($bt[0], $bt[1], $bt[2]) | ForEach-Object { [int]($_ + (255 - $_) * 0.45) }
     $AccentHex = '#{0:X2}{1:X2}{2:X2}' -f $rgb[0], $rgb[1], $rgb[2]
 } catch {}
@@ -3410,6 +3454,7 @@ $xamlText = @'
                 </WrapPanel>
                 <TextBlock x:Name="tBkTam" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" Text="Escolha a pasta ou o pendrive para ver o tamanho e se cabe."/>
                 <TextBlock Text="As senhas do Wi-Fi e a chave do Windows vão num arquivo cifrado, com uma senha que você cria ao fazer o backup. O resto não é cifrado: mantenha o pendrive com você. As senhas salvas nos navegadores não vão no backup: entre com sua conta Google/Microsoft no navegador para sincronizar." Style="{StaticResource Sub}" FontSize="11" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                <TextBlock x:Name="tBkFalta" FontSize="12.5" TextWrapping="Wrap" Foreground="#F5B83D" Visibility="Collapsed" Margin="0,0,0,10"/>
                 <Button x:Name="btnBackupPC" Content="Fazer backup" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
@@ -3755,6 +3800,14 @@ $xamlText = @'
                 </StackPanel>
               </Border>
             </Grid>
+            <Border x:Name="bdCfgNet" Tag="Internet e privacidade|internet privacidade icones ping conexao google play" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Internet e privacidade" Style="{StaticResource H2}"/>
+                <CheckBox x:Name="chkIconesNet" Content="Baixar ícones e nomes dos apps (Google e Play Store)"/>
+                <CheckBox x:Name="chkPingPainel" Content="Medir o ping no Painel (Cloudflare, 1.1.1.1)"/>
+                <TextBlock Text="Desligando, o ROdin não faz mais essas conexões. Os ícones que já foram baixados continuam aparecendo. O teste de velocidade e o diagnóstico de rede continuam funcionando quando você clicar neles." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              </StackPanel>
+            </Border>
             <Border x:Name="bdCfgManut" Tag="Manutenção automática|semanal agendar limpeza ponto restauração winget" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Manutenção automática semanal" Style="{StaticResource H2}"/>
@@ -4088,7 +4141,7 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pRede'          { Draw-Monitor }
         'pDrivers'       { if (-not $script:DrvScanned) { Start-DrvScan } else { Update-DrvVerificado } }
         'pDiscos'        { if (-not $lvDiscos.ItemsSource) { Load-Discos } }
-        'pBackup'        { if (-not $wpBkAbas.Children.Count) { New-SubAbas $wpBkAbas @(@('Antes de formatar', $bdBkFazer), @('Copiar unidade ou pasta', $bdBkCopiar), @('Restaurar', $bdBkRest)) 'Backup'; try { Update-CopAuto } catch {} } }
+        'pBackup'        { if (-not $wpBkAbas.Children.Count) { New-SubAbas $wpBkAbas @(@('Antes de formatar', $bdBkFazer), @('Copiar unidade ou pasta', $bdBkCopiar), @('Restaurar', $bdBkRest)) 'Backup'; try { Update-CopAuto } catch {}; Start-Task 'Ver Wi-Fi e chave do Windows' $jobBkInfo $script:WlanDir } }
         'pArquivos'      { if (-not $script:GanhosDados) { $script:GanhosDados = @{}; Start-Task 'Ganhos rápidos' $jobGanhos } }
         'pBackup'        { Load-CopHist; Update-CopInfo }
         'pConversor'     { Check-CvMotores; if ($cvSub) { try { $script:CvNoMenu = $true; Set-CvTab $cvSub } catch {} } }
@@ -4223,7 +4276,7 @@ $sampler = {
                 # 1ª volta: só o essencial (processador, vídeo, memória, temperatura); ping e lista de programas vêm na próxima
                 $primeira = $false; $Sync.Stats = $s; Start-Sleep -Milliseconds 300; continue
             }
-            try { $r = $pg.Send('1.1.1.1', 1000); $s.Ping = if ($r.Status -eq 'Success') { [int]$r.RoundtripTime } else { $null } } catch { $s.Ping = $null }
+            if ($Sync.SemPing) { $s.Ping = $null } else { try { $r = $pg.Send('1.1.1.1', 1000); $s.Ping = if ($r.Status -eq 'Success') { [int]$r.RoundtripTime } else { $null } } catch { $s.Ping = $null } }
             # Programas: memória e % de CPU (diferença do tempo de CPU desde a última leitura)
             $agora = [datetime]::Now; $nCpu = [Environment]::ProcessorCount
             $procs = @(Get-Process | Where-Object { $_.ProcessName -notin 'Memory Compression', 'Idle', 'System', 'Registry', 'Secure System' })
@@ -4292,7 +4345,7 @@ function Update-Painel {
     try { $rLiveTemp.Text = if ($s.CpuTemp) { ' Temp. do processador' } else { ' Temp. da placa de vídeo' } } catch {}
     $script:TempNota.Visibility = if ($null -eq $s.CpuTemp) { 'Visible' } else { 'Collapsed' }
     $tNet.Text = "↓ $(Fmt $s.NetDown)/s   ↑ $(Fmt $s.NetUp)/s"
-    $tNetInfo.Text = if ($null -ne $s.Ping) { "Ping $($s.Ping) ms" } elseif ($null -eq $s.TopList) { 'Ping: medindo...' } else { 'Ping: sem resposta' }
+    $tNetInfo.Text = if ($Sync.SemPing) { 'Ping: desligado' } elseif ($null -ne $s.Ping) { "Ping $($s.Ping) ms" } elseif ($null -eq $s.TopList) { 'Ping: medindo...' } else { 'Ping: sem resposta' }
     $tNetLink.Text = if ($s.NetLink) { "Conexão: $($s.NetLink)" } else { '' }
     Update-Drives $s
     $u = $s.Uptime
@@ -6296,7 +6349,7 @@ function New-ProgIcon([string]$id, [string]$nome, [int]$tam) {
 }
 # Baixa os ícones que ainda não estão no cache (uma vez; depois funciona offline)
 $faltando = @($AppSites.Keys | Where-Object { $script:ProgNome.ContainsKey($_) -and -not (Test-Path (Icon-File $_)) } | ForEach-Object { @{ Id = $_; Site = $AppSites[$_]; File = (Icon-File $_) } })
-if ($faltando.Count) {
+if ($faltando.Count -and $script:Cfg.IconesNet -ne $false) {
     Start-Task 'Baixar ícones dos programas' {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $wc = New-Object Net.WebClient
@@ -7279,9 +7332,9 @@ $jobMobAvisos = {
         $tam = @{}
         try {
             $ds = A shell 'dumpsys diskstats'
-            $nm = if ($ds -match 'Package Names: (\[.*?\])') { @($matches[1] | ConvertFrom-Json) } else { @() }
-            $as = if ($ds -match 'App Sizes: (\[.*?\])') { @($matches[1] | ConvertFrom-Json) } else { @() }
-            $dd = if ($ds -match 'App Data Sizes: (\[.*?\])') { @($matches[1] | ConvertFrom-Json) } else { @() }
+            $nm = if ($ds -match 'Package Names: (\[.*?\])') { @(($matches[1] | ConvertFrom-Json)) } else { @() }
+            $as = if ($ds -match 'App Sizes: (\[.*?\])') { @(($matches[1] | ConvertFrom-Json)) } else { @() }
+            $dd = if ($ds -match 'App Data Sizes: (\[.*?\])') { @(($matches[1] | ConvertFrom-Json)) } else { @() }
             for ($i = 0; $i -lt $nm.Count; $i++) { $tam[$nm[$i]] = [double]$(if ($i -lt $as.Count) { $as[$i] } else { 0 }) + [double]$(if ($i -lt $dd.Count) { $dd[$i] } else { 0 }) }
         } catch {}
         $lim = (Get-Date).AddDays(-60); $sem = New-Object System.Collections.ArrayList
@@ -7468,7 +7521,7 @@ $jobIcones = {
     if ($n) { Log "Ícones dos apps: $n baixados da Play Store." }
 }
 function Start-IconesFila {
-    if ($script:IconeRodando -or -not $script:IconeFila.Count) { return }
+    if ($script:Cfg.IconesNet -eq $false) { $script:IconeFila.Clear(); return }; if ($script:IconeRodando -or -not $script:IconeFila.Count) { return }
     $l = @($script:IconeFila); $script:IconeFila.Clear(); $script:IconeRodando = $true
     Start-Task 'Ícones dos apps' $jobIcones @{ Pkgs = $l; Dir = $script:IconeDir }
 }
@@ -7855,9 +7908,9 @@ $jobPkgs = {
     $ds = A shell 'dumpsys diskstats'
     try {
         if ($ds -match 'Package Names:\s*(\[.*?\])') {
-            $names = @($matches[1] | ConvertFrom-Json)
-            $a = if ($ds -match 'App Sizes:\s*(\[.*?\])') { @($matches[1] | ConvertFrom-Json) } else { @() }
-            $b = if ($ds -match 'App Data Sizes:\s*(\[.*?\])') { @($matches[1] | ConvertFrom-Json) } else { @() }
+            $names = @(($matches[1] | ConvertFrom-Json))
+            $a = if ($ds -match 'App Sizes:\s*(\[.*?\])') { @(($matches[1] | ConvertFrom-Json)) } else { @() }
+            $b = if ($ds -match 'App Data Sizes:\s*(\[.*?\])') { @(($matches[1] | ConvertFrom-Json)) } else { @() }
             for ($i = 0; $i -lt $names.Count; $i++) { $D.Size[$names[$i]] = [double]$(if ($i -lt $a.Count) { $a[$i] } else { 0 }) + [double]$(if ($i -lt $b.Count) { $b[$i] } else { 0 }) }
         }
     } catch {}
@@ -9103,7 +9156,7 @@ function Ask-SenhaBackup([string]$Modo, [string]$Texto, [string]$Erro = '', [str
     $r = @{ Acao = $script:SenhaDlg.Acao; Senha = $script:SenhaDlg.Senha }; foreach ($c in $campos) { $c.Clear() }; $script:SenhaDlg = $null; $r
 }
 $jobCofreFazer = {
-    . ([scriptblock]::Create($Arg.Fun)); $r = @{ Ok = $false; Msg = ''; N = 0; Dest = $Arg.Dest; Chave = $false }
+    . ([scriptblock]::Create($Arg.Fun)); $r = @{ Ok = $false; Msg = ''; N = 0; Dest = $Arg.Dest; Chave = $false; PedWifi = $Arg.Wifi; PedChave = $Arg.Chave }
     try {
         $it = @(); if ($Arg.Wifi) { $it += @(Read-WifiSalvos $Arg.Netsh); $r.N = $it.Count }
         if ($Arg.Chave) { $k = (Get-CimInstance SoftwareLicensingService -EA SilentlyContinue).OA3xOriginalProductKey; if ($k) { $it += @{ Tipo = 'chave'; Nome = 'chave-windows'; Conteudo = "$k" }; $r.Chave = $true } }
@@ -9149,24 +9202,58 @@ function Test-BackupAntigo([string]$Base) {
     $q = Ask-SenhaBackup 'criar' 'O ROdin guarda as redes Wi-Fi e a chave do Windows num arquivo cifrado, confere e só depois apaga os arquivos em texto.'
     if ($q.Acao -eq 'ok') { Start-Task 'Proteger backups antigos' $jobCofreAntigo @{ Pastas = $l; Senha = $q.Senha; Fun = $script:CofreFuncoes.ToString() } }
 }
+$script:WlanDir = "$env:ProgramData\Microsoft\Wlansvc\Profiles\Interfaces"
+$jobBkInfo = {
+    $n = @(Get-ChildItem -Path (Join-Path $Arg '*\*.xml') -File -EA SilentlyContinue).Count
+    $k = $false; try { $k = [bool](Get-CimInstance SoftwareLicensingService -EA Stop).OA3xOriginalProductKey } catch {}
+    Send 'BkInfo' @{ Wifi = $n; Chave = $k }
+}
+$Handlers['ErrosMudos'] = { param($v) Add-ErrosMudos $v }
+$Handlers['BkInfo'] = { param($v)
+    $script:BkInfo = $v; $f = @()
+    $bkWifi.IsEnabled = $v.Wifi -gt 0; $bkChave.IsEnabled = [bool]$v.Chave
+    if ($v.Wifi) { $bkWifi.Content = "Redes Wi-Fi: $($v.Wifi) $(if ($v.Wifi -eq 1) { 'salva' } else { 'salvas' }) (com senha de proteção)" } else { $bkWifi.IsChecked = $false; $bkWifi.Content = 'Redes Wi-Fi: nenhuma salva neste PC'; $f += 'Este PC não tem redes Wi-Fi salvas (é normal em PC que usa cabo).' }
+    if ($v.Chave) { $bkChave.Content = 'Chave do Windows (com senha de proteção)' } else { $bkChave.IsChecked = $false; $bkChave.Content = 'Chave do Windows: não está na placa-mãe'; $f += 'A chave do Windows não está gravada na placa-mãe. Antes de formatar, veja em Configurações > Sistema > Ativação se a licença está vinculada à sua conta Microsoft. Se não estiver, guarde a chave que você comprou.' }
+    $tBkFalta.Text = $f -join "`n"; $tBkFalta.Visibility = $(if ($f.Count) { 'Visible' } else { 'Collapsed' })
+}
+function Show-BackupResumo([string]$dest) {
+    $j = New-JanelaRodin 540 'Backup pronto' $dest $null
+    foreach ($l in @($script:BkResumo)) { $x = New-Object Windows.Controls.TextBlock; $x.Text = "$(if ($l.Ok) { '✓' } else { '✗' })  $($l.T)"; $x.TextWrapping = 'Wrap'; $x.FontSize = 14; $x.Foreground = Brush $(if ($l.Ok) { '#86EFAC' } else { '#F5B83D' }); $x.Margin = '0,0,0,8'; [void]$j.Corpo.Children.Add($x) }
+    $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Right'
+    $ba = New-BotaoRodin 'Abrir pasta' 'ghost'; $ba.Tag = $dest; $ba.Add_Click({ param($s) Start-Process explorer.exe "`"$($s.Tag)`"" })
+    $bo = New-BotaoRodin 'OK'; $bo.IsDefault = $true; $bo.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+    [void]$sp.Children.Add($ba); [void]$sp.Children.Add($bo); $j.Rodape.Child = $sp; [void]$j.W.ShowDialog()
+}
 $btnBackupPC.Add_Click({
+    $script:BkResumo = @()
     $base = $txtBk.Text.Trim(); if (-not $base -or -not (Test-Path $base)) { Log 'Escolha a pasta/pendrive do backup.'; return }
     $dest = Join-Path $base ("ROdin-Backup-{0}-{1:yyyyMMdd-HHmm}" -f $env:COMPUTERNAME, (Get-Date))
+    if (-not @($bkDrivers, $bkWifi, $bkApps, $bkPessoal, $bkSaves, $bkFav, $bkChave, $bkRodin | Where-Object { $_.IsChecked }).Count) { Show-Aviso 'Marque pelo menos um item para guardar.' 'Backup'; return }
     if ($bkWifi.IsChecked -or $bkChave.IsChecked) {
         $oq = @($(if ($bkWifi.IsChecked) { 'as senhas do Wi-Fi' }), $(if ($bkChave.IsChecked) { 'a chave do Windows' })) | Where-Object { $_ }
         $q = Ask-SenhaBackup 'criar' "Esta senha protege $($oq -join ' e ') no backup. Você vai precisar dela para restaurar." '' 'Continuar sem eles'
         if (-not $q.Acao) { Log 'Backup cancelado.'; return }
         if ($q.Acao -eq 'ok') { $btnBackupPC.IsEnabled = $false; Start-Task 'Proteger Wi-Fi e chave do Windows' $jobCofreFazer @{ Wifi = [bool]$bkWifi.IsChecked; Chave = [bool]$bkChave.IsChecked; Dest = $dest; Senha = $q.Senha; Fun = $script:CofreFuncoes.ToString(); Netsh = $script:NetshExe }; return }
-        Log 'Backup sem as redes Wi-Fi e sem a chave do Windows (você escolheu continuar sem senha).'
+        Log 'Backup sem as redes Wi-Fi e sem a chave do Windows (você escolheu continuar sem senha).'; $script:BkResumo += @{ Ok = $false; T = "Ficou de fora, porque você escolheu continuar sem senha: $($oq -join ' e ')" }
     }
     Start-BackupResto $dest
 })
 $Handlers['CofreFeito'] = { param($v)
     $btnBackupPC.IsEnabled = $true
     if (-not $v.Ok -and -not (Confirm "Não consegui guardar o Wi-Fi e a chave do Windows: $($v.Msg)`n`nContinuar o backup sem eles?" -Titulo 'Backup' -Botao 'Continuar sem eles')) { return }
+    if ($v.Ok) {
+        if ($v.PedWifi) { $script:BkResumo += $(if ($v.N) { @{ Ok = $true; T = "$($v.N) rede(s) Wi-Fi, no arquivo protegido segredos.rodin" } } else { @{ Ok = $false; T = 'Wi-Fi: nenhuma rede salva neste PC' } }) }
+        if ($v.PedChave) { $script:BkResumo += $(if ($v.Chave) { @{ Ok = $true; T = 'Chave do Windows, no arquivo protegido segredos.rodin' } } else { @{ Ok = $false; T = 'Chave do Windows: não está gravada na placa-mãe' } }) }
+    } else { $script:BkResumo += @{ Ok = $false; T = "Wi-Fi e chave do Windows não foram salvos: $($v.Msg)" } }
     Start-BackupResto $v.Dest
 }
 function Start-BackupResto([string]$dest) {
+    $resto = @($bkDrivers, $bkApps, $bkPessoal, $bkSaves, $bkFav, $bkRodin | Where-Object { $_.IsChecked }).Count
+    if (-not $resto) {   # só Wi-Fi e chave: não precisa da janela preta, e sem nada salvo não cria pasta
+        if (Test-Path -LiteralPath (Join-Path $dest 'segredos.rodin')) { Show-BackupResumo $dest }
+        else { Show-Aviso ("Nenhuma pasta foi criada, porque não havia nada para guardar:`n`n" + (@($script:BkResumo | ForEach-Object { "• $($_.T)" }) -join "`n")) 'Backup' }
+        return
+    }
     $c = New-Object System.Collections.ArrayList
     [void]$c.Add("New-Item -ItemType Directory -Path '__D__' -Force | Out-Null")
     if ($bkDrivers.IsChecked) { [void]$c.Add("Write-Host '>> Drivers...' -ForegroundColor Cyan; `$n = @(Export-WindowsDriver -Online -Destination '__D__\Drivers').Count; Write-Host `"   `$n drivers salvos`"") }
@@ -9181,11 +9268,14 @@ function Start-BackupResto([string]$dest) {
     if ($bkSaves.IsChecked) { foreach ($sv in @(@('Saved Games', (Join-Path $env:USERPROFILE 'Saved Games')), @('My Games', (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games')))) { if (Test-Path $sv[1]) { [void]$c.Add("Write-Host '>> Saves: $($sv[0])...' -ForegroundColor Cyan; robocopy '$($sv[1])' '__D__\Saves\$($sv[0])' /E /R:1 /W:1 /XJ /NFL /NDL /NP | Select-Object -Last 4") } } }
     if ($bkFav.IsChecked) { foreach ($bf in @(@('Chrome', "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks"), @('Edge', "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Bookmarks"))) { if (Test-Path $bf[1]) { [void]$c.Add("Write-Host '>> Favoritos do $($bf[0])...' -ForegroundColor Cyan; New-Item -ItemType Directory -Path '__D__\Favoritos\$($bf[0])' -Force | Out-Null; Copy-Item '$($bf[1])' '__D__\Favoritos\$($bf[0])\Bookmarks' -Force") } } }
     if ($bkRodin.IsChecked) { [void]$c.Add("Write-Host '>> Configurações do ROdin...' -ForegroundColor Cyan; robocopy '$DataDir' '__D__\ROdin' *.json *.rodintheme *.odintheme /R:1 /W:1 /NFL /NDL /NP | Out-Null") }
+    foreach ($l in @($script:BkResumo)) { if ($l) { [void]$c.Add("Write-Host '$(if ($l.Ok) { 'OK ' } else { '!! ' }) $("$($l.T)" -replace "'", "''")' -ForegroundColor $(if ($l.Ok) { 'Green' } else { 'Yellow' })") } }
     [void]$c.Add("Write-Host ''; Write-Host 'Backup salvo em: __D__' -ForegroundColor Green; Start-Process explorer.exe '__D__'")
     Start-Console 'ROdin - Backup para formatar' (($c -join '; ').Replace('__D__', $dest))
 }
+function Test-RestoBackup([string]$src) { [bool](@('WiFi', 'Drivers', 'programas-winget.json', 'programas-instalados.txt', 'Saves', 'Favoritos', 'ROdin', 'chave-windows.txt', 'Pessoal') | Where-Object { Test-Path -LiteralPath (Join-Path $src $_) } | Select-Object -First 1) }
 $btnRestaurarPC.Add_Click({
     $src = $txtRs.Text.Trim(); if (-not $src -or -not (Test-Path $src)) { Log 'Escolha a pasta do backup.'; return }
+    if (-not (Test-RestoBackup $src) -and -not (Test-Path -LiteralPath (Join-Path $src 'segredos.rodin'))) { Show-Aviso "Não achei nada para restaurar nesta pasta:`n$src`n`nEscolha a pasta ROdin-Backup-... que tem o backup dentro." 'Restaurar'; return }
     if (-not (Confirm "Restaurar Wi-Fi, drivers e programas a partir de:`n$src ?")) { return }
     if (Test-Path -LiteralPath (Join-Path $src 'segredos.rodin')) { Start-CofreAbrir $src ''; return }
     Start-RestauraResto $src
@@ -9199,10 +9289,11 @@ $Handlers['CofreAberto'] = { param($v)
     $btnRestaurarPC.IsEnabled = $true
     if ($v.Senha) { Start-CofreAbrir $v.Src 'Senha errada (ou o arquivo foi alterado). Tente de novo.'; return }
     if (-not $v.Ok) { if (-not (Confirm "Não consegui restaurar o Wi-Fi: $($v.Msg)`n`nContinuar com drivers e programas?" -Titulo 'Restaurar' -Botao 'Continuar')) { return } }
-    else { Show-Aviso ("$($v.Wifi.Ok) rede(s) Wi-Fi restaurada(s)$(if ($v.Wifi.Erro) { " e $($v.Wifi.Erro) com erro" })." + $(if ($v.Chave) { "`n`nChave do Windows: $($v.Chave)`nEla fica gravada na placa-mãe, e o Windows costuma ativar sozinho." }) + "`n`nAgora o ROdin restaura os drivers e os programas numa janela à parte.") 'Restaurar' }
+    else { Show-Aviso ("$($v.Wifi.Ok) rede(s) Wi-Fi restaurada(s)$(if ($v.Wifi.Erro) { " e $($v.Wifi.Erro) com erro" })." + $(if ($v.Chave) { "`n`nChave do Windows: $($v.Chave)`nEla fica gravada na placa-mãe, e o Windows costuma ativar sozinho." }) + $(if (Test-RestoBackup $v.Src) { "`n`nAgora o ROdin restaura o resto numa janela à parte." })) 'Restaurar' }
     Start-RestauraResto $v.Src
 }
 function Start-RestauraResto([string]$src) {
+    if (-not (Test-RestoBackup $src)) { return }
     $cmd = @'
 if (Test-Path '__S__\WiFi') { Write-Host '>> Redes Wi-Fi...' -ForegroundColor Cyan; Get-ChildItem '__S__\WiFi' -Filter *.xml | ForEach-Object { Start-Process netsh -ArgumentList ('wlan add profile filename="' + $_.FullName + '" user=all') -Wait -NoNewWindow } }
 if (Test-Path '__S__\Drivers') { Write-Host '>> Drivers...' -ForegroundColor Cyan; pnputil /add-driver '__S__\Drivers\*.inf' /subdirs /install }
@@ -10218,7 +10309,7 @@ function Show-Hub {
         [void]$st.Children.Add($hd)
         $avisos = New-Object System.Collections.ArrayList
         if ($c.On) {
-            $gm = New-Object Windows.Controls.UniformGrid; $gm.Columns = 2; $gm.Margin = '0,14,0,0'
+            $gm = New-Object Windows.Controls.Primitives.UniformGrid; $gm.Columns = 2; $gm.Margin = '0,14,0,0'
             if ($null -ne $d.Bat) { [void]$gm.Children.Add((New-HubBarra 'Bateria' "$($d.Bat)%" ($d.Bat / 100) $(if ($d.Bat -le 20) { '#FF99A4' } else { '#6CCB5F' }))) }
             elseif ($d.Mt -and $d.Ma) { $fr = $d.Ma / $d.Mt; [void]$gm.Children.Add((New-HubBarra 'Memória livre' (Fmt $d.Ma) $fr $(if ($fr -lt 0.15) { '#FF99A4' } elseif ($fr -lt 0.3) { '#F5B83D' } else { '#6CCB5F' }))) }
             if ($d.Tot) { $us = $d.Tot - $d.Liv; [void]$gm.Children.Add((New-HubBarra 'Espaço' "$(Fmt $us) de $(Fmt $d.Tot)" ($us / $d.Tot) $(if ($d.Liv / $d.Tot -lt 0.1) { '#FF99A4' } else { '#60CDFF' }))) }
@@ -10327,8 +10418,9 @@ function Start-Anim($alvo, $prop, [double]$para, [int]$ms, $ease = $null, $de = 
 }
 try {
     if (Test-Path -LiteralPath $script:AvArq) {
-        foreach ($o in @(Get-Content -LiteralPath $script:AvArq -Raw -Encoding UTF8 | ConvertFrom-Json)) {
-            if (-not $o -or -not $o.Tit) { continue }
+        $avL = Get-Content -LiteralPath $script:AvArq -Raw -Encoding UTF8 | ConvertFrom-Json   # no PowerShell 5.1 a lista vem inteira; precisa ir para uma variável antes do foreach
+        foreach ($o in $avL) {
+            if (-not $o -or -not $o.Tit -or "$($o.Id)" -match '\s') { continue }   # com espaço no Id: aviso embaralhado por versões antigas
             $t = Get-Date; try { $t = [datetime]::ParseExact("$($o.T)", 'yyyy-MM-dd HH:mm:ss', $null) } catch {}
             [void]$script:Avisos.Add(@{ Id = "$($o.Id)"; T = $t; Cat = "$($o.Cat)"; Tit = "$($o.Tit)"; Det = "$($o.Det)"; Link = "$($o.Link)"; Botao = "$($o.Botao)"; Lido = [bool]$o.Lido })
         }
@@ -11753,8 +11845,24 @@ $script:SpTimer.Add_Tick({
     if ($S::PingUp) { $rPingUl.Text = " {0:N0}" -f $S::PingUp }
     if ($ph -eq 4 -or $ph -eq 5) { Finish-Speed $ph }
 })
+function Ask-Ookla {
+    if ($script:Cfg.OoklaAceite) { return $true }
+    $j = New-JanelaRodin 540 'Usar o Speedtest da Ookla?' 'Este teste é de outra empresa e tem termos próprios' $null
+    foreach ($t in @(@('Ao continuar, você aceita a licença, os termos de uso e a política de privacidade da Ookla. Ela recebe o resultado do teste, o seu endereço IP e dados da conexão.', '#C8C8D0', 14), @('A licença só permite uso pessoal e não comercial. Se você atende clientes, use o teste da Cloudflare.', '#F5B83D', 14))) {
+        $x = New-Object Windows.Controls.TextBlock; $x.Text = $t[0]; $x.TextWrapping = 'Wrap'; $x.Foreground = Brush $t[1]; $x.FontSize = $t[2]; $x.Margin = '0,0,0,12'; [void]$j.Corpo.Children.Add($x) }
+    $w = New-Object Windows.Controls.WrapPanel
+    foreach ($l in @(@('Ler a licença', 'https://www.speedtest.net/about/eula'), @('Termos de uso', 'https://www.speedtest.net/about/terms'), @('Privacidade', 'https://www.speedtest.net/about/privacy'))) { $b = New-BotaoRodin $l[0] 'ghost'; $b.Tag = $l[1]; $b.Margin = '0,0,8,4'; $b.Add_Click({ param($s) Start-Process ([string]$s.Tag) }); [void]$w.Children.Add($b) }
+    [void]$j.Corpo.Children.Add($w)
+    $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Right'
+    $bn = New-BotaoRodin 'Usar Cloudflare' 'ghost'; $bn.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+    $by = New-BotaoRodin 'Aceitar e testar'; $by.Add_Click({ param($s) $script:OoklaRes = $true; [Windows.Window]::GetWindow($s).Close() })
+    [void]$sp.Children.Add($bn); [void]$sp.Children.Add($by); $j.Rodape.Child = $sp; $script:OoklaRes = $false; [void]$j.W.ShowDialog()
+    if ($script:OoklaRes) { $script:Cfg.OoklaAceite = (Get-Date -Format 's'); Save-Cfg; Log 'Termos da Ookla aceitos.' }
+    [bool]$script:OoklaRes
+}
 function Start-Speed {
     if ($script:SpTimer.IsEnabled) { return }
+    if ($cbSpeedSrv.SelectedIndex -eq 1 -and (Find-SpeedCli) -and -not (Ask-Ookla)) { $cbSpeedSrv.SelectedIndex = 0 }
     $S = [OdinNative.Speed]; $S::Phase = 0; $S::CurMbps = 0; $S::DownMbps = 0; $S::UpMbps = 0; $S::PingIdle = 0; $S::PingDown = 0; $S::PingUp = 0; $S::Jitter = 0; $S::Error = ''
     $script:SpTicks = @(0, 5, 10, 50, 100, 250, 500, 750, 1000)
     Build-SpeedGauge
@@ -12383,6 +12491,8 @@ $tbCfgNome.Add_LostFocus({
 $chkIniciarWin.Add_Click({ $tr = New-ScheduledTaskTrigger -AtLogOn -User ([Security.Principal.WindowsIdentity]::GetCurrent().Name); if (-not (Set-OdinTask 'Iniciar com o Windows' '-Bandeja' $tr ([bool]$chkIniciarWin.IsChecked))) { $chkIniciarWin.IsChecked = -not $chkIniciarWin.IsChecked } })
 $chkBandeja.Add_Click({ $script:Cfg.Bandeja = [bool]$chkBandeja.IsChecked; Save-Cfg })
 $chkAlertaTemp.Add_Click({ $script:Cfg.AlertaTemp = [bool]$chkAlertaTemp.IsChecked; Save-Cfg })
+$chkIconesNet.IsChecked = ($script:Cfg.IconesNet -ne $false); $chkIconesNet.Add_Click({ $script:Cfg.IconesNet = [bool]$chkIconesNet.IsChecked; Save-Cfg })
+$chkPingPainel.IsChecked = ($script:Cfg.PingPainel -ne $false); $Sync.SemPing = ($script:Cfg.PingPainel -eq $false); $chkPingPainel.Add_Click({ $script:Cfg.PingPainel = [bool]$chkPingPainel.IsChecked; $Sync.SemPing = -not $chkPingPainel.IsChecked; Save-Cfg })
 $chkDriverNv.Add_Click({ $script:Cfg.DriverNv = [bool]$chkDriverNv.IsChecked; Save-Cfg })
 $txtLimGpu.Add_LostFocus({ $v = 0; if ([int]::TryParse($txtLimGpu.Text, [ref]$v)) { $script:Cfg.LimGpu = $v; Save-Cfg } })
 $txtLimCpu.Add_LostFocus({ $v = 0; if ([int]::TryParse($txtLimCpu.Text, [ref]$v)) { $script:Cfg.LimCpu = $v; Save-Cfg } })
@@ -12403,7 +12513,7 @@ $tManut.Text = if ($chkManut.IsChecked) { "Agendada: toda $($cbManutDia.Selected
 $tSobre.Text = "ROdin · central do PC, celular e TV`nPasta do programa: $(Split-Path $PSCommandPath)`nDados: $DataDir`nSe mudar a pasta do ROdin de lugar, ligue de novo as opções automáticas."
 $btnAbrirDados.Add_Click({ Start-Process explorer.exe $DataDir })
 # ---------- Configurações: busca, seções e novos cartões
-$script:CfgCartoes = @($bdCfgAparencia, $gdCfgIni, $bdCfgManut, $bdCfgTeclas, $bdCfgBackup, $bdCfgDados, $bdCfgSobre)
+$script:CfgCartoes = @($bdCfgAparencia, $gdCfgIni, $bdCfgNet, $bdCfgManut, $bdCfgTeclas, $bdCfgBackup, $bdCfgDados, $bdCfgSobre)
 foreach ($c in $script:CfgCartoes) {
     $b = New-Object Windows.Controls.Button; $b.Content = ("$($c.Tag)" -split '\|')[0]; $b.Tag = $c; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,6,6'; $b.MinHeight = 28; $b.Padding = '10,2'; $b.FontSize = 12
     $b.Add_Click({ param($s) $tbCfgBusca.Text = ''; $s.Tag.BringIntoView() }); [void]$wpCfgSecoes.Children.Add($b) }
@@ -12865,7 +12975,8 @@ $btnReport.Add_Click({
     try {
         $d = Join-Path ([Environment]::GetFolderPath('Desktop')) ("ROdin-problema-{0:yyyyMMdd-HHmm}" -f (Get-Date))
         New-Item -ItemType Directory -Path $d -Force | Out-Null
-        if (Test-Path $LogFile) { Get-Content $LogFile -Tail 400 | Set-Content (Join-Path $d 'log.txt') -Encoding UTF8 }
+        if (Test-Path $LogFile) { Get-Content $LogFile -Tail 400 -Encoding UTF8 | Set-Content (Join-Path $d 'log.txt') -Encoding UTF8 }
+        Save-ErrosMudos; foreach ($ax in 'erros.txt', 'diagnostico.txt') { $ap = Join-Path $DataDir $ax; if (Test-Path -LiteralPath $ap) { Get-Content -LiteralPath $ap -Tail 600 -Encoding UTF8 | Set-Content (Join-Path $d $ax) -Encoding UTF8 } }
         $os = Get-CimInstance Win32_OperatingSystem; $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
         $info = @(
             "ROdin $OdinVersion", "Windows: $($os.Caption) $($cv.DisplayVersion) (build $($cv.CurrentBuild).$($cv.UBR))", "PowerShell: $($PSVersionTable.PSVersion)",
@@ -13197,7 +13308,7 @@ $timer.Add_Tick({
             $hj = (Get-Date).Date; if ($script:LogDia -ne $hj) { $script:LogDia = $hj; [void]$new.AppendLine(''); [void]$new.AppendLine("──── $((Get-Culture).TextInfo.ToTitleCase($hj.ToString('dddd, dd/MM/yyyy'))) ────") }
             $l2 = $line; try { if ($line -match '\] Concluído: ') { $l2 = $line -replace '\] Concluído: ', '] ✓ Concluído: ' } elseif ($line -match '\] (Erro|Não foi possível|Não consegui)') { $l2 = $line -replace '\] ', '] ✗ ' } } catch {}
             [void]$new.AppendLine($l2); $lastL = $line; Save-LinhaRodin $line }
-        if ($new.Length) { [void]$script:LogTudo.Append($new.ToString()); if ($script:AtivFiltro -eq 'tudo') { $txtLog.AppendText($new.ToString()); $txtLog.ScrollToEnd() } else { Show-AtivLog }; $tLastLog.Text = $lastL; Update-AtivBotao }
+        if ($new.Length) { try { [IO.File]::AppendAllText($LogFile, $new.ToString(), [Text.Encoding]::UTF8) } catch {}; [void]$script:LogTudo.Append($new.ToString()); if ($script:AtivFiltro -eq 'tudo') { $txtLog.AppendText($new.ToString()); $txtLog.ScrollToEnd() } else { Show-AtivLog }; $tLastLog.Text = $lastL; Update-AtivBotao }
     }
     $r = $null
     while ($ResQ.TryDequeue([ref]$r)) { if ($Handlers.ContainsKey($r.K)) { $Sync.TickEtapa = "resultado $($r.K)"; $Sync.TickIni = Get-Date; try { & $Handlers[$r.K] $r.V } catch { Write-ErroTela "resultado $($r.K)" $_ } } }
@@ -13208,6 +13319,8 @@ $timer.Add_Tick({
         if ($script:tick % 2 -eq 0) { if ($bdAtiv.Visibility -eq 'Visible' -and ($nRod -or $spRodando.Children.Count)) { Update-Rodando }; if ($nRod -ne $script:NRodAnt) { $script:NRodAnt = $nRod; Update-AtivBotao } }
     }
     $script:tick++
+    if ($script:tick % 20 -eq 0 -and $Error.Count) { try { $eL = $Error.ToArray(); $Error.Clear(); Add-ErrosMudos @(Get-ErrosMudos $eL '') } catch {} }
+    if ($script:tick % 60 -eq 0) { Save-ErrosMudos }
     Invoke-Etapa 'Arrastar arquivos' { Check-Drop }
     Invoke-Etapa 'Avisos no canto' { Watch-Banners }
     if (-not $script:PreCarregado -and $script:tick % 4 -eq 0) { Invoke-Etapa 'Pré-carregar páginas' { Invoke-PreCarga } }
@@ -13574,6 +13687,7 @@ $win.Add_Closing({
     if ($script:Partida) { Stop-Partida }; if ($script:Rec) { Stop-Rec }; if ($script:Ov) { $script:Ov.Close() }
     $Sync.Run = $false; $timer.Stop()
     try { Save-Energia } catch {}
+    try { Add-ErrosMudos @(Get-ErrosMudos $Error.ToArray() ''); Save-ErrosMudos } catch {}
     if ($Sync.Adb) { try { & $Sync.Adb kill-server 2>&1 | Out-Null } catch {} }
     try { $script:Tray.Visible = $false; $script:Tray.Dispose() } catch {}
 })

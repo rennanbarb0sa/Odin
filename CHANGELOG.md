@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 1.2.25 (23/12/2026)
+
+- Backup para formatar: mostra quantas redes Wi-Fi existem e se há chave do Windows na placa-mãe. Sem nada para guardar, avisa e não cria pasta vazia. No fim, mostra um resumo do que foi salvo
+- Restaurar: avisa quando a pasta escolhida não tem backup
+- O log voltou a ser salvo em arquivo (estava parado). Erros que antes sumiam sem aviso vão para o erros.txt, sem senhas nem chaves, e entram em Reportar problema
+- Corrigido: a lista de avisos se embaralhava ao reabrir o ROdin
+- Corrigido: erro na tela de Dispositivos com aparelho conectado
+- Corrigido: tamanhos dos apps em Apps sem uso
+- Corrigido: leitura da cor de destaque do Windows
+- Speedtest da Ookla: pede o aceite dos termos na primeira vez (a licença é só para uso pessoal)
+- Configurações > Internet e privacidade: opções para desligar os ícones baixados da internet e o ping do Painel
+
 ## 1.2.24 (22/12/2026)
 
 - Jogos: tirar o antivírus da pasta de um jogo agora pede confirmação, mostra o risco e vale por 30 dias. Depois o ROdin tira a exceção e avisa
