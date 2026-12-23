@@ -133,6 +133,11 @@ jobs:
         shell: powershell
         run: .\testes\aviso.ps1
 
+      - name: Conferir a configuracao do jogo por dentro (Dota 2)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\configjogo.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

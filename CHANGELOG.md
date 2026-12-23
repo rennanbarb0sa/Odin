@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.33 (23/12/2026)
+
+- Configurar o Dota 2 por dentro, na Central de jogos: as opções de vídeo do menu do jogo, com Desempenho, Equilibrado, Qualidade ou uma por uma
+- Mostra em amarelo o que vai mudar, pede confirmação, só aplica com o jogo fechado, confere depois de gravar e tem Desfazer
+- Se você tem um autoexec.cfg que manda mais que o menu, o ROdin avisa e atualiza os dois
+
 ## 1.2.32 (23/12/2026)
 
 - Corrigido: em alguns jogos, como Dota 2 e Call of Duty, os ajustes iam para o .exe errado e não valiam. Ao abrir, o ROdin passa os ajustes que você já ligou para o jogo certo e avisa

@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.32'
+$OdinVersion = '1.2.33'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5365,6 +5365,7 @@ function Undo-Mudanca($m) {
         'startup' { $r = $m.Ref; Set-StartupItem ([pscustomobject]@{ Appr = $r.Appr; NomeReg = $r.NomeReg; Nome = $r.Nome }) ([bool]$r.Volta); try { Load-Startup } catch {} }
         'dns' { Get-NetAdapter -Physical | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; ipconfig /flushdns | Out-Null; Log 'DNS voltou para o automático.' }
         'app' { Start-Process "ms-windows-store://search/?query=$([uri]::EscapeDataString(($m.Nome -replace ' removido$', '')))"; Log "Abrindo a Microsoft Store para reinstalar: $($m.Nome -replace ' removido$', '')"; return }
+        'cfgjogo' { if (-not (Undo-CfgJogo ([string]$m.Ref))) { return } }
         'cmd' { & cmd.exe /c ([string]$m.Ref) | Out-Null; Log "Desfeito: $($m.Nome)" }
         default { Log "Não sei desfazer isto sozinho: $($m.Nome)"; return }
     }
@@ -5724,6 +5725,7 @@ function Get-CodChecklist {
     $res.Arquivo = $f.Name; $res
 }
 . (Join-Path $OdinDir 'modulos\Jogos.ps1')
+. (Join-Path $OdinDir 'modulos\ConfigJogo.ps1')
 $btnJogosScan.Add_Click({ $tJogosQtd.Text = 'Procurando jogos...'; $tJogosQtd.Visibility = 'Visible'; Start-Task 'Procurar jogos' $jobJogos })
 $btnJogoAdd.Add_Click({
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'

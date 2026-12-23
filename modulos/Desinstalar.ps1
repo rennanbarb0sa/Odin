@@ -29,7 +29,7 @@ foreach ($p in $perfis) {
 }
 if ($Tudo -and (Test-Path -LiteralPath $dados)) {
     # só o que o ROdin cria: uma pasta de outra origem ali dentro não é apagada
-    Get-ChildItem -LiteralPath $dados -Force | Where-Object { -not $_.PSIsContainer -or $_.Name -match '^(cs|icones|motores|sessoes|versao-anterior|atualizar|torrents|platform-tools|config-antiga-.*)$' } | Remove-Item -Recurse -Force
+    Get-ChildItem -LiteralPath $dados -Force | Where-Object { -not $_.PSIsContainer -or $_.Name -match '^(cs|icones|motores|sessoes|versao-anterior|atualizar|torrents|jogos-cfg|platform-tools|config-antiga-.*)$' } | Remove-Item -Recurse -Force
     if (Get-ChildItem -LiteralPath $dados -Force) { L "ficou em $dados`: $((Get-ChildItem -LiteralPath $dados -Force | ForEach-Object { $_.Name }) -join ', ')" } else { Remove-Item -LiteralPath $dados -Force; L 'dados apagados' }
 }
 L "fim (tudo=$([bool]$Tudo))"; exit 0

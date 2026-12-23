@@ -430,6 +430,8 @@ function Show-CjPlaca($j) {
     [void]$spJogo.Children.Add($c.B); $t = New-CjT 'Para mudar, use o NVIDIA App por enquanto. Mudar pelo ROdin vem na próxima versão, sempre só neste jogo e com Desfazer.' 12.5 '#9A9AA5'; $t.Margin = '0,0,12,8'; [void]$spJogo.Children.Add($t)
 }
 function Show-CjJogoAba($j) {
+    $fc = Get-CgFicha $j; if ($fc -and -not $fc.Erro) { Show-CgAba $j $fc; return }
+    if ($fc) { $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT "Não consegui ler as opções do jogo: $($fc.Erro)." 13.5 '#F5B83D')); [void]$spJogo.Children.Add($c.B) }
     $d = Get-CjDicas $j; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'O que mudar dentro do jogo' 17 '#FFFFFF' 'SemiBold'))
     [void]$c.S.Children.Add((New-CjT $(if ($d.Arq) { "Lido do arquivo do próprio jogo ($($d.Arq)). O ROdin só lê, não altera nada." } else { 'Dicas para conferir no menu do jogo. O ROdin não lê a configuração deste jogo.' }) 13 '#9A9AA5'))
     foreach ($i in $d.L) { $s = if ($i.Ok -eq $true) { New-CjSelo 'certo' 'ok' } elseif ($i.Ok -eq $false) { New-CjSelo 'mudar' 'aviso' } else { New-CjSelo 'conferir' 'neutro' }; $s.Margin = '0,0,12,0'; $s.MinWidth = 72; $s.Child.HorizontalAlignment = 'Center'; $s.VerticalAlignment = 'Top'
