@@ -98,6 +98,11 @@ jobs:
         shell: powershell
         run: .\testes\backup.ps1
 
+      - name: Conferir a excecao do antivirus por jogo
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\excecao.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.24 (22/12/2026)
+
+- Jogos: tirar o antivírus da pasta de um jogo agora pede confirmação, mostra o risco e vale por 30 dias. Depois o ROdin tira a exceção e avisa
+- Se o jogo for desinstalado, o ROdin também tira a exceção da pasta dele
+- O ROdin recusa pastas amplas (disco inteiro, Downloads, Windows, pasta com vários jogos)
+- O botão só fica ligado se a exceção existir de verdade no Microsoft Defender; se o Windows recusar, o motivo aparece
+- Exceções ligadas por versões antigas do ROdin passam a valer por 30 dias. As criadas por você ou por outros programas não são mexidas
+- Texto corrigido: essa opção pode ajudar um pouco no carregamento, mas não aumenta o FPS
+
 ## 1.2.23 (22/12/2026)
 
 - Backup para formatar: as senhas do Wi-Fi e a chave do Windows agora vão num arquivo cifrado (AES-256), com uma senha que você cria. Antes ficavam em texto no pendrive

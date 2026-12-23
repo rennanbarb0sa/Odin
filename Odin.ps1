@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.23'
+$OdinVersion = '1.2.24'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5503,6 +5503,98 @@ function Get-PerfilExe($j) {
     if ($script:ExeVisto[$j.Id]) { return $script:ExeVisto[$j.Id] }
     $null
 }
+# ---------------------------------------------------------------- Exceção do antivírus por jogo (1.2.24): com prazo, só na pasta do jogo e conferida no Defender
+# Cfg.AvExc = Id, Nome, Dir, AppId, Fonte, Ate. Só entram aqui as exceções criadas pelo ROdin; as outras não são mexidas.
+$script:AvDias = 30
+$script:ExcFuncoes = {
+# >>> excecao-av
+function Get-DirNorm([string]$d) { try { [IO.Path]::GetFullPath($d).TrimEnd('\').ToLowerInvariant() } catch { "$d".TrimEnd('\').ToLowerInvariant() } }
+function Test-PastaAmpla([string]$Dir) {
+    # pasta que guarda mais do que um jogo: devolve o motivo ou ''
+    if (-not $Dir -or $Dir -notmatch '^[A-Za-z]:\\' -or $Dir -match '[\*\?]') { return 'o caminho da pasta não é válido' }
+    $n = Get-DirNorm $Dir; if ($n -match '^[a-z]:$') { return 'é o disco inteiro' }
+    $win = Get-DirNorm $env:SystemRoot; if ($n -eq $win -or $n.StartsWith("$win\")) { return 'é uma pasta do Windows' }
+    if ($n -match '\\(steamapps|steamapps\\common|steamlibrary|steam|xboxgames|epic games|games|jogos|gog games|riot games|ubisoft game launcher\\games)$') { return 'guarda vários jogos ou o próprio launcher, não só este' }
+    $f = [Environment]; $esp = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $env:TEMP, "$env:USERPROFILE\Downloads", "$env:USERPROFILE\OneDrive", $f::GetFolderPath('Desktop'), $f::GetFolderPath('MyDocuments'), $f::GetFolderPath('MyPictures'), $f::GetFolderPath('MyVideos'), $f::GetFolderPath('MyMusic'), $f::GetFolderPath('CommonDesktopDirectory'), $env:PUBLIC)
+    foreach ($e in $esp) { if ($e) { $x = Get-DirNorm $e; if ($n -eq $x -or $x.StartsWith("$n\")) { return 'guarda outros programas ou arquivos seus, não só o jogo' } } }
+    ''
+}
+function Test-ExcecaoAtiva([string]$Dir) { $n = Get-DirNorm $Dir; [bool](@((Get-MpPreference -EA Stop).ExclusionPath | Where-Object { $_ -and (Get-DirNorm $_) -eq $n }).Count) }
+function Test-JogoPresente($e) {
+    $dir = [string]$e.Dir; $raiz = [IO.Path]::GetPathRoot($dir); if (-not (Test-Path -LiteralPath $raiz)) { return $true }   # disco desconectado: espera o prazo
+    if (-not (Test-Path -LiteralPath $dir)) { return $false }
+    if ("$($e.Fonte)" -eq 'Steam' -and $e.AppId) { $sa = Split-Path (Split-Path $dir); if ((Split-Path $sa -Leaf) -eq 'steamapps' -and -not (Test-Path -LiteralPath (Join-Path $sa "appmanifest_$($e.AppId).acf"))) { return $false } }
+    [bool](Get-ChildItem -LiteralPath $dir -Filter *.exe -Recurse -File -Force -EA SilentlyContinue | Select-Object -First 1)
+}
+function Get-ExcecaoMotivo($e, [datetime]$Agora) {
+    # por que a exceção tem que sair ('' = continua)
+    $a = [datetime]::MinValue; if (-not [datetime]::TryParse("$($e.Ate)", [ref]$a) -or $a -le $Agora) { return 'venceu' }
+    if (-not (Test-JogoPresente $e)) { return 'desinstalado' }
+    ''
+}
+# >>> excecao-av-fim
+}
+. $script:ExcFuncoes
+function Get-AvExc { , @(@($script:Cfg.AvExc) | Where-Object { $_ -and $_.Dir }) }
+function Get-AvExcJogo([string]$Id) { @((Get-AvExc) | Where-Object { "$($_.Id)" -eq $Id })[0] }
+function Ask-ExcecaoAv([string]$Nome, [string]$Dir) {
+    $j = New-JanelaRodin 540 'Deixar esta pasta sem antivírus?' $Nome $null
+    $ate = (Get-Date).AddDays($script:AvDias).ToString('dd/MM/yyyy')
+    foreach ($t in @(@("O antivírus deixa de olhar tudo o que estiver em:`n$Dir", '#C8C8D0', 14), @('Se um vírus cair nessa pasta (num mod, num crack ou por outro programa), o Windows pode não avisar nem bloquear.', '#F5B83D', 14), @("O ganho costuma ser pequeno e só no carregamento. O FPS não muda.`nVale até $ate. Depois o ROdin tira a exceção sozinho, na próxima vez que abrir. Se você desinstalar o jogo, ele também tira.", '#9A9AA5', 13))) {
+        $x = New-Object Windows.Controls.TextBlock; $x.Text = $t[0]; $x.TextWrapping = 'Wrap'; $x.Foreground = Brush $t[1]; $x.FontSize = $t[2]; $x.Margin = '0,0,0,12'; [void]$j.Corpo.Children.Add($x) }
+    $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Right'
+    $bl = New-BotaoRodin "Deixar sem antivírus por $($script:AvDias) dias" 'ghost'; $bl.Add_Click({ param($s) $script:ExcRes = $true; [Windows.Window]::GetWindow($s).Close() })
+    $bm = New-BotaoRodin 'Manter protegido'; $bm.IsDefault = $true; $bm.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+    [void]$sp.Children.Add($bl); [void]$sp.Children.Add($bm); $j.Rodape.Child = $sp; $script:ExcRes = $false; [void]$j.W.ShowDialog(); [bool]$script:ExcRes
+}
+# Liga ou desliga. Devolve o estado que ficou valendo de verdade.
+function Set-ExcecaoAv($p, [bool]$Ligar) {
+    $dir = [string]$p.Dir; $id = [string]$p.Id
+    if (-not $Ligar) {
+        if (-not (Get-AvExcJogo $id)) { return $false }
+        try { Remove-MpPreference -ExclusionPath $dir -EA Stop; if (Test-ExcecaoAtiva $dir) { throw 'o Windows manteve a exceção' } }
+        catch { Show-Aviso "Não consegui tirar a exceção de $($p.Nome): $($_.Exception.Message)`n`nTire em Segurança do Windows > Proteção contra vírus e ameaças > Gerenciar configurações > Exclusões." 'Antivírus'; return $true }
+        $script:Cfg.AvExc = @((Get-AvExc) | Where-Object { "$($_.Id)" -ne $id }); Save-Cfg; Log "$($p.Nome): o antivírus voltou a verificar a pasta."; return $false
+    }
+    $m = Test-PastaAmpla $dir
+    if ($m) { Show-Aviso "Não dá para tirar o antivírus desta pasta:`n$dir`n`nEla $m. Uma exceção aqui deixaria muita coisa sem proteção. Se o jogo está solto nessa pasta, mova para uma pasta só dele e adicione de novo." 'Pasta ampla demais'; return $false }
+    try { $ja = Test-ExcecaoAtiva $dir } catch { Show-Aviso "Não consegui falar com o Microsoft Defender: $($_.Exception.Message)`n`nSe você usa outro antivírus, a exceção tem que ser feita nele." 'Antivírus'; return $false }
+    if ($ja) { Show-Aviso "Esta pasta já está fora do antivírus, por uma exceção que não foi criada por este botão:`n$dir`n`nO ROdin não mexe nela. Para tirar: Segurança do Windows > Proteção contra vírus e ameaças > Gerenciar configurações > Exclusões." 'Antivírus'; return $false }
+    if (-not (Ask-ExcecaoAv ([string]$p.Nome) $dir)) { return $false }
+    try { Add-MpPreference -ExclusionPath $dir -EA Stop; if (-not (Test-ExcecaoAtiva $dir)) { throw 'o Windows não aceitou a exceção (pode estar bloqueado pela empresa ou por outra configuração)' } }
+    catch { Show-Aviso "O Windows recusou: $($_.Exception.Message)`n`nA pasta continua protegida." 'Antivírus'; return $false }
+    $ate = (Get-Date).AddDays($script:AvDias)
+    $script:Cfg.AvExc = @(@((Get-AvExc) | Where-Object { "$($_.Id)" -ne $id }) + @([pscustomobject]@{ Id = $id; Nome = "$($p.Nome)"; Dir = $dir; AppId = "$($p.AppId)"; Fonte = "$($p.Fonte)"; Ate = $ate.ToString('s') })); Save-Cfg
+    Add-Mudanca 'Jogos' "$($p.Nome): antivírus não verifica a pasta até $($ate.ToString('dd/MM'))" 'verifica' 'não verifica' 'info' $null
+    Log "$($p.Nome): pasta sem antivírus até $($ate.ToString('dd/MM/yyyy'))."; $true
+}
+$jobExcecoes = {
+    . ([scriptblock]::Create($Arg.Fun)); $tira = @(); $sumiu = @(); $novas = @(); $falha = @()
+    try { $null = Get-MpPreference -EA Stop } catch { return }
+    # ligadas por versões antigas do ROdin (sem prazo): passam a valer por 30 dias a partir de agora
+    foreach ($v in @($Arg.Antigas)) { if (-not $v) { continue }; if (Test-ExcecaoAtiva $v.Dir) { $v.Ate = (Get-Date).AddDays([int]$Arg.Dias).ToString('s'); $novas += $v } else { $sumiu += $v.Id } }
+    foreach ($e in @($Arg.Lista) + $novas) {
+        if (-not $e) { continue }; if (-not (Test-ExcecaoAtiva $e.Dir)) { $sumiu += $e.Id; continue }
+        $m = Get-ExcecaoMotivo $e (Get-Date); if (-not $m) { continue }
+        try { Remove-MpPreference -ExclusionPath $e.Dir -EA Stop; if (Test-ExcecaoAtiva $e.Dir) { throw 'mantida' }; $tira += @{ Id = $e.Id; Nome = $e.Nome; M = $m } } catch { $falha += "$($e.Nome)" }
+    }
+    if ($tira.Count -or $sumiu.Count -or $novas.Count -or $falha.Count) { Send 'ExcecoesOk' @{ Tira = $tira; Sumiu = $sumiu; Novas = $novas; Falha = $falha } }
+}
+$Handlers['ExcecoesOk'] = { param($v)
+    $fora = @(@($v.Tira | ForEach-Object { "$($_.Id)" }) + @($v.Sumiu | ForEach-Object { "$_" }) | Where-Object { $_ }); $ids = @(@($v.Novas) | Where-Object { $_ } | ForEach-Object { "$($_.Id)" })
+    $script:Cfg.AvExc = @(@(@((Get-AvExc) | Where-Object { "$($_.Id)" -notin $ids }) + @(@($v.Novas) | Where-Object { $_ })) | Where-Object { "$($_.Id)" -notin $fora })
+    foreach ($i in $fora) { if ($script:Perfis[$i]) { $script:Perfis[$i].Av = $false } }; Save-Perfis
+    foreach ($t in @($v.Tira)) { if (-not $t) { continue }; Log "Antivírus: exceção de $($t.Nome) removida ($($t.M))."
+        [void](Add-Aviso "$($t.Nome) voltou a ter antivírus" $(if ($t.M -eq 'venceu') { "Os $($script:AvDias) dias acabaram e o ROdin tirou a exceção. Se ainda precisar, ligue de novo em Jogos." } else { 'O jogo não está mais instalado, então o ROdin tirou a exceção da pasta dele.' })) }
+    if (@($v.Falha).Count) { [void](Add-Aviso 'Exceção do antivírus não foi tirada' "Não consegui tirar a exceção de: $(@($v.Falha) -join ', '). Tire em Segurança do Windows > Exclusões.") }
+    foreach ($n in @($v.Novas)) { if ($n -and "$($n.Id)" -notin $fora) { Log "Antivírus: a exceção de $($n.Nome) agora vale até $(([datetime]$n.Ate).ToString('dd/MM/yyyy'))." } }
+    try { if ($script:JogoSel) { Show-Jogo $script:JogoSel } } catch {}
+}
+function Start-ConferirExcecoes {
+    $l = Get-AvExc; $ids = @($l | ForEach-Object { "$($_.Id)" })
+    $ant = @($script:Perfis.Values | Where-Object { $_.Av -and "$($_.Id)" -notin $ids } | ForEach-Object { [pscustomobject]@{ Id = "$($_.Id)"; Nome = "$($_.Nome)"; Dir = "$($_.Dir)"; AppId = "$($_.AppId)"; Fonte = "$($_.Fonte)"; Ate = '' } })
+    if ($l.Count -or $ant.Count) { Start-Task 'Conferir exceções do antivírus' $jobExcecoes @{ Lista = $l; Antigas = $ant; Dias = $script:AvDias; Fun = $script:ExcFuncoes.ToString() } }
+}
 function Set-PerfilOpcao($j, [string]$k, $val) {
     $p = $script:Perfis[$j.Id]
     if (-not $p) { $p = @{ Id = $j.Id; Nome = $j.Nome; Fonte = $j.Fonte; Dir = $j.Dir; Exe = (Get-PerfilExe $j); AppId = $j.AppId; Gpu = $false; Prio = $false; Fso = $false; Partida = $false; Av = $false }; $script:Perfis[$j.Id] = $p }
@@ -5520,7 +5612,7 @@ function Set-PerfilOpcao($j, [string]$k, $val) {
         if ($k -eq 'Gpu') { $rk = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'; if ($val) { Set-Reg $rk $exe 'GpuPreference=2;' 'String' } else { Remove-ItemProperty -Path $rk -Name $exe -EA SilentlyContinue } }
         if ($k -eq 'Fso') { $rk = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'; if ($val) { Set-Reg $rk $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String' } else { Remove-ItemProperty -Path $rk -Name $exe -EA SilentlyContinue } }
         if ($k -eq 'Prio') { $rk = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$(Split-Path $exe -Leaf)\PerfOptions"; if ($val) { Set-Reg $rk 'CpuPriorityClass' 3 'DWord' } else { Remove-Item -Path $rk -Recurse -EA SilentlyContinue } }
-        if ($k -eq 'Av') { if ($val) { Add-MpPreference -ExclusionPath $p.Dir -EA Stop; Add-Mudanca 'Jogos' "$($p.Nome): antivírus não verifica a pasta" 'verifica' 'não verifica' 'info' $null } else { Remove-MpPreference -ExclusionPath $p.Dir -EA SilentlyContinue } }
+        if ($k -eq 'Av') { $p.Av = $false; $p.Av = [bool](Set-ExcecaoAv $p ([bool]$val)) }
         if ($k -in 'Gpu', 'Fso', 'Prio', 'Partida') { Log ("{0}: {1} {2}" -f $j.Nome, $(if ($val) { 'ligado' } else { 'desligado' }), @{ Gpu = '(placa de vídeo dedicada)'; Fso = '(otimizações de tela cheia desligadas)'; Prio = '(prioridade alta)'; Partida = '(Modo Partida automático)' }[$k]) }
     } catch { Log "Erro ao ajustar $($j.Nome): $($_.Exception.Message)" }
     if (-not ($p.Gpu -or $p.Prio -or $p.Fso -or $p.Partida -or $p.Av) -and $p.Fonte -ne 'Manual' -and -not $p.ExeManual) { $script:Perfis.Remove($j.Id) }
@@ -5620,7 +5712,7 @@ function Show-Jogo($j) {
         @('Prio', 'Prioridade alta de CPU', 'O Windows abre o jogo já com prioridade alta, sem o ROdin tocar no processo.', $true),
         @('Fso', 'Desligar otimizações de tela cheia', 'Pode reduzir travadas em alguns jogos. Se piorar, desligue.', $true),
         @('Partida', 'Modo Partida automático', 'Usa as escolhas da página Modo Partida (o que fechar, energia, overlay) e desfaz tudo ao fechar o jogo.', $false),
-        @('Av', 'Antivírus não verificar a pasta do jogo', 'Os mapas carregam mais rápido, mas a proteção desta pasta fica menor.', $false))) {
+        @('Av', 'Antivírus não verificar a pasta do jogo', $(if ($xa = Get-AvExcJogo "$($j.Id)") { "Pasta sem antivírus até $(([datetime]$xa.Ate).ToString('dd/MM/yyyy')). Depois o ROdin tira a exceção sozinho." } else { 'Pode carregar um pouco mais rápido, mas não aumenta o FPS, e a pasta fica sem proteção. Melhor deixar desligado.' }), $false))) {
         $g = New-Object Windows.Controls.Grid; $g.Margin = '0,10,0,0'
         $c1 = New-Object Windows.Controls.ColumnDefinition; $c2 = New-Object Windows.Controls.ColumnDefinition; $c2.Width = '56'; $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
         $l = New-Object Windows.Controls.StackPanel
@@ -13122,6 +13214,7 @@ $timer.Add_Tick({
     if (-not $script:TarefasConferidas -and $script:tick -ge 40 -and -not $script:Portatil) { $script:TarefasConferidas = $true; Start-Task 'Conferir tarefas do ROdin' $jobTarefas @{ Exe = $(if (Test-Path -LiteralPath (Join-Path $OdinDir 'ROdin.exe')) { Join-Path $OdinDir 'ROdin.exe' } else { '' }); Ps1 = $PSCommandPath; Dir = $OdinDir; Seguro = (Test-RodinPastaSegura) } }
     elseif ($script:PreCarregado -and $script:PreMontar.Count -and $script:tick % 3 -eq 0) { Invoke-Etapa 'Pré-montar páginas' { Invoke-PreMontar } }
     if ($script:MotoresParaBaixar.Count -and $script:tick -ge 20) { $nm = @($script:MotoresParaBaixar | Select-Object -Unique | ForEach-Object { $script:MotoresOficiais[$_].Nome }) -join ', '; $script:MotoresParaBaixar = @(); [void](Add-Aviso 'Programas para baixar de novo' "Por segurança, o ROdin agora só usa programas baixados e conferidos por ele. Baixe de novo quando precisar (uma vez só, o botão aparece na própria tela): $nm.") }
+    if (-not $script:ExcConferidas -and $script:tick -ge 50) { $script:ExcConferidas = $true; Start-ConferirExcecoes }
     if (-not $script:WinRing0Conferido -and $script:tick -ge 60) { $script:WinRing0Conferido = $true; Start-Task 'Conferir driver WinRing0' $jobWinRing0 }
     if ($script:tick % 10 -eq 5) { Invoke-Etapa 'Conta de luz' { Add-Energia; if ($pLuz.Visibility -eq 'Visible') { if ($script:tick % 60 -eq 5) { Show-Luz } else { Show-LuzAgora } } } }
     if ($script:tick % 2 -eq 0) { Invoke-Etapa 'Painel' { Update-Painel }; Invoke-Etapa 'Gráficos e alertas' { Update-Extras }; Invoke-Etapa 'Pendrive conectado' { Check-Usb } }
