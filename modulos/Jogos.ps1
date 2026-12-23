@@ -60,9 +60,24 @@ function Get-NvLinhas($V, [bool]$Conhecido) {
         $val = if ($x.A -eq 0) { $a.P } else { $x.V }; $r.Bruto = $val
         if (-not $r.Hoje) { $r.Hoje = if ($a.T.ContainsKey($val)) { $a.T[$val] } elseif ($a.I -eq 0x10835002L -and $val -gt 0 -and $val -le 1023) { "$val FPS" } elseif ($a.I -eq 0x007BA09EL -and $val -le 8) { "$val quadros na fila" } else { 'Não reconhecido (0x{0:X})' -f $val } }
         $o = if ($x.A -eq 0 -or $x.L -eq 3) { @('padrão da NVIDIA', 'neutro') } elseif ($x.L -eq 0 -and $Conhecido) { if ($x.Pre) { @('NVIDIA, para este jogo', 'neutro') } else { @('só deste jogo', 'info') } } elseif ($x.Pre) { @('padrão da NVIDIA', 'neutro') } else { @('ajuste geral do PC', 'aviso') }
-        $r.De = $o[0]; $r.Cor = $o[1]; $r
+        $r.De = $o[0]; $r.Cor = $o[1]; $r.Ed = $Conhecido -and $script:NvMuda.ContainsKey([long]$a.I); $r.Hj = if ($x.A -eq 1 -and $x.L -eq 0 -and -not $x.Pre) { "$($x.V)" } else { 'g' }; $r.Antes = "$($x.A);$($x.V);$($x.L);$([int]$x.Pre)"; $r
     }
 }
+# O que dá para mudar por jogo. 'g' = sem ajuste próprio (segue o geral do PC ou o que a NVIDIA traz para o jogo)
+$script:NvMuda = @{ 0x1057EB71L = @('5', '1'); 0x10835002L = @('0', '60', '120', '144', '240'); 0x00CE2691L = @('4294967286', '0', '10', '20'); 0x20C1221EL = @('0', '1', '2'); 0x00A879CFL = @('1620202130', '138504007', '1199655232', '411601032') }
+$script:NvPre = @{ D = @{ 0x1057EB71L = '1'; 0x00CE2691L = '20' }; E = @{ 0x1057EB71L = 'g'; 0x00CE2691L = '0' }; Q = @{ 0x1057EB71L = 'g'; 0x00CE2691L = '4294967286' } }
+function Get-NvNomeVal([long]$I, [string]$V, $L) {
+    if ($V -eq 'g') { if ($L -and $L.De -eq 'NVIDIA, para este jogo') { return 'Padrão deste jogo' } else { return 'Seguir o geral' } }
+    $a = @($script:NvAjustes | Where-Object { $_.I -eq $I })[0]; if ($a.T.ContainsKey([long]$V)) { $a.T[[long]$V] } elseif ($I -eq 0x10835002L) { "$V FPS" } else { 'Não reconhecido (0x{0:X})' -f [long]$V }
+}
+# escolhas da lista: seguir o geral, as conhecidas e o valor de hoje, se for outro. $Hz = taxa do monitor (3 abaixo dela é o limite certo com G-SYNC)
+function Get-NvEscolhas($L, [int]$Hz) {
+    $v = @($script:NvMuda[[long]$L.Id]); if ([long]$L.Id -eq 0x10835002L) { if ($Hz -ge 100) { $v += "$($Hz - 3)" }; if ($L.Hj -ne 'g') { $v += $L.Hj }; $v = @($v | Select-Object -Unique | Sort-Object { [int]$_ }) } elseif ($L.Hj -ne 'g' -and $v -notcontains $L.Hj) { $v += $L.Hj }
+    @(, @((Get-NvNomeVal $L.Id 'g' $L), 'g')) + @($v | ForEach-Object { , @(((Get-NvNomeVal $L.Id $_ $L) -replace '^Preferir desempenho', 'Desempenho'), $_) })
+}
+# predefinição: não cria ajuste próprio quando o jogo já está com aquele valor
+function Get-NvPreNovo($Linhas, [string]$P) { $n = @{}; foreach ($l in $Linhas) { if (-not $l.Ed) { continue }; $q = if ($P) { $script:NvPre[$P][[long]$l.Id] }; $n["$($l.Id)"] = if ($null -eq $q -or ($q -ne 'g' -and "$($l.Bruto)" -eq $q)) { $l.Hj } else { $q } }; $n }
+function Get-NvMud($Linhas, $Novo) { @($Linhas | Where-Object { $_.Ed -and "$($Novo["$($_.Id)"])" -ne $_.Hj }) }
 function Get-NvTexto([string]$Jogo, [string]$Exe, [string]$Gpu, [string]$Drv, $R) {
     $l = @("ROdin - ajustes da NVIDIA", "Jogo: $Jogo ($Exe)", "Placa: $Gpu · driver $Drv", "Perfil: $(if ($R.Conhecido) { $R.Perfil } else { 'o jogo não tem perfil; valem os ajustes gerais' })", '')
     foreach ($x in @(Get-NvLinhas $R.V $R.Conhecido)) { $l += "$($x.Nome): $($x.Hoje) [$($x.De)]$(if ($null -ne $x.Bruto) { ' 0x{0:X}' -f $x.Bruto })" }
@@ -375,24 +390,48 @@ $jobLerNvidia = {
     $r = @{ Ok = $false; Erro = '' }
     try {
         $i = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-        $i.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($Arg.Script)`" -Alvo $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Arg.Exe)))" + $(if ($Arg.Dll) { " -Dll `"$($Arg.Dll)`"" } else { '' })
+        $i.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($Arg.Script)`" -Alvo $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Arg.Exe)))" + $(if ($Arg.Pedido) { " -Pedido $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Arg.Pedido)))" } else { '' }) + $(if ($Arg.Dll) { " -Dll `"$($Arg.Dll)`"" } else { '' })
         $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true
         if ($Arg.Temp) { New-Item -ItemType Directory -Force -Path $Arg.Temp | Out-Null; foreach ($v in 'TEMP', 'TMP') { $i.EnvironmentVariables[$v] = $Arg.Temp } }   # o C# é compilado numa pasta que só administrador altera
         $p = [Diagnostics.Process]::Start($i); $le = $p.StandardOutput.ReadToEndAsync()
         if (-not $p.WaitForExit(1000 * $Arg.Limite)) { try { $p.Kill() } catch {}; throw 'o driver não respondeu a tempo' }
         [void]$le.Wait(3000); $m = [regex]::Match("$($le.Result)", 'RODINNV:([A-Za-z0-9+/=]+)')
-        if (-not $m.Success) { throw 'a leitura foi interrompida pelo driver' }
+        if (-not $m.Success) { throw $(if ($Arg.Pedido) { 'o driver interrompeu no meio. Clique em Ler de novo para ver como ficou' } else { 'a leitura foi interrompida pelo driver' }) }
         $o = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($m.Groups[1].Value)) | ConvertFrom-Json
-        $r = @{ Ok = [bool]$o.Ok; Erro = "$($o.Erro)"; Perfil = "$($o.Perfil)"; Conhecido = [bool]$o.Conhecido; V = @($o.V) }
+        $r = @{ Ok = [bool]$o.Ok; Erro = "$($o.Erro)"; Perfil = "$($o.Perfil)"; Conhecido = [bool]$o.Conhecido; V = @($o.V); Volta = @($o.Volta) }
     } catch { $r.Erro = $_.Exception.Message }
     if (-not $r.Ok) { Log "Ajustes da NVIDIA: $($r.Erro)" }
-    Send 'CjNv' @{ Id = $Arg.Id; Exe = $Arg.Exe; R = $r; Hora = (Get-Date) }
+    Send $(if ($Arg.Pedido) { 'CjNvG' } else { 'CjNv' }) @{ Extra = $Arg.Extra; Id = $Arg.Id; Exe = $Arg.Exe; R = $r; Hora = (Get-Date) }
 }
 $Handlers['CjNv'] = { param($v) $script:CjNv["$($v.Id)"] = $v; $script:CjNvLendo = ''
     if ($script:CjVista -eq 'jogo' -and $script:CjAba -eq 'NVIDIA' -and $script:JogoSel -and $script:JogoSel.Id -eq $v.Id) { Show-Jogo $script:JogoSel } }
+function Get-NvArg([string]$Id, [string]$Exe, [string]$Mod) { @{ Id = $Id; Exe = $Exe; Script = (Join-Path $OdinDir "modulos\$Mod.ps1"); Limite = $script:NvLimite; Dll = $script:NvDllTeste; Temp = $(if ($script:DadosTravados) { Join-Path $script:CsCacheDir 'nvidia' }) } }
+function Invoke-NvAplicar {
+    $j = $script:JogoSel; $e = $script:NvE; $v = $script:CjNv["$($j.Id)"]; $mu = @(Get-NvMud $script:CjNvL $e.Novo); if (-not $mu.Count -or $script:NvGravando) { return }
+    $l = @($mu | ForEach-Object { "$($_.Nome): $($_.Hoje) → $(Get-NvNomeVal $_.Id $e.Novo["$($_.Id)"] $_)" })
+    if (-not (Confirm "$(($l | ForEach-Object { "• $_" }) -join "`n")`n`nMuda só o perfil $($v.R.Perfil) no driver. Se a NVIDIA juntou outros jogos nesse perfil, vale para eles também. O ajuste geral do PC não muda.`n`nO valor de hoje fica na Central Desfazer. Feche e abra o jogo para valer." "Mudar a placa no $($j.Nome)?" 'Aplicar')) { return }
+    $p = @{ M = @($mu | ForEach-Object { $n = "$($e.Novo["$($_.Id)"])"; @{ I = [long]$_.Id; V = $(if ($n -eq 'g') { $null } else { [long]$n }); Antes = $_.Antes } }) }
+    $a = Get-NvArg "$($j.Id)" $v.Exe 'GravarNvidia'; $a.Pedido = ConvertTo-Json -InputObject $p -Depth 4 -Compress
+    $a.Extra = @{ Nome = "$($j.Nome)"; N = $mu.Count; De = (@($mu | Select-Object -First 3 | ForEach-Object { "$($_.Nome): $(if ($_.Hj -eq 'g') { (Get-NvNomeVal $_.Id 'g' $_).ToLower() } else { $_.Hoje })" }) -join ', ') + $(if ($mu.Count -gt 3) { '...' }); Para = $(switch ($e.Pre) { 'D' { 'Desempenho' } 'E' { 'Equilibrado' } 'Q' { 'Qualidade' } default { 'do seu jeito' } }) }
+    $script:NvGravando = $true; Show-Jogo $j; Start-Task 'Mudar os ajustes da NVIDIA' $jobLerNvidia $a
+}
+$Handlers['CjNvG'] = { param($v) $script:NvGravando = $false; $x = $v.Extra
+    if ($v.R.Ok) { Add-Mudanca 'Jogos' "$($x.Nome): $($x.N) $(if ($x.N -gt 1) { 'ajustes' } else { 'ajuste' }) da NVIDIA" $x.De $x.Para 'nvidia' (ConvertTo-Json -InputObject @{ Exe = $v.Exe; Id = $v.Id; M = @($v.R.Volta) } -Depth 4 -Compress); Log "$($x.Nome): $($x.N) ajuste(s) da NVIDIA mudado(s) e conferido(s)."; $script:NvE = $null }
+    $script:CjNv.Remove("$($v.Id)"); if ($script:CjVista -eq 'jogo' -and $script:CjAba -eq 'NVIDIA' -and $script:JogoSel -and $script:JogoSel.Id -eq $v.Id) { Show-Jogo $script:JogoSel }
+    $script:NvAviso = if ($v.R.Ok) { "Pronto. Li de novo e o driver confirmou $(if ($x.N -gt 1) { "as $($x.N) mudanças" } else { 'a mudança' }). Feche e abra o jogo para valer." } else { "A mudança não foi feita: $($v.R.Erro)." }
+    [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Aviso $script:NvAviso 'Placa NVIDIA' }) }
+# espera terminar (1 a 3 segundos): a Central Desfazer só tira o item da lista se o driver confirmar
+function Undo-Nvidia([string]$Ref) {
+    $o = $Ref | ConvertFrom-Json; $script:NvSinc = $null; function Send($k, $v) { $script:NvSinc = $v }
+    $Arg = Get-NvArg "$($o.Id)" "$($o.Exe)" 'GravarNvidia'; $Arg.Pedido = ConvertTo-Json -InputObject @{ M = @($o.M | ForEach-Object { @{ I = [long]$_.I; V = $_.V } }) } -Depth 4 -Compress
+    $cur = [Windows.Input.Mouse]::OverrideCursor; [Windows.Input.Mouse]::OverrideCursor = [Windows.Input.Cursors]::Wait; try { & $jobLerNvidia } finally { [Windows.Input.Mouse]::OverrideCursor = $cur }
+    $script:CjNv.Remove("$($o.Id)"); $script:NvE = $null
+    if ($script:NvSinc -and $script:NvSinc.R.Ok) { Log 'Ajustes da NVIDIA voltaram ao que eram neste jogo.'; if ($script:CjAba -eq 'NVIDIA' -and $script:CjVista -eq 'jogo' -and $script:JogoSel) { Show-Jogo $script:JogoSel }; return $true }
+    Show-Aviso "Não deu para desfazer: $($script:NvSinc.R.Erro)." 'Desfazer'; $false
+}
 function Start-CjNv($j) {
     $exe = Get-PerfilExe $j; if (-not $exe) { return }; $script:CjNvLendo = "$($j.Id)"
-    Start-Task 'Ler os ajustes da NVIDIA' $jobLerNvidia @{ Id = "$($j.Id)"; Exe = $exe; Script = (Join-Path $OdinDir 'modulos\LerNvidia.ps1'); Limite = $script:NvLimite; Dll = $script:NvDllTeste; Temp = $(if ($script:DadosTravados) { Join-Path $script:CsCacheDir 'nvidia' }) }
+    Start-Task 'Ler os ajustes da NVIDIA' $jobLerNvidia (Get-NvArg "$($j.Id)" $exe 'LerNvidia')
 }
 function Show-CjPlaca($j) {
     $gpu = "$($script:HW.Gpu)"; $nv = $gpu -match 'NVIDIA|GeForce'; $c = New-CjCartao; $c.B.Padding = '20,12'
@@ -406,28 +445,49 @@ function Show-CjPlaca($j) {
     if (-not $nv) { return }
     $exe = Get-PerfilExe $j; if (-not $exe) { return }   # o aviso do .exe já aparece no alto
     $v = $script:CjNv["$($j.Id)"]; if ($v -and $v.Exe -ne $exe) { $v = $null }
+    if ($script:NvGravando) { $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Gravando no driver e conferindo...' 14 '#C8C8D0')); [void]$spJogo.Children.Add($c.B); return }
     if (-not $v) { if ($script:CjNvLendo -ne "$($j.Id)") { Start-CjNv $j }; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Lendo os ajustes da placa neste jogo...' 14 '#C8C8D0')); [void]$spJogo.Children.Add($c.B); return }
-    $ler = { $script:CjNv.Remove("$($script:JogoSel.Id)"); Show-Jogo $script:JogoSel }
+    $ler = { $script:NvE = $null; $script:CjNv.Remove("$($script:JogoSel.Id)"); Show-Jogo $script:JogoSel }
     if (-not $v.R.Ok) {
         $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Não consegui ler os ajustes da placa' 16 '#F5B83D' 'SemiBold')); $t = New-CjT "Motivo: $($v.R.Erro). O resto da Central de jogos continua funcionando." 13 '#C8C8D0'; $t.Margin = '0,4,0,10'; [void]$c.S.Children.Add($t)
         $b = New-CjBtn 'Tentar de novo' 'Ghost' $null $ler; $b.HorizontalAlignment = 'Left'; [void]$c.S.Children.Add($b); [void]$spJogo.Children.Add($c.B); return }
-    $script:CjNvL = Get-NvLinhas $v.R.V $v.R.Conhecido
+    $script:CjNvL = @(Get-NvLinhas $v.R.V $v.R.Conhecido); $ed = $v.R.Conhecido; $mu = @(); $estreita = $spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800
+    if ($ed) {
+        if (-not $script:NvE -or $script:NvE.Id -ne $j.Id -or $script:NvE.Hora -ne $v.Hora) { $script:NvE = @{ Id = $j.Id; Hora = $v.Hora; Pre = 'hoje'; Novo = (Get-NvPreNovo $script:CjNvL '') } }
+        $mu = @(Get-NvMud $script:CjNvL $script:NvE.Novo); $ug = New-Object Windows.Controls.Primitives.UniformGrid; $ug.Columns = if ($estreita) { 2 } else { 4 }
+        foreach ($p in @(@('hoje', 'Como está hoje', 'O que vale neste jogo agora.', ''), @('D', 'Desempenho', 'Placa sempre rápida, texturas leves.', 'D'), @('E', 'Equilibrado', 'Texturas em Qualidade.', 'E'), @('Q', 'Qualidade', 'Texturas em Alta qualidade.', 'Q'))) {
+            $on = $script:NvE.Pre -eq $p[0]; $k = New-CjCartao; $k.B.Padding = '16,11'; $k.B.Cursor = 'Hand'; $k.B.Tag = @($p[0], $p[3]); if ($on) { $k.B.BorderBrush = Brush $AccentHex; $k.B.BorderThickness = 2; $k.B.Padding = '15,10' }
+            [void]$k.S.Children.Add((New-CjT $p[1] 15 $(if ($on) { $AccentHex } else { '#FFFFFF' }) 'SemiBold')); [void]$k.S.Children.Add((New-CjT $p[2] 12.5 '#9A9AA5'))
+            $k.B.Add_MouseLeftButtonUp({ param($s) $script:NvE.Pre = $s.Tag[0]; $script:NvE.Novo = Get-NvPreNovo $script:CjNvL $s.Tag[1]; Show-Jogo $script:JogoSel }); [void]$ug.Children.Add($k.B) }
+        [void]$spJogo.Children.Add($ug)
+    }
     $c = New-CjCartao; $c.B.Padding = '0,4'
     $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; $bs.VerticalAlignment = 'Center'; $b = New-CjBtn 'Ler de novo' 'Ghost' $null $ler; $b.Margin = '0,0,8,0'; [void]$bs.Children.Add($b)
     [void]$bs.Children.Add((New-CjBtn 'Copiar para enviar' 'Ghost' $null { try { [Windows.Clipboard]::SetText((Get-NvTexto $script:JogoSel.Nome (Split-Path (Get-PerfilExe $script:JogoSel) -Leaf) $script:HW.Gpu (Get-NvVersao "$($script:HW.GpuDrv)") $script:CjNv["$($script:JogoSel.Id)"].R)); Log 'Ajustes da NVIDIA copiados. É só colar.' } catch { Log "Não consegui copiar: $($_.Exception.Message)" } }))
     $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; [void]$s.Children.Add((New-CjT 'Ajustes da placa neste jogo' 16 '#FFFFFF' 'SemiBold'))
-    [void]$s.Children.Add((New-CjT $(if ($v.R.Conhecido) { "Lido do driver às $($v.Hora.ToString('HH:mm')), no perfil $($v.R.Perfil). O ROdin ainda não muda nada aqui." } else { "Este jogo não tem perfil na NVIDIA, então valem os ajustes gerais do PC. É normal em jogos pequenos. Lido às $($v.Hora.ToString('HH:mm'))." }) 13 '#9A9AA5'))
+    [void]$s.Children.Add((New-CjT $(if ($v.R.Conhecido) { "Lido do driver às $($v.Hora.ToString('HH:mm')), no perfil $($v.R.Perfil). O ajuste geral do PC não muda." } else { "Este jogo não tem perfil na NVIDIA, então valem os ajustes gerais do PC e não dá para mudar por aqui. É normal em jogos pequenos. Lido às $($v.Hora.ToString('HH:mm'))." }) 13 '#9A9AA5'))
     $d = New-CjLado $s $bs; $d.Margin = '18,12,14,8'; [void]$c.S.Children.Add($d)
-    $larg = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800) { @(1, -165, -165) } else { @(1, -260, -210) }; $g0 = ''
+    $larg = if ($ed) { if ($estreita) { @(1, -170, -180) } else { @(1, -220, -190, -210) } } elseif ($estreita) { @(1, -165, -165) } else { @(1, -260, -210) }; $g0 = ''; $junta = $ed -and $estreita
+    $cab = if ($junta) { @('Como está hoje', 'Neste jogo') } elseif ($ed) { @('Como está hoje', 'De onde vem', 'Neste jogo') } else { @('Como está hoje', 'De onde vem') }
     $nova = { param($m) $g = New-Object Windows.Controls.Grid; $g.Margin = $m; foreach ($x in $larg) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = Get-CjLargura $x; $g.ColumnDefinitions.Add($k) }; $g }
     foreach ($l in $script:CjNvL) {
-        if ($l.G -ne $g0) { $g0 = $l.G; $g = & $nova '18,10,14,6'; $i = 0; foreach ($t in @($l.G, 'Como está hoje', 'De onde vem')) { $x = New-CjT $t 12 '#9A9AA5' 'SemiBold'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g) }
+        if ($l.G -ne $g0) { $g0 = $l.G; $g = & $nova '18,10,14,6'; $i = 0; foreach ($t in @($l.G) + $cab) { $x = New-CjT $t 12 '#9A9AA5' 'SemiBold'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g) }
         $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $g = & $nova '18,10,14,10'
-        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; [void]$s.Children.Add((New-CjT $l.Nome 14 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT $l.Desc 12.5 '#9A9AA5')); [void]$g.Children.Add($s)
+        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; $muda = $l.Ed -and "$($script:NvE.Novo["$($l.Id)"])" -ne $l.Hj; [void]$s.Children.Add((New-CjT $l.Nome 14 $(if ($muda) { '#F5B83D' } else { '#FFFFFF' }) 'SemiBold')); [void]$s.Children.Add((New-CjT $l.Desc 12.5 '#9A9AA5')); [void]$g.Children.Add($s)
         $h = New-CjT $l.Hoje 13.5 $(if ($l.Cor -eq 'neutro') { '#FFFFFF' } else { $AccentHex }) 'SemiBold'; $h.Margin = '0,0,10,0'; $e = New-CjSelo $l.De $l.Cor; $i = 1
-        foreach ($x in $h, $e) { $x.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; $bd.Child = $g; [void]$c.S.Children.Add($bd)
+        if ($junta) { $q = New-Object Windows.Controls.StackPanel; $e.HorizontalAlignment = 'Left'; $e.Margin = '0,4,0,0'; [void]$q.Children.Add($h); [void]$q.Children.Add($e); $pec = @(, $q) } else { $pec = @($h, $e) }
+        if ($l.Ed) { $w = New-Object Windows.Controls.ComboBox; $w.Width = 175; $w.HorizontalAlignment = 'Left'; $w.Tag = "$($l.Id)"; foreach ($o in @(Get-NvEscolhas $l $(if ($script:Mon) { [int]$script:Mon.Hz } else { 0 }))) { $ci = New-Object Windows.Controls.ComboBoxItem; $ci.Content = $o[0]; $ci.Tag = $o[1]; [void]$w.Items.Add($ci); if ($o[1] -eq "$($script:NvE.Novo["$($l.Id)"])") { $w.SelectedItem = $ci } }
+            $w.Add_SelectionChanged({ param($s) if ($s.SelectedItem) { $script:NvE.Novo[[string]$s.Tag] = [string]$s.SelectedItem.Tag; $script:NvE.Pre = 'meu'; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Jogo $script:JogoSel }) } }); $pec += $w }
+        elseif ($ed) { $pec += (New-CjT 'só leitura' 12.5 '#9A9AA5') }
+        foreach ($x in $pec) { $x.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; $bd.Child = $g; [void]$c.S.Children.Add($bd)
     }
-    [void]$spJogo.Children.Add($c.B); $t = New-CjT 'Para mudar, use o NVIDIA App por enquanto. Mudar pelo ROdin vem na próxima versão, sempre só neste jogo e com Desfazer.' 12.5 '#9A9AA5'; $t.Margin = '0,0,12,8'; [void]$spJogo.Children.Add($t)
+    if ($ed) {
+        $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $bd.Padding = '18,12,14,12'; $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'
+        $b = New-CjBtn 'Voltar tudo ao geral' 'Ghost' $null { foreach ($k in @($script:NvE.Novo.Keys)) { $script:NvE.Novo[$k] = 'g' }; $script:NvE.Pre = 'meu'; Show-Jogo $script:JogoSel }; $b.Margin = '0,0,8,0'; $b.IsEnabled = @($script:NvE.Novo.Values | Where-Object { $_ -ne 'g' }).Count -gt 0; [void]$bs.Children.Add($b)
+        $b = New-CjBtn $(if ($mu.Count) { "Aplicar $($mu.Count) mudança$(if ($mu.Count -gt 1) { 's' })" } else { 'Aplicar' }) '' $null { Invoke-NvAplicar }; $b.IsEnabled = $mu.Count -gt 0; [void]$bs.Children.Add($b)
+        $t = New-CjT $(if ($mu.Count) { "$($mu.Count) mudança$(if ($mu.Count -gt 1) { 's' }) ainda não aplicada$(if ($mu.Count -gt 1) { 's' })" } elseif ($script:NvE.Pre -in 'D', 'E', 'Q') { 'O jogo já está assim. Nada a mudar.' } else { 'Nada a mudar.' }) 13 $(if ($mu.Count) { '#F5B83D' } else { '#9A9AA5' }); $t.VerticalAlignment = 'Center'; $t.Margin = '0,0,12,0'; $bd.Child = New-CjLado $t $bs; [void]$c.S.Children.Add($bd)
+    }
+    [void]$spJogo.Children.Add($c.B); $t = New-CjT 'Limite de FPS e V-Sync ficam como você escolher: as opções prontas não mexem neles. O DLSS, o G-SYNC e a baixa latência continuam no NVIDIA App.' 12.5 '#9A9AA5'; $t.Margin = '0,0,12,8'; [void]$spJogo.Children.Add($t)
 }
 function Show-CjJogoAba($j) {
     $fc = Get-CgFicha $j; if ($fc -and -not $fc.Erro) { Show-CgAba $j $fc; return }

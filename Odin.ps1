@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.35'
+$OdinVersion = '1.2.36'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5366,6 +5366,7 @@ function Undo-Mudanca($m) {
         'dns' { Get-NetAdapter -Physical | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; ipconfig /flushdns | Out-Null; Log 'DNS voltou para o automático.' }
         'app' { Start-Process "ms-windows-store://search/?query=$([uri]::EscapeDataString(($m.Nome -replace ' removido$', '')))"; Log "Abrindo a Microsoft Store para reinstalar: $($m.Nome -replace ' removido$', '')"; return }
         'cfgjogo' { if (-not (Undo-CfgJogo ([string]$m.Ref))) { return } }
+        'nvidia' { if (-not (Undo-Nvidia ([string]$m.Ref))) { return } }
         'cmd' { & cmd.exe /c ([string]$m.Ref) | Out-Null; Log "Desfeito: $($m.Nome)" }
         default { Log "Não sei desfazer isto sozinho: $($m.Nome)"; return }
     }

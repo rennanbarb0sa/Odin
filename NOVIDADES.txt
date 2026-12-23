@@ -1,4 +1,10 @@
-﻿ROdin 1.2.35 (23/12/2026)
+﻿ROdin 1.2.36 (23/12/2026)
+
+- Mudar os ajustes da placa NVIDIA só em um jogo, na Central de jogos: energia, limite de FPS, qualidade das texturas, threads e V-Sync
+- Opções prontas: Desempenho, Equilibrado e Qualidade. O ajuste geral do PC não muda
+- Pede confirmação, lê de novo depois de gravar e, se o driver não aceitar, avisa e devolve o que era. Tem Desfazer
+
+ROdin 1.2.35 (23/12/2026)
 
 - Corrigido: ao instalar ou restaurar um APK pelo PC, o app aparecia duplicado em celulares com Pasta Segura ou Dual Messenger. Agora ele entra só no perfil principal
 
