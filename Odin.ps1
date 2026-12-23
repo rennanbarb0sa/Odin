@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.37'
+$OdinVersion = '1.2.38'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1928,46 +1928,45 @@ $xamlText = @'
         <ScrollViewer x:Name="pInicializacao" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Inicialização" Style="{StaticResource H1}"/>
-            <TextBlock Text="Programas que abrem junto com o Windows. Desativar não desinstala nada." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
+            <TextBlock Text="O que o Windows demora, o que os seus programas demoram, e o que dá para tirar do caminho." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}"><StackPanel>
+              <Border Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel>
                 <DockPanel>
-                  <Border x:Name="bdBootAntigo" DockPanel.Dock="Right" Visibility="Collapsed" Background="#2E2A1A" BorderBrush="#5A4A1F" BorderThickness="1" CornerRadius="10" Padding="12,8" VerticalAlignment="Top" MaxWidth="380">
-                    <StackPanel>
-                      <TextBlock x:Name="tBootDiagTit" Text="Por que o Windows parou de medir" Foreground="#FCE100" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                      <StackPanel x:Name="spBootDiag" Margin="0,6,0,6"/>
-                      <Button x:Name="btnBootCorrigir" Content="Corrigir e medir no próximo boot" HorizontalAlignment="Left" MinHeight="28" Padding="10,2" FontSize="12" Margin="0"/>
-                    </StackPanel>
-                  </Border>
+                  <StackPanel DockPanel.Dock="Right" MaxWidth="250" Margin="12,0,0,0">
+                    <StackPanel x:Name="spBtSelo"/>
+                    <TextBlock x:Name="tBootInfo" Style="{StaticResource Sub}" FontSize="12.5" TextAlignment="Right" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  </StackPanel>
                   <StackPanel>
-                    <TextBlock Text="Tempo de boot" Style="{StaticResource Sub}"/>
-                    <TextBlock x:Name="tBoot" Text="--" FontSize="40" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                    <TextBlock x:Name="tBootInfo" Style="{StaticResource Sub}" FontSize="12"/>
+                    <TextBlock Text="Último boot medido" Style="{StaticResource Sub}"/>
+                    <TextBlock x:Name="tBoot" Text="--" FontSize="38" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
                   </StackPanel>
                 </DockPanel>
-                <Canvas x:Name="cvBoot" Height="170" Margin="0,14,0,0" ClipToBounds="False"/>
-                <TextBlock Margin="0,10,0,0" FontSize="12" Foreground="#B9B9C2"><Run Text="●" Foreground="#6CCB5F"/><Run Text=" rápido até 40 s     "/><Run Text="●" Foreground="#FCE100"/><Run Text=" razoável até 70 s     "/><Run Text="●" Foreground="#FF99A4"/><Run Text=" lento"/></TextBlock>
+                <Grid x:Name="gdBtBarra" Height="34" Margin="0,10,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="tBtLegenda" Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" Text="Windows: até aparecer a área de trabalho. Seus programas: da área de trabalho até o PC sossegar."/>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,14,0,0"><Canvas x:Name="cvBoot" Height="212" ClipToBounds="False"/></Viewbox>
               </StackPanel></Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}"><StackPanel>
-                <TextBlock Text="Resumo" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                <UniformGrid Columns="2" Margin="0,0,0,10">
-                  <Border Background="#1E1E22" CornerRadius="12" Padding="12,10" Margin="0,0,6,0"><StackPanel>
-                    <TextBlock x:Name="tStartupAtivos" Text="--" FontSize="26" FontWeight="Bold"/>
-                    <TextBlock Text="abrem com o Windows" Style="{StaticResource Sub}" FontSize="12"/>
-                  </StackPanel></Border>
-                  <Border Background="#1E1E22" CornerRadius="12" Padding="12,10" Margin="6,0,0,0"><StackPanel>
-                    <TextBlock x:Name="tStartupAlto" Text="--" FontSize="26" FontWeight="Bold" Foreground="#FF99A4"/>
-                    <TextBlock Text="atrasaram o boot" Style="{StaticResource Sub}" FontSize="12"/>
-                  </StackPanel></Border>
-                </UniformGrid>
-                <TextBlock x:Name="tStartupResumo" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,10"/>
-                <WrapPanel>
-                  <Button x:Name="btnStartupSug" Content="Aplicar sugestões"/>
-                  <Button x:Name="btnStartupLimpar" Content="Remover quebradas" Style="{StaticResource Ghost}"/>
-                </WrapPanel>
-              </StackPanel></Border>
+              <StackPanel Grid.Column="1">
+                <Border x:Name="bdBootAntigo" Style="{StaticResource Card}" BorderBrush="#5A4A1F" Visibility="Collapsed"><StackPanel>
+                  <TextBlock x:Name="tBootDiagTit" Foreground="#F5B83D" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="tBootDiagTxt" Style="{StaticResource Sub}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,6"/>
+                  <StackPanel x:Name="spBootDiag" Margin="0,0,0,10"/>
+                  <WrapPanel><Button x:Name="btnBootCorrigir" Content="Reiniciar e medir" Margin="0,0,8,0"/><Button x:Name="btnBootDepois" Content="Agora não" Style="{StaticResource Ghost}" Margin="0"/></WrapPanel>
+                </StackPanel></Border>
+                <Border Style="{StaticResource Card}"><StackPanel>
+                  <TextBlock Text="Resumo" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupAtivos" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold"/><TextBlock Text="Abrem com o Windows" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
+                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupAlto" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold" Foreground="#F5B83D"/><TextBlock Text="Atrasaram esse boot" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
+                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupQuebr" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold"/><TextBlock Text="Entradas quebradas" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
+                  <TextBlock x:Name="tStartupResumo" Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Margin="0,8,0,10"/>
+                  <WrapPanel>
+                    <Button x:Name="btnStartupSug" Content="Aplicar sugestões"/>
+                    <Button x:Name="btnStartupLimpar" Content="Remover quebradas" Style="{StaticResource Ghost}"/>
+                  </WrapPanel>
+                </StackPanel></Border>
+              </StackPanel>
             </Grid>
+            <Border Style="{StaticResource Card}"><StackPanel x:Name="spBtAtrasos"/></Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
@@ -5739,6 +5738,7 @@ function Get-CodChecklist {
 }
 . (Join-Path $OdinDir 'modulos\Jogos.ps1')
 . (Join-Path $OdinDir 'modulos\ConfigJogo.ps1')
+. (Join-Path $OdinDir 'modulos\Boot.ps1')
 $btnJogosScan.Add_Click({ $tJogosQtd.Text = 'Procurando jogos...'; $tJogosQtd.Visibility = 'Visible'; Start-Task 'Procurar jogos' $jobJogos })
 $btnJogoAdd.Add_Click({
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'
@@ -5980,14 +5980,8 @@ function Load-Startup {
         }
     }
     # Impacto: o próprio Windows registra quais programas atrasaram o boot (evento 101)
-    $atraso = @{}
-    try {
-        foreach ($e in @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 101 } -MaxEvents 200 -EA Stop)) {
-            $d = @{}; foreach ($x in ([xml]$e.ToXml()).Event.EventData.Data) { $d[$x.Name] = $x.'#text' }
-            $f = ([string]$d['FileName']).ToLower(); if (-not $f) { continue }
-            $ms = [double]$d['DegradationTime']; if (-not $atraso.ContainsKey($f) -or $atraso[$f] -lt $ms) { $atraso[$f] = $ms }
-        }
-    } catch {}
+    $atraso = @{}; $script:BtEv = @(Get-BtEventos)
+    foreach ($e in @($script:BtEv | Where-Object { $_.Id -eq 101 })) { $f = "$($e.D.Name)".Trim().ToLower(); $ms = [double]$e.D.DegradationTime; if ($f -and (-not $atraso.ContainsKey($f) -or $atraso[$f] -lt $ms)) { $atraso[$f] = $ms } }
     foreach ($it in $items) {
         $arq = if ($it.Exe) { ([IO.Path]::GetFileName([string]$it.Exe)).ToLower() } else { '' }
         $ms = if ($arq -and $atraso.ContainsKey($arq)) { $atraso[$arq] } else { 0 }
@@ -6007,54 +6001,13 @@ function Load-Startup {
     $pd = @($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' }).Count
     $qb = @($script:StartupItems | Where-Object Quebrado).Count
     $al = @($script:StartupItems | Where-Object { $_.Ativo -and $_.ImpNivel -eq 'Alto' }).Count
-    $tStartupAtivos.Text = "$at"; $tStartupAlto.Text = "$al"
+    $tStartupAtivos.Text = "$at"; $tStartupQuebr.Text = "$qb"
     $ganho = (@($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' }) | Measure-Object AtrasoMs -Sum).Sum / 1000
     $top = @($script:StartupItems | Where-Object { $_.Ativo -and $_.AtrasoMs -gt 0 } | Sort-Object AtrasoMs -Descending | Select-Object -First 2 | ForEach-Object { '{0} ({1:N1} s)' -f $_.Nome, ($_.AtrasoMs / 1000) })
-    $tStartupResumo.Text = "$pd pode(m) ser desativado(s), $qb entrada(s) quebrada(s)." + $(if ($ganho -ge 1) { " Dá para ganhar ≈ $([math]::Round($ganho)) s com as sugestões." } else { '' }) + $(if ($top.Count) { " O que mais atrasa: $($top -join ', ')." } else { '' }) + ' Programas que você quer abertos podem abrir 1 minuto depois, sem pesar no boot.'
+    $tStartupResumo.Text = $(if ($pd) { "$pd pode$(if ($pd -gt 1) { 'm' }) ser desativado$(if ($pd -gt 1) { 's' }) sem fazer falta." } else { 'Nenhuma sugestão de desativar.' }) + $(if ($ganho -ge 1) { " Dá para ganhar ≈ $([math]::Round($ganho)) s com as sugestões." } else { '' }) + $(if ($top.Count) { " O que mais atrasa: $($top -join ', ')." } else { '' }) + ' Programas que você quer abertos podem abrir 1 minuto depois, sem pesar no boot.'
     $btnStartupSug.Content = if ($pd) { "Aplicar sugestões ($pd)" } else { 'Aplicar sugestões' }
     $btnStartupSug.IsEnabled = $pd -gt 0; $btnStartupLimpar.IsEnabled = $qb -gt 0
     Show-BootHist
-}
-function Show-BootHist {
-    $cvBoot.Children.Clear()
-    try {
-        $ev = @(); try { $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 8 -EA Stop) } catch {}
-        $bsw = @(foreach ($e in $ev) { $bt = ([xml]$e.ToXml()).Event.EventData.Data | Where-Object { $_.Name -eq 'BootTime' } | Select-Object -ExpandProperty '#text'; [pscustomobject]@{ Data = $e.TimeCreated; Seg = [double]$bt / 1000 } })
-        $bsr = @(@($script:Cfg.BootsRodin) | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ Data = [datetime]::ParseExact("$($_.Data)", 'yyyy-MM-dd HH:mm', $null); Seg = [double]$_.Seg; Rodin = $true } })
-        $bs = @(@($bsw) + @($bsr) | Sort-Object Data -Descending | Select-Object -First 8)
-        if (-not $bs.Count) { throw 'sem dados' }
-        $ult = $bs[0]
-        $tBoot.Text = '{0:N0} s' -f $ult.Seg
-        $txt = 'última medição {0:dd/MM}' -f $ult.Data + $(if ($ult.Rodin) { ' (medida pelo ROdin)' } else { '' })
-        if ($bs.Count -ge 2) { $dif = [int]($ult.Seg - $bs[1].Seg); $txt += $(if ($dif -gt 0) { " · +$dif s que a anterior" } elseif ($dif -lt 0) { " · $dif s que a anterior" } else { ' · igual à anterior' }) }
-        $tBootInfo.Text = $txt
-        $ultW = @($bsw | Sort-Object Data -Descending | Select-Object -First 1)
-        $bdBootAntigo.Visibility = if (-not $ultW.Count -or ((Get-Date) - $ultW[0].Data).TotalDays -gt 14) { 'Visible' } else { 'Collapsed' }
-        if ($bdBootAntigo.Visibility -eq 'Visible') { $tBootDiagTit.Text = if ($ultW.Count) { "Por que o Windows parou de medir desde $($ultW[0].Data.ToString('dd/MM'))" } else { 'Por que o Windows não está medindo' }; Show-BootDiag }
-        $tBoot.Foreground = if ($ult.Seg -le 40) { Brush '#3DDC84' } elseif ($ult.Seg -le 70) { Brush '#F5B83D' } else { Brush '#FF99A4' }
-        $ord = @($bs); [array]::Reverse($ord)
-        $max = [math]::Max(80, ($ord | Measure-Object Seg -Maximum).Maximum)
-        $altura = 120; $base = 140; $passo = 46
-        foreach ($lim in @(@(40, '#6CCB5F'), @(70, '#FCE100'))) {
-            $y = $base - $altura * $lim[0] / $max
-            $ln = New-Object Windows.Shapes.Line; $ln.X1 = 0; $ln.X2 = $ord.Count * $passo; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Brush $lim[1]; $ln.Opacity = 0.5; $ln.StrokeThickness = 1; $ln.StrokeDashArray = [Windows.Media.DoubleCollection]::Parse('4 4')
-            [void]$cvBoot.Children.Add($ln)
-            $lt = New-Object Windows.Controls.TextBlock; $lt.Text = "$($lim[0]) s"; $lt.FontSize = 10; $lt.Foreground = Brush $lim[1]
-            [Windows.Controls.Canvas]::SetLeft($lt, $ord.Count * $passo + 6); [Windows.Controls.Canvas]::SetTop($lt, $y - 7); [void]$cvBoot.Children.Add($lt)
-        }
-        for ($i = 0; $i -lt $ord.Count; $i++) {
-            $h = [math]::Max(4, $altura * $ord[$i].Seg / $max); $x = $i * $passo + 6
-            $r = New-Object Windows.Shapes.Rectangle; $r.Width = 32; $r.Height = $h; $r.RadiusX = 6; $r.RadiusY = 6
-            $r.Fill = if ($ord[$i].Seg -le 40) { Brush '#3DDC84' } elseif ($ord[$i].Seg -le 70) { Brush '#F5B83D' } else { Brush '#FF99A4' }
-            $r.ToolTip = '{0:N0} s em {1:dd/MM HH:mm}' -f $ord[$i].Seg, $ord[$i].Data + $(if ($ord[$i].Rodin) { ' · medido pelo ROdin' } else { ' · medido pelo Windows' })
-            if ($ord[$i].Rodin) { $r.Stroke = Brush $AccentHex; $r.StrokeThickness = 1.5; $r.StrokeDashArray = New-Object Windows.Media.DoubleCollection (, [double[]]@(3, 2)) }
-            [Windows.Controls.Canvas]::SetLeft($r, $x); [Windows.Controls.Canvas]::SetTop($r, $base - $h); [void]$cvBoot.Children.Add($r)
-            $tv = New-Object Windows.Controls.TextBlock; $tv.Text = '{0:N0}s' -f $ord[$i].Seg; $tv.FontSize = 11; $tv.Foreground = Brush '#B9B9C2'; $tv.Width = 32; $tv.TextAlignment = 'Center'
-            [Windows.Controls.Canvas]::SetLeft($tv, $x); [Windows.Controls.Canvas]::SetTop($tv, $base - $h - 17); [void]$cvBoot.Children.Add($tv)
-            $tl = New-Object Windows.Controls.TextBlock; $tl.Text = '{0:dd/MM}' -f $ord[$i].Data; $tl.FontSize = 10; $tl.Foreground = Brush '#9D9D9D'; $tl.Width = 32; $tl.TextAlignment = 'Center'
-            [Windows.Controls.Canvas]::SetLeft($tl, $x); [Windows.Controls.Canvas]::SetTop($tl, $base + 5); [void]$cvBoot.Children.Add($tl)
-        }
-    } catch { $tBoot.Text = '--'; $tBootInfo.Text = 'Ainda não há medição do tempo de boot.'; $bdBootAntigo.Visibility = 'Visible'; $tBootDiagTit.Text = 'Por que o Windows não está medindo'; try { Show-BootDiag } catch {} }
 }
 # "Quando abrir": junto com o Windows, com atraso (tarefa agendada) ou não abrir
 function Set-StartupQuando($it, [int]$idx) {
@@ -6103,41 +6056,10 @@ function Show-BootDiag {
         $tb.Text = $(if ($d.Ok) { '✓  ' } else { '✗  ' }) + $d.T; $tb.Foreground = if ($d.Ok) { Brush '#86EFAC' } elseif ($d.Info) { Brush '#FCE100' } else { Brush '#FF99A4' }
         [void]$spBootDiag.Children.Add($tb); if (-not $d.Ok -and -not $d.Info) { $precisa = $true }
     }
-    $btnBootCorrigir.Visibility = if ($precisa) { 'Visible' } else { 'Collapsed' }
-    try { $lb = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime; $up = (Get-Date) - $lb
-          $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 12; $tb.Foreground = Brush '#C5C5C5'; $tb.Margin = '0,4,0,0'
+        try { $lb = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime; $up = (Get-Date) - $lb
+          $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 12; $tb.TextWrapping = 'Wrap'; $tb.Foreground = Brush '#C5C5C5'; $tb.Margin = '0,4,0,0'
           $tb.Text = "Última reinicialização de verdade: $($lb.ToString('dd/MM HH:mm')) · ligado há $(if ($up.TotalDays -ge 1) { "$([int][math]::Floor($up.TotalDays)) dia(s)" } else { "$([int]$up.TotalHours) h" })"
           [void]$spBootDiag.Children.Add($tb) } catch {}
-}
-$btnBootCorrigir.Add_Click({
-    try { Set-Service DPS -StartupType Automatic -EA Stop; Start-Service DPS -EA Stop; Log 'Serviço de Diagnóstico (DPS) ligado.' } catch { Log "Não consegui ligar o DPS: $($_.Exception.Message)" }
-    try { & wevtutil.exe sl 'Microsoft-Windows-Diagnostics-Performance/Operational' /e:true | Out-Null } catch {}
-    Add-Mudanca 'Inicialização' 'Medição do tempo de boot ligada' 'desligado' 'ligado' 'info' $null
-    Log 'Pronto. Use "Reiniciar" (não Desligar) para o Windows medir o próximo boot.'
-    Show-BootDiag
-})
-# O ROdin mede o próprio boot quando abre junto com o Windows: do início do Windows até o PC ficar livre (CPU baixa por 10 s)
-function Start-BootMedicao {
-    try {
-        $lb = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-        if (((Get-Date) - $lb).TotalMinutes -gt 8) { return }
-        $chave = $lb.ToString('yyyyMMddHHmmss')
-        if (@($script:Cfg.BootsRodin) | Where-Object { $_ -and $_.Boot -eq $chave }) { return }
-        $script:BootMed = @{ Ini = $lb; Chave = $chave; Calmo = 0 }
-        $script:TmBoot = New-Object Windows.Threading.DispatcherTimer; $script:TmBoot.Interval = [TimeSpan]::FromSeconds(2)
-        $script:TmBoot.Add_Tick({
-            $s = $Sync.Stats; if (-not $s) { return }
-            if ($s.Cpu -lt 25) { $script:BootMed.Calmo++ } else { $script:BootMed.Calmo = 0 }
-            $tot = ((Get-Date) - $script:BootMed.Ini).TotalSeconds
-            if ($script:BootMed.Calmo -ge 5 -or $tot -gt 600) {
-                $script:TmBoot.Stop(); $seg = [math]::Round($tot - 10)
-                $l = @(@($script:Cfg.BootsRodin) | Where-Object { $_ }) + [pscustomobject]@{ Data = (Get-Date -Format 'yyyy-MM-dd HH:mm'); Seg = $seg; Boot = $script:BootMed.Chave }
-                $script:Cfg.BootsRodin = @($l | Select-Object -Last 10); Save-Cfg
-                Log "Tempo de boot medido pelo ROdin: $seg s."
-                try { Show-BootHist } catch {}
-            } })
-        $script:TmBoot.Start()
-    } catch {}
 }
 function Set-StartupItem($i, [bool]$enable) {
     try { Add-Mudanca 'Inicialização' $(if ($enable) { "$($i.Nome) abre com o Windows" } else { "$($i.Nome) não abre com o Windows" }) $(if ($enable) { 'desligado' } else { 'ligado' }) $(if ($enable) { 'ligado' } else { 'desligado' }) 'startup' @{ Appr = $i.Appr; NomeReg = $i.NomeReg; Nome = $i.Nome; Volta = (-not $enable) } } catch {}

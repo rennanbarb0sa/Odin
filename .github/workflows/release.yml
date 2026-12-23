@@ -143,6 +143,11 @@ jobs:
         shell: powershell
         run: .\testes\apk.ps1
 
+      - name: Conferir o tempo de boot (Windows e programas separados)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\boot.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

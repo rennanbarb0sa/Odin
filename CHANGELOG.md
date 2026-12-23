@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.38 (23/12/2026)
+
+- Inicialização: o tempo de boot agora vem separado em Windows e seus programas, com o histórico dividido do mesmo jeito
+- Nova lista do que atrasou o último boot: programas, serviços e drivers
+- Avisa quando a medição é antiga e oferece Reiniciar e medir, sempre com confirmação
+- Corrigido: a coluna Atraso no boot nunca mostrava os tempos registrados pelo Windows
+- Corrigido: o ROdin anotava como tempo de boot a hora em que ele era aberto à mão. Essas medições saem do gráfico
+
 ## 1.2.37 (23/12/2026)
 
 - O ROdin abre bem mais rápido: os sensores e os dados do PC são lidos enquanto a janela é montada, e não depois
