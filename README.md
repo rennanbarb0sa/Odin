@@ -37,7 +37,69 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 
 - Windows 10 (1809 ou mais novo) ou Windows 11, 64 bits.
 - Pede permissão de administrador ao abrir (precisa dela para limpar, otimizar e ler os sensores).
-- Para temperaturas detalhadas, o próprio ROdin oferece instalar o leitor de sensores (LibreHardwareMonitor).
+- Para temperaturas detalhadas, o próprio ROdin oferece instalar o leitor de sensores (LibreHardwareMonitor) e o driver PawnIO.
+
+## Privacidade e conexões
+
+O ROdin não tem servidor próprio, conta, anúncio nem telemetria: nada sobre você ou o seu PC é enviado para o autor. A exceção é se você clicar em relatar um problema: o navegador abre com o texto pronto, e você lê antes de enviar. Os dados do ROdin (configurações, histórico) ficam no seu computador, em `C:\ProgramData\Odin` e `%APPDATA%\Odin`. No modo portátil, ficam no pendrive.
+
+Algumas funções precisam da internet. Como em qualquer site, o serviço acessado vê o seu endereço IP.
+
+**Sem você pedir**
+
+| Conexão | Para quê | Como evitar |
+|---|---|---|
+| `api.github.com` e `github.com` | Ver se há versão nova do ROdin (uma vez por dia) | Desligar a busca automática em Configurações |
+| `nvidia.com` e `gfwsl.geforce.com` | Ver se há driver novo. Envia só o modelo da placa (uma vez por dia, só com placa NVIDIA) | Desmarcar "Verificar driver novo da NVIDIA uma vez por dia" em Configurações |
+| `1.1.1.1` (Cloudflare) | Ping mostrado no Painel e no Overlay | Sem opção para desligar por enquanto |
+| `google.com/s2/favicons` | Ícones da lista de programas para instalar. Baixa uma vez e guarda. A lista é fixa, não é a dos seus programas | Sem opção para desligar por enquanto |
+
+**Quando você usa a função**
+
+| Conexão | Para quê |
+|---|---|
+| `play.google.com` e `play-lh.googleusercontent.com` | Nome e ícone dos apps do celular e da TV conectados. Envia o nome do pacote de cada app mostrado (uma vez por app) |
+| `speed.cloudflare.com` | Teste de velocidade |
+| Servidores da Ookla | Teste de velocidade, se você escolher o Speedtest |
+| Amazon Web Services (São Paulo, EUA, Frankfurt) | Medir a latência até regiões de servidores de jogos |
+| `8.8.8.8`, `9.9.9.9`, OpenDNS | Diagnóstico de rede e comparação de DNS |
+| `github.com`, `dl.google.com`, `install.speedtest.net` | Baixar os programas auxiliares da tabela abaixo |
+| winget e Windows Update | Instalar e atualizar programas e drivers |
+| Site do vídeo que você colar | Baixar vídeos. Os cookies do navegador só são usados se você ligar essa opção |
+| Sites dos fabricantes e Google | Abrem no navegador quando você clica em um link ou em pesquisar |
+
+O ROdin também conversa com aparelhos da **sua rede local** (celular e TV pelo ADB, porta 5555 e a da Depuração por Wi-Fi).
+
+## Segurança
+
+- Os programas auxiliares são baixados da fonte oficial e conferidos antes de usar (hash SHA-256 ou SHA-1 publicado pela fonte, ou assinatura digital). O que não bate é apagado.
+- A pasta de dados só pode ser alterada por administradores, e o ROdin não executa programas de pastas que um programa comum consegue trocar.
+- A atualização do ROdin é conferida com SHA-256.
+- No backup para formatar, as senhas do Wi-Fi e a chave do Windows vão num arquivo cifrado (AES-256) com a senha que você criar.
+
+Achou uma falha de segurança? Abra uma [issue](../../issues) sem publicar os detalhes e peça um contato.
+
+## Programas auxiliares
+
+Não vêm dentro do ROdin: são baixados só quando você precisa. Cada um tem o próprio autor e a própria licença.
+
+| Programa | Usado para | Licença |
+|---|---|---|
+| [FFmpeg](https://ffmpeg.org) ([compilação BtbN](https://github.com/BtbN/FFmpeg-Builds)) | Vídeo, áudio e gravação de tela | GPL |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Baixar vídeos | Unlicense |
+| [Deno](https://github.com/denoland/deno) | Usado pelo yt-dlp | MIT |
+| [aria2](https://github.com/aria2/aria2) | Modo turbo dos downloads | GPL-2.0 |
+| [Android platform-tools (ADB)](https://developer.android.com/tools/releases/platform-tools) | Celular e TV | Termos do Android SDK, do Google |
+| [scrcpy](https://github.com/Genymobile/scrcpy) | Ver a tela do celular | Apache-2.0 |
+| [PresentMon](https://github.com/GameTechDev/PresentMon) | Medir o FPS | MIT |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Temperaturas e sensores | MPL-2.0 |
+| [PawnIO](https://github.com/namazso/PawnIO) | Driver usado pelo leitor de sensores | GPL-2.0 |
+| [Speedtest CLI](https://www.speedtest.net/apps/cli) | Teste de velocidade da Ookla (opcional) | Proprietária: só uso pessoal e não comercial |
+| [ImageMagick](https://imagemagick.org) | Imagens | ImageMagick License |
+| [LibreOffice](https://www.libreoffice.org) | Documentos | MPL-2.0 |
+| [qpdf](https://github.com/qpdf/qpdf) | PDF | Apache-2.0 |
+| [Ghostscript](https://www.ghostscript.com) | Comprimir PDF | AGPL-3.0 |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) | OCR | Apache-2.0 |
 
 ## Novidades
 
