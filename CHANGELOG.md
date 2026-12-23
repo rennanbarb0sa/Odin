@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.2.37 (23/12/2026)
+
+- O ROdin abre bem mais rápido: os sensores e os dados do PC são lidos enquanto a janela é montada, e não depois
+- Corrigido: o Modo Partida mostrava "+0 KB" de memória liberada quando liberava mais de 2 GB
+- Corrigido: ícones de apps com nome inválido e tentativas repetidas de baixar ícones que não existem
+- O registro de erros não guarda mais pastas do Windows que são bloqueadas de propósito
+
 ## 1.2.36 (23/12/2026)
 
 - Mudar os ajustes da placa NVIDIA só em um jogo, na Central de jogos: energia, limite de FPS, qualidade das texturas, threads e V-Sync

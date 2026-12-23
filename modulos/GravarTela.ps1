@@ -452,6 +452,7 @@ function Set-GrAba([string]$a) {
     Check-GrMotor
 }
 function Check-GrMotor {
+    if (-not $script:JanelaPronta) { return }   # montando a janela: a conferência vem depois
     if (-not $script:CvT.ffmpeg -or -not $script:CvT.magick) { try { Check-CvMotores } catch {} }
     $falta = @(); if (-not $script:CvT.ffmpeg) { $falta += 'FFmpeg' }; if ($script:GrAba -eq 'fig' -and -not $script:CvT.magick) { $falta += 'ImageMagick' }
     $bdGrMotor.Visibility = if ($falta.Count) { 'Visible' } else { 'Collapsed' }
@@ -1027,7 +1028,7 @@ function Init-GravarTela {
     $x = $script:GrXaml
     if (Get-Command Convert-TemaXaml -EA SilentlyContinue) { $x = Convert-TemaXaml $x }
     $root = [Windows.Markup.XamlReader]::Parse($x)
-    foreach ($n in ([regex]::Matches($x, 'x:Name="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)) { $el = $root.FindName($n); if ($el) { Set-Variable -Name $n -Value $el -Scope Script } }
+    Set-NomesXaml $x $root
     $root.Name = 'pGravar'; $root.Visibility = 'Collapsed'
     [void]$Container.Children.Add($root); $script:GrPage = $root
 

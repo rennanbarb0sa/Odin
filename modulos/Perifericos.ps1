@@ -1168,7 +1168,7 @@ function Init-Perifericos {
     $x = $script:PfXaml
     if (Get-Command Convert-TemaXaml -EA SilentlyContinue) { $x = Convert-TemaXaml $x }
     $root = [Windows.Markup.XamlReader]::Parse($x)
-    foreach ($n in ([regex]::Matches($x, 'x:Name="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)) { $el = $root.FindName($n); if ($el) { Set-Variable -Name $n -Value $el -Scope Script } }
+    Set-NomesXaml $x $root
     $root.Name = 'pPerifericos'; $root.Visibility = 'Collapsed'
     [void]$Container.Children.Add($root); $script:PfPage = $root
     if (-not $script:PfOk) { $tPfErro.Text = "Parte dos testes não carregou: $($script:PfErro)"; $tPfErro.Visibility = 'Visible' }

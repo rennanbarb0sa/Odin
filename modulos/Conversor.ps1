@@ -1556,9 +1556,7 @@ function Init-Conversor {
     $x = $script:CvXaml.Replace('__ACC__', $AccentHex)
     if (Get-Command Convert-TemaXaml -EA SilentlyContinue) { $x = Convert-TemaXaml $x }
     $root = [Windows.Markup.XamlReader]::Parse($x)
-    foreach ($n in ([regex]::Matches($x, 'x:Name="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)) {
-        $el = $root.FindName($n); if ($el) { Set-Variable -Name $n -Value $el -Scope Script }
-    }
+    Set-NomesXaml $x $root
     $root.Name = 'pConversor'; $root.Visibility = 'Collapsed'
     [void]$Container.Children.Add($root)
     $script:CvPage = $root
@@ -1843,7 +1841,6 @@ function Init-Conversor {
     Set-CvPastaLabels
     Set-CvTab 'conv'
     Update-CvFila
-    Check-CvMotores
-    Update-DlTurbo
+    # os motores são procurados ao abrir a página ou alguns segundos depois da abertura (Start-MotoresDepois)
     $root
 }

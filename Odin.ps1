@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.36'
+$OdinVersion = '1.2.37'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -740,9 +740,12 @@ Add-MarcoAbertura 'Código nativo (C#)'
 
 # Esconde a janela do console
 try {
-    Add-Type -Name Win -Namespace Native -MemberDefinition @'
+    Add-TypeCache 'Console' @'
+using System; using System.Runtime.InteropServices;
+namespace Native { public static class Win {
 [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+} }
 '@
     if (-not $Visivel) { [void][Native.Win]::ShowWindow([Native.Win]::GetConsoleWindow(), 0) }
 } catch {}
@@ -4073,16 +4076,27 @@ foreach ($i in 1..3) { $c = $fundo[3 + $i].TrimStart('#'); $xamlText = $xamlText
 $xamlText = $xamlText.Replace('__ACCESC__', $script:AccentEsc).Replace('__ACCCLARO__', $script:AccentClaro).Replace('__ACCRGB__', $script:AccentRgb)
 $xamlText = $xamlText.Replace('__ACCSEL__', $AccentSel).Replace('__ACCDIM__', $AccentDim).Replace('__ACCFG__', $AccentFg).Replace('__ACC__', $AccentHex)
 Add-MarcoAbertura 'Preparar as páginas (código)'
+# Hardware para as recomendações: consultado em paralelo enquanto a janela é montada
+$script:HwPs = [powershell]::Create(); [void]$script:HwPs.AddScript({
+    $h = @{ Cpu = ''; Gpu = ''; Notebook = $false; NGpu = $null; GpuDrv = $null; Boot = $null }
+    try { $h.Cpu = "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)".Trim() } catch {}
+    try { $v = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' }); $h.NGpu = $v.Count; $h.Gpu = "$($v[0].Name)".Trim(); $h.GpuDrv = "$($v[0].DriverVersion)" } catch {}
+    try { $h.Notebook = [bool](Get-CimInstance Win32_Battery -EA Stop) } catch {}
+    try { $h.Boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime } catch {}
+    $h
+}); $script:HwAs = $script:HwPs.BeginInvoke()
 Set-Splash 'Montando a janela...' 45
 [xml]$xaml = $xamlText
 
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 Add-MarcoAbertura 'Montar a janela (XAML)'
 Set-Splash 'Preparando as páginas...' 60
-foreach ($n in ([regex]::Matches($xaml.OuterXml, 'x:Name="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)) {
-    $el = $win.FindName($n)
-    if ($el) { Set-Variable -Name $n -Value $el -Scope Script }
+# cria uma variável para cada peça com nome (são mais de mil: aqui cada milésimo conta)
+function Set-NomesXaml([string]$Texto, $Raiz) {
+    $vistos = New-Object 'Collections.Generic.HashSet[string]'; $va = $ExecutionContext.SessionState.PSVariable
+    foreach ($m in [regex]::Matches($Texto, 'x:Name="([^"]+)"')) { $n = $m.Groups[1].Value; if ($vistos.Add($n)) { $el = $Raiz.FindName($n); if ($el) { $va.Set("script:$n", $el) } } }
 }
+Set-NomesXaml $xamlText $win
 $lblAdmin.Text = "Executando como administrador`nDados: $DataDir"
 # Vidro fosco: fundo em degradê, menu num cartão de vidro e a área de conteúdo sem moldura (os cartões ficam direto no fundo)
 if ($script:Vidro) {
@@ -4211,7 +4225,7 @@ $sampler = {
             $s.Drives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3' | Where-Object { $_.Size } | ForEach-Object {
                 [pscustomobject]@{ L = $_.DeviceID; Nome = "$($_.VolumeName)"; Total = [double]$_.Size; Livre = [double]$_.FreeSpace; Tipo = [int]$_.DriveType; Serial = "$($_.VolumeSerialNumber)" } })
             $it++; $sig = ($s.Drives | ForEach-Object { $_.L }) -join ','
-            if ($it % 20 -eq 1 -or $sig -ne $sigAnt) {
+            if (-not $primeira -and ($it % 20 -eq 1 -or $sig -ne $sigAnt)) {   # discos e rede ficam para a 2ª volta
                 $sigAnt = $sig; $bus = @{}; $usbL = @()
                 try {
                     foreach ($pt in @(Get-Partition -EA SilentlyContinue | Where-Object { $_.DriveLetter -and [int][char]$_.DriveLetter -gt 0 })) {
@@ -4281,7 +4295,7 @@ $sampler = {
             }
             if ($primeira) {
                 # 1ª volta: só o essencial (processador, vídeo, memória, temperatura); ping e lista de programas vêm na próxima
-                $primeira = $false; $Sync.Stats = $s; Start-Sleep -Milliseconds 300; continue
+                $primeira = $false; $Sync.Stats = $s; $Sync.PrimeiraLeitura = Get-Date; Start-Sleep -Milliseconds 300; continue
             }
             if ($Sync.SemPing) { $s.Ping = $null } else { try { $r = $pg.Send('1.1.1.1', 1000); $s.Ping = if ($r.Status -eq 'Success') { [int]$r.RoundtripTime } else { $null } } catch { $s.Ping = $null } }
             # Programas: memória e % de CPU (diferença do tempo de CPU desde a última leitura)
@@ -4323,6 +4337,8 @@ $sampler = {
         Start-Sleep -Milliseconds 1500
     }
 }
+# começa já, em paralelo com a montagem das páginas (antes só começava no fim e a janela esperava)
+Start-Task 'Monitoramento em tempo real' $sampler
 
 function Update-Painel {
     try { Update-Saudacao } catch {}
@@ -5041,7 +5057,7 @@ $jobLimpeza = {
     $dl = [Environment]::GetFolderPath('UserProfile') + '\Downloads'
     function Arqs($c) {
         if ($c.Id -eq 'downloads') { return @(Get-ChildItem -LiteralPath $dl -File -Force -EA SilentlyContinue | Where-Object { $_.Extension -match '^\.(exe|msi|iso|msix|appx)$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) }) }
-        $r = @(); foreach ($p in $c.Paths) { $r += @(Get-ChildItem -Path $p -Recurse -Force -File -EA SilentlyContinue) }; $r
+        $r = @(); foreach ($p in $c.Paths) { $r += @(Get-ChildItem -Path $p -Recurse -Force -File -EA Ignore) }; $r   # pasta negada é normal aqui: não vai para o erros.txt
     }
     function Size($c) { [double](@(Arqs $c) | Measure-Object Length -Sum).Sum }
     foreach ($c in $Arg.Cats) {
@@ -5202,12 +5218,8 @@ function Undo-Tweak($id) {
 }
 
 # Hardware para recomendações sob medida
-$script:HW = @{ Cpu = ''; Gpu = ''; Notebook = $false }
-try { $script:HW.Cpu = "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)".Trim() } catch {}
-try { $script:HW.Gpu = "$((Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' } | Select-Object -First 1).Name)".Trim() } catch {}
-try { $vc0 = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' }); $script:HW.NGpu = $vc0.Count; $script:HW.GpuDrv = "$($vc0[0].DriverVersion)" } catch {}
-try { $script:HW.Notebook = [bool](Get-CimInstance Win32_Battery -EA Stop) } catch {}
-try { $script:BootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime } catch { $script:BootTime = Get-Date }
+$script:HW = @{ Cpu = ''; Gpu = ''; Notebook = $false }; $script:BootTime = Get-Date
+try { if ($script:HwAs.AsyncWaitHandle.WaitOne(15000)) { $h = @($script:HwPs.EndInvoke($script:HwAs))[0]; foreach ($k in 'Cpu', 'Gpu', 'Notebook', 'NGpu', 'GpuDrv') { if ($null -ne $h.$k) { $script:HW[$k] = $h.$k } }; if ($h.Boot) { $script:BootTime = $h.Boot }; $script:HwPs.Dispose() } } catch {}
 $GrupoJogos = @('hags', 'gamemode', 'gamedvr', 'mouse', 'mmcss', 'power')
 $PedeReinicio = @{ hags = 'Agendamento de GPU' }
 function Get-TweakRec($t) {
@@ -6287,14 +6299,14 @@ function New-ProgIcon([string]$id, [string]$nome, [int]$tam) {
     $ig
 }
 # Baixa os ícones que ainda não estão no cache (uma vez; depois funciona offline)
-$faltando = @($AppSites.Keys | Where-Object { $script:ProgNome.ContainsKey($_) -and -not (Test-Path (Icon-File $_)) } | ForEach-Object { @{ Id = $_; Site = $AppSites[$_]; File = (Icon-File $_) } })
+$faltando = @($AppSites.Keys | Where-Object { $script:ProgNome.ContainsKey($_) -and -not (Test-Path (Icon-File $_)) -and -not ((Test-Path "$(Icon-File $_).none") -and ((Get-Date) - (Get-Item "$(Icon-File $_).none").LastWriteTime).TotalDays -lt 30) } | ForEach-Object { @{ Id = $_; Site = $AppSites[$_]; File = (Icon-File $_) } })
 if ($faltando.Count -and $script:Cfg.IconesNet -ne $false) {
     Start-Task 'Baixar ícones dos programas' {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $wc = New-Object Net.WebClient
         foreach ($a in $Arg) {
             $u = if ($a.Site -like 'http*') { 'https://www.google.com/s2/favicons?sz=64&domain_url=' + [Uri]::EscapeDataString($a.Site) } else { 'https://www.google.com/s2/favicons?sz=64&domain=' + $a.Site }
-            try { $wc.DownloadFile($u, $a.File); Send 'AppIcon' @{ Id = $a.Id; File = $a.File } } catch {}
+            try { $wc.DownloadFile($u, $a.File); Send 'AppIcon' @{ Id = $a.Id; File = $a.File } } catch { if ("$($_.Exception.Message)" -match '404') { try { Set-Content -LiteralPath "$($a.File).none" -Value '' } catch {} } }   # sem ícone no site: tenta de novo só daqui a 30 dias
         }
     } $faltando
 }
@@ -7260,7 +7272,7 @@ $jobMobAvisos = {
     } catch { $r.Dup = $null }
     # 2) apps sem uso: apps instalados por você que não abrem há mais de 60 dias (pelo histórico de uso do Android)
     try {
-        $pkgs = @(((A shell 'pm list packages -3') -split "`r?`n") | ForEach-Object { ($_ -replace '^package:', '').Trim() } | Where-Object { $_ })
+        $pkgs = @(((A shell 'pm list packages -3') -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { ($_ -replace '^package:', '').Trim() } | Where-Object { $_ })
         $ime = ("$(A shell 'settings get secure default_input_method')" -split '/')[0].Trim()
         $ult = @{}
         foreach ($ln in ((A shell "dumpsys usagestats | grep lastTimeUsed") -split "`r?`n")) {
@@ -7423,6 +7435,7 @@ function Get-IconeImg([string]$pkg, [int]$sz) {
     try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.CacheOption = 'OnLoad'; $bi.DecodePixelWidth = $sz * 2; $bi.UriSource = New-Object Uri($f); $bi.EndInit(); $bi.Freeze(); $script:IconeCache[$k] = $bi; return $bi } catch { return $null }
 }
 function New-AppIcone([string]$pkg, [string]$nome, [int]$sz) {
+    if ($pkg -and $pkg -notmatch '^[A-Za-z0-9_.]+$') { $pkg = '' }   # linha que não é nome de pacote
     $g = New-Object Windows.Controls.Grid; $g.Width = $sz; $g.Height = $sz
     $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = [Math]::Round($sz * 0.26); $bd.Background = (Brush (Get-CorApp $pkg))
     $t = New-Object Windows.Controls.TextBlock; $t.Text = ("$nome".Trim() + '?').Substring(0, 1).ToUpper(); $t.Foreground = (Brush '#FFFFFFFE'); $t.FontWeight = 'Bold'; $t.FontSize = [Math]::Max(9, [Math]::Round($sz * 0.46)); $t.HorizontalAlignment = 'Center'; $t.VerticalAlignment = 'Center'
@@ -8229,7 +8242,7 @@ $btnTvConnect.Add_Click({
     if ($ip -notmatch ':') { $ip = "$ip`:5555" }
     $tTvStatus.Text = 'Conectando...'; $script:TvOcupada = $ip -replace ':5555$', ''; Show-TvUsadas
     Start-Task 'Conectar TV' {
-        $o = (& $Sync.Adb connect $Arg 2>&1 | Out-String).Trim(); Log "  $o"
+        $o = ((& $Sync.Adb connect $Arg 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch '^\* daemon' }) -join "`n").Trim(); Log "  $o"
         Start-Sleep 1
         $st = (& $Sync.Adb devices 2>&1 | Out-String)
         $ok = $st -match ([regex]::Escape($Arg) + '\s+device')
@@ -11959,7 +11972,7 @@ function Set-OdinTask([string]$name, [string]$arg, $trigger, [bool]$on) {
         Log "Tarefa agendada: $tn"; $true
     } catch { Log "Não foi possível agendar ($tn): $($_.Exception.Message)"; $false }
 }
-function Test-OdinTask($name) { [bool](Get-ScheduledTask -TaskName "Odin - $name" -EA SilentlyContinue) }
+function Test-OdinTask($name) { Test-Path -LiteralPath "$env:SystemRoot\System32\Tasks\Odin - $name" -PathType Leaf }
 
 # Confere as tarefas do ROdin uma vez por abertura e corrige as que apontam para uma pasta que não existe
 # mais (ex.: ROdin movido ou trocado pelo instalador) ou que ainda usam o jeito antigo na mesma pasta.
@@ -13074,7 +13087,7 @@ $HandlersBase = @{
         $tSpIsp.Text = if ($v.Isp) { "$($v.Isp)" } else { 'Provedor' }; $tSpIp.Text = "$($v.Ip)"
         if ($v.Colo) { $tSpServer.Text = 'Cloudflare'; $tSpCity.Text = $(if ($Colos[$v.Colo]) { $Colos[$v.Colo] } else { $v.Colo }) + $(if ($v.ClientCity) { "  (você: $($v.ClientCity))" } else { '' }) }
         else { $tSpServer.Text = "$($v.Server)"; $tSpCity.Text = "$($v.City)" } }
-    'PartidaClosed' = { param($v) if ($script:Partida) { $script:Partida.Closed = @($v); try { $script:Partida.RamLiberada = [math]::Max(0, [double](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB - $script:Partida.RamAntes) } catch {} } }
+    'PartidaClosed' = { param($v) if ($script:Partida) { $script:Partida.Closed = @($v); try { $script:Partida.RamLiberada = [math]::Max([double]0, [double]([double](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB - [double]$script:Partida.RamAntes)) } catch {} } }
     'Mapa'        = { param($v) $lvMapa.ItemsSource = $v.Rows; $tMapa.Text = "$($v.Root)  —  $(Fmt $v.Total) no total. Clique duas vezes numa pasta para entrar." }
     'Dup'         = { param($v) $lvDup.ItemsSource = $v.Rows; $tDup.Text = if ($v.Groups) { "$($v.Groups) grupo(s) de arquivos iguais. Dá para liberar $(Fmt $v.Waste) apagando as cópias." } else { 'Nenhum duplicado encontrado.' } }
     'Bench'       = { param($v)
@@ -13656,7 +13669,6 @@ $jobLhmTeste = {
     else { try { $p.Kill() } catch {}; Set-Content $ruim "$dll|$ver" -Encoding UTF8; Log 'O leitor de temperatura travou no teste e foi desligado. O resto do ROdin funciona normalmente sem ele.' }
 }
 if ($Sync.LhmDll) { Start-Task 'Testar leitor de temperatura' $jobLhmTeste @{ Dll = $Sync.LhmDll; Dir = $DataDir } }
-Start-Task 'Monitoramento em tempo real' $sampler
 $script:TarefasFixas += 'Vigia do ROdin'
 Start-Task 'Vigia do ROdin' {
     $arq = Join-Path $Arg 'diagnostico.txt'; $avisado = @{}
@@ -13708,23 +13720,29 @@ try {
         Remove-Item $fj -Force -EA SilentlyContinue
     } catch {}
     if (-not $Bandeja) {
-        # espera a primeira leitura completa dos sensores (no máximo 8 s) e desenha o Painel antes de mostrar a janela
+        Add-MarcoAbertura 'Conversor, gravador, periféricos e histórico'
+        # espera a primeira leitura completa dos sensores (no máximo 3 s; eles já vêm sendo lidos desde o começo) e desenha o Painel antes de mostrar a janela
         Set-Splash 'Lendo os sensores do PC...' 88
-        $lim = (Get-Date).AddSeconds(8); $basico = $null
+        $lim = (Get-Date).AddSeconds(3); $basico = $null
         while ((Get-Date) -lt $lim) {
             $st = $Sync.Stats
             if ($st -and $null -ne $st.Cpu -and $st.RamTotal) {
-                if (-not $basico) { $basico = Get-Date }
+                if (-not $basico) { $basico = if ($Sync.PrimeiraLeitura) { $Sync.PrimeiraLeitura } else { Get-Date } }
                 # com o leitor de temperatura, espera também a temperatura (até 2 s a mais)
                 if ($null -ne $st.CpuTemp -or $null -ne $st.GpuTemp -or ((Get-Date) - $basico).TotalSeconds -ge 2) { break }
             }
             Start-Sleep -Milliseconds 100
         }
         Add-MarcoAbertura 'Esperar a 1ª leitura dos sensores'
+        if ($Sync.PrimeiraLeitura) { [void]$script:TemposAbertura.Add(('    (a leitura chegou aos {0:N1} s)' -f ($Sync.PrimeiraLeitura - $script:MarcoIni).TotalSeconds)) }
         try { Update-Painel } catch {}; try { Update-Extras } catch {}
     }
     Set-Splash 'Pronto' 100
     if (-not $Bandeja) { $win.Show(); Close-Splash; try { $win.Activate() | Out-Null } catch {} } else { Close-Splash }
+    # programas do Conversor e do gravador (FFmpeg etc.): procurados com a janela já aberta
+    $script:JanelaPronta = $true
+    $script:TmMotores = New-Object Windows.Threading.DispatcherTimer([Windows.Threading.DispatcherPriority]::ApplicationIdle); $script:TmMotores.Interval = [TimeSpan]::FromSeconds(5)
+    $script:TmMotores.Add_Tick({ $script:TmMotores.Stop(); try { if (-not $script:CvT.ffmpeg) { Check-CvMotores }; Update-DlTurbo; Check-GrMotor } catch {} }); $script:TmMotores.Start()
     Add-MarcoAbertura $(if ($Bandeja) { 'Pronto (na bandeja)' } else { 'Mostrar a janela' }); Save-TemposAbertura $DataDir
     [void]$app.Run()
 } catch { Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }
