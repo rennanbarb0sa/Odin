@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.2.31 (23/12/2026)
+
+- Aviso de versão nova: notificação do Windows com os botões Atualizar agora, O que mudou e Depois, mesmo com o ROdin só perto do relógio
+- Botão Atualizar na barra de cima e no menu do ícone perto do relógio, que aparecem só quando há versão nova
+- O ROdin procura versão nova ao abrir e a cada hora. Durante um jogo, o aviso espera você sair
+- As notificações agora aparecem com o nome e o ícone do ROdin
+- Aba NVIDIA na Central de jogos: mostra como está cada ajuste da placa no jogo escolhido (energia, limite de FPS, texturas, threads, V-Sync, baixa latência, G-SYNC e DLSS)
+- Mostra de onde vem cada valor: só deste jogo, do ajuste geral do PC ou da própria NVIDIA
+- Botão Copiar para enviar, com a lista em texto
+- Só leitura: o ROdin ainda não muda nada na placa
+
 ## 1.2.30 (23/12/2026)
 
 - Corrigido: na Central de jogos, a aba Windows ficava com um grande vazio no Windows em português

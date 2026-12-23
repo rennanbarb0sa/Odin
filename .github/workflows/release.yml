@@ -123,6 +123,16 @@ jobs:
         shell: powershell
         run: .\testes\jogos.ps1
 
+      - name: Conferir a leitura dos ajustes da NVIDIA (driver de mentira)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\nvidia.ps1
+
+      - name: Conferir o aviso de versao nova
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\aviso.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

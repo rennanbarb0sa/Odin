@@ -14,7 +14,8 @@ foreach ($x in @($cfg.AvExc)) { if ($x -and $x.Dir) { Remove-MpPreference -Exclu
 if ($cfg -and $cfg.AvExc) { $cfg.AvExc = @(); $cfg | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dados\config.json" -Encoding UTF8 }
 # link rodin: de cada usuário com sessão carregada, só se apontar para o ROdin
 foreach ($h in @(Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.PSChildName -like '*_Classes' })) {
-    $k = "Registry::HKEY_USERS\$($h.PSChildName)\rodin"; if ("$((Get-Item -LiteralPath "$k\shell\open\command").GetValue(''))" -match 'Odin\.ps1') { Remove-Item -LiteralPath $k -Recurse -Force; L "link rodin: ($($h.PSChildName))" } }
+    $k = "Registry::HKEY_USERS\$($h.PSChildName)\rodin"; if ("$((Get-Item -LiteralPath "$k\shell\open\command").GetValue(''))" -match 'Odin\.ps1') { Remove-Item -LiteralPath $k -Recurse -Force; L "link rodin: ($($h.PSChildName))" }
+    $k = "Registry::HKEY_USERS\$($h.PSChildName)\AppUserModelId\Rennan.ROdin"; if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force; L 'nome das notificações' } }
 $sh = New-Object -ComObject WScript.Shell
 $perfis = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\*' | ForEach-Object { $_.ProfileImagePath } | Where-Object { $_ -and $_ -notlike "$env:SystemRoot*" })
 foreach ($p in $perfis) {

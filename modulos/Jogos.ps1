@@ -37,6 +37,37 @@ function Get-CjMes($P, [string]$Id, [datetime]$Agora) {
 function Format-CjMin([double]$m) { if ($m -ge 60) { $h = [math]::Floor($m / 60); $r = [int]($m - 60 * $h); if ($h -ge 10 -or -not $r) { "$h h" } else { "$h h $r min" } } else { "$([int]$m) min" } }
 function Format-CjDia($d) { if (-not $d) { return '' }; $d = [datetime]$d; switch (((Get-Date).Date - $d.Date).Days) { 0 { 'hoje' } 1 { 'ontem' } default { 'em ' + $d.ToString($(if ($d.Year -eq (Get-Date).Year) { 'dd/MM' } else { 'dd/MM/yyyy' })) } } }
 function Get-NvVersao([string]$V) { $n = $V -replace '\D', ''; if ($n.Length -lt 5) { return '' }; $n = $n.Substring($n.Length - 5); "$([int]$n.Substring(0, 3)).$($n.Substring(3))" }
+# ---- NVIDIA: traduz os números do driver. Valor que não conheço aparece como "não reconhecido", nunca é adivinhado.
+$script:NvAjustes = @(
+    @{ I = 0x1057EB71L; G = 'Desempenho'; N = 'Energia da placa'; D = 'Se a placa pode baixar a velocidade para economizar.'; P = 5L; T = @{ 0L = 'Adaptável'; 1L = 'Preferir desempenho máximo'; 2L = 'O driver decide'; 3L = 'Desempenho constante'; 4L = 'Economia máxima'; 5L = 'Normal' } }
+    @{ I = 0x10835002L; G = 'Desempenho'; N = 'Limite de FPS'; D = 'Teto de quadros feito pelo driver.'; P = 0L; T = @{ 0L = 'Desligado' } }
+    @{ I = 0x00CE2691L; G = 'Desempenho'; N = 'Qualidade das texturas'; D = 'Troca um pouco de nitidez por desempenho.'; P = 0L; T = @{ 4294967286L = 'Alta qualidade'; 0L = 'Qualidade'; 10L = 'Desempenho'; 20L = 'Alto desempenho' } }
+    @{ I = 0x20C1221EL; G = 'Desempenho'; N = 'Otimização de threads'; D = 'Deixa o driver usar mais núcleos do processador.'; P = 0L; T = @{ 0L = 'Automático'; 1L = 'Ligada'; 2L = 'Desligada' } }
+    @{ I = 0x00A879CFL; G = 'Atraso e imagem'; N = 'V-Sync'; D = 'Evita a imagem cortada, mas pode aumentar o atraso.'; P = 0x60925292L; T = @{ 0x60925292L = 'O jogo decide'; 0x08416747L = 'Desligado'; 0x47814940L = 'Ligado'; 0x32610244L = 'Ligado, 1/2 da taxa'; 0x71271021L = 'Ligado, 1/3 da taxa'; 0x13245256L = 'Ligado, 1/4 da taxa'; 0x18888888L = 'Rápido' } }
+    @{ I = 0x007BA09EL; G = 'Atraso e imagem'; N = 'Baixa latência do driver'; D = 'Se o jogo tem Reflex ligado, o Reflex é quem manda.'; P = 0L; T = @{ 0L = 'O jogo decide'; 1L = 'Ligada' } }
+    @{ I = 0x10A879CFL; G = 'Atraso e imagem'; N = 'G-SYNC / FreeSync'; D = 'Se este jogo pode usar a taxa variável do monitor.'; P = 0L; T = @{ 0L = 'Permitido'; 1L = 'Desligado'; 2L = 'Não permitido'; 3L = 'Trocado por ULMB'; 4L = 'Taxa fixa' } }
+    @{ I = 0x10E41E01L; G = 'Atraso e imagem'; N = 'DLSS trocado pelo driver'; D = 'Se o driver usa outra versão do DLSS no lugar da que veio no jogo.'; P = 0L; T = @{ 0L = 'Não'; 1L = 'Sim' } }
+)
+function Get-NvLinhas($V, [bool]$Conhecido) {
+    $m = @{}; foreach ($x in @($V)) { $p = "$x" -split ';'; if ($p.Count -eq 5) { $m[[long]$p[0]] = @{ A = [int]$p[1]; V = [long]$p[2]; L = [int]$p[3]; Pre = $p[4] -eq '1' } } }
+    $modelo = $m[0x10E41DF3L]
+    foreach ($a in $script:NvAjustes) {
+        $x = $m[$a.I]; $r = @{ Id = $a.I; G = $a.G; Nome = $a.N; Desc = $a.D; Bruto = $null }
+        if (-not $x -or $x.A -lt 0) { $r.Hoje = 'Não consegui ler'; $r.De = 'sem resposta'; $r.Cor = 'neutro'; $r; continue }
+        if ($a.I -eq 0x10E41E01L -and $modelo -and $modelo.A -eq 1 -and $modelo.V -ne 0) {
+            $n = if ($modelo.V -eq 0xffffffL) { 'modelo mais novo' } elseif ($modelo.V -ge 1 -and $modelo.V -le 15) { "modelo $([char](64 + $modelo.V))" } else { 'modelo não reconhecido (0x{0:X})' -f $modelo.V }
+            if ($x.A -eq 0 -or $x.V -eq 0) { $x = $modelo; $r.Hoje = "Só o $n" } else { $r.Hoje = "Sim, $n" } }
+        $val = if ($x.A -eq 0) { $a.P } else { $x.V }; $r.Bruto = $val
+        if (-not $r.Hoje) { $r.Hoje = if ($a.T.ContainsKey($val)) { $a.T[$val] } elseif ($a.I -eq 0x10835002L -and $val -gt 0 -and $val -le 1023) { "$val FPS" } elseif ($a.I -eq 0x007BA09EL -and $val -le 8) { "$val quadros na fila" } else { 'Não reconhecido (0x{0:X})' -f $val } }
+        $o = if ($x.A -eq 0 -or $x.L -eq 3) { @('padrão da NVIDIA', 'neutro') } elseif ($x.L -eq 0 -and $Conhecido) { if ($x.Pre) { @('NVIDIA, para este jogo', 'neutro') } else { @('só deste jogo', 'info') } } elseif ($x.Pre) { @('padrão da NVIDIA', 'neutro') } else { @('ajuste geral do PC', 'aviso') }
+        $r.De = $o[0]; $r.Cor = $o[1]; $r
+    }
+}
+function Get-NvTexto([string]$Jogo, [string]$Exe, [string]$Gpu, [string]$Drv, $R) {
+    $l = @("ROdin - ajustes da NVIDIA", "Jogo: $Jogo ($Exe)", "Placa: $Gpu · driver $Drv", "Perfil: $(if ($R.Conhecido) { $R.Perfil } else { 'o jogo não tem perfil; valem os ajustes gerais' })", '')
+    foreach ($x in @(Get-NvLinhas $R.V $R.Conhecido)) { $l += "$($x.Nome): $($x.Hoje) [$($x.De)]$(if ($null -ne $x.Bruto) { ' 0x{0:X}' -f $x.Bruto })" }
+    $l -join "`r`n"
+}
 # Largura de coluna em número, nunca em texto: em português "1.15" vira 115. Positivo = proporção, negativo = pontos fixos.
 function Get-CjLargura([double]$v) { if ($v -lt 0) { New-Object Windows.GridLength (-$v) } else { New-Object Windows.GridLength $v, ([Windows.GridUnitType]::Star) } }
 # >>> central-jogos-fim
@@ -297,15 +328,65 @@ function Show-CjWindows($j) {
         [void]$c.S.Children.Add((New-CjLado $s $sw)); [void]$spJogo.Children.Add($c.B)
     }
 }
+# Lê num processo separado (modulos\LerNvidia.ps1). Se o driver travar, só esse processo é encerrado.
+$script:CjNv = @{}; $script:NvLimite = 20
+$jobLerNvidia = {
+    $r = @{ Ok = $false; Erro = '' }
+    try {
+        $i = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+        $i.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($Arg.Script)`" -Alvo $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Arg.Exe)))" + $(if ($Arg.Dll) { " -Dll `"$($Arg.Dll)`"" } else { '' })
+        $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true
+        if ($Arg.Temp) { New-Item -ItemType Directory -Force -Path $Arg.Temp | Out-Null; foreach ($v in 'TEMP', 'TMP') { $i.EnvironmentVariables[$v] = $Arg.Temp } }   # o C# é compilado numa pasta que só administrador altera
+        $p = [Diagnostics.Process]::Start($i); $le = $p.StandardOutput.ReadToEndAsync()
+        if (-not $p.WaitForExit(1000 * $Arg.Limite)) { try { $p.Kill() } catch {}; throw 'o driver não respondeu a tempo' }
+        [void]$le.Wait(3000); $m = [regex]::Match("$($le.Result)", 'RODINNV:([A-Za-z0-9+/=]+)')
+        if (-not $m.Success) { throw 'a leitura foi interrompida pelo driver' }
+        $o = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($m.Groups[1].Value)) | ConvertFrom-Json
+        $r = @{ Ok = [bool]$o.Ok; Erro = "$($o.Erro)"; Perfil = "$($o.Perfil)"; Conhecido = [bool]$o.Conhecido; V = @($o.V) }
+    } catch { $r.Erro = $_.Exception.Message }
+    if (-not $r.Ok) { Log "Ajustes da NVIDIA: $($r.Erro)" }
+    Send 'CjNv' @{ Id = $Arg.Id; Exe = $Arg.Exe; R = $r; Hora = (Get-Date) }
+}
+$Handlers['CjNv'] = { param($v) $script:CjNv["$($v.Id)"] = $v; $script:CjNvLendo = ''
+    if ($script:CjVista -eq 'jogo' -and $script:CjAba -eq 'NVIDIA' -and $script:JogoSel -and $script:JogoSel.Id -eq $v.Id) { Show-Jogo $script:JogoSel } }
+function Start-CjNv($j) {
+    $exe = Get-PerfilExe $j; if (-not $exe) { return }; $script:CjNvLendo = "$($j.Id)"
+    Start-Task 'Ler os ajustes da NVIDIA' $jobLerNvidia @{ Id = "$($j.Id)"; Exe = $exe; Script = (Join-Path $OdinDir 'modulos\LerNvidia.ps1'); Limite = $script:NvLimite; Dll = $script:NvDllTeste; Temp = $(if ($script:DadosTravados) { Join-Path $script:CsCacheDir 'nvidia' }) }
+}
 function Show-CjPlaca($j) {
-    $gpu = "$($script:HW.Gpu)"; $nv = $gpu -match 'NVIDIA|GeForce'; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT ($gpu -replace '^NVIDIA ', '') 17 '#FFFFFF' 'SemiBold'))
+    $gpu = "$($script:HW.Gpu)"; $nv = $gpu -match 'NVIDIA|GeForce'; $c = New-CjCartao; $c.B.Padding = '20,12'
     $st = $Sync.Stats; $dv = if ($nv) { Get-NvVersao "$($script:HW.GpuDrv)" } else { "$($script:HW.GpuDrv)" }
-    foreach ($q in @(@('Driver instalado', $(if ($dv) { $dv } else { '—' })), @('Memória de vídeo em uso agora', $(if ($st -and $st.VramTotal) { "$(Fmt $st.VramUsed) de $(Fmt $st.VramTotal)" } else { '—' })), @('Temperatura agora', $(if ($st -and $null -ne $st.GpuTemp) { "$($st.GpuTemp) °C" } else { '—' })), @('Consumo agora', $(if ($st -and $st.GpuWatts) { "$($st.GpuWatts) W" } else { '—' })))) {
-        $v = New-CjT $q[1] 14 '#FFFFFF' 'SemiBold'; $d = New-CjLado (New-CjT $q[0] 13.5 '#C8C8D0') $v; $d.Margin = '0,8,0,0'; [void]$c.S.Children.Add($d) }
-    $w = New-Object Windows.Controls.StackPanel; $w.Orientation = 'Horizontal'; $w.Margin = '0,14,0,0'
-    $app = "$env:ProgramFiles\NVIDIA Corporation\NVIDIA App\CEF\NVIDIA App.exe"; if ($nv -and (Test-Path -LiteralPath $app)) { $b = New-CjBtn 'Abrir o NVIDIA App' 'Ghost' $app { param($s) Start-Process explorer.exe "`"$($s.Tag)`"" }; $b.Margin = '0,0,8,0'; [void]$w.Children.Add($b) }
-    $b = New-CjBtn 'Ver drivers' 'Ghost' $null { Go-Page 'pDrivers' }; $b.Margin = '0,0,8,0'; [void]$w.Children.Add($b); [void]$w.Children.Add((New-CjBtn 'Atualizar números' 'Ghost' $null { Show-Jogo $script:JogoSel })); [void]$c.S.Children.Add($w); [void]$spJogo.Children.Add($c.B)
-    if ($nv) { $c = New-CjCartao; [void]$c.S.Children.Add((New-CjLado (New-CjT 'Ajustes da placa só para este jogo' 15 '#C8C8D0' 'SemiBold') (New-CjSelo 'em breve' 'neutro'))); $t = New-CjT 'Energia, V-Sync, limite de FPS, baixa latência e texturas, sempre por jogo e com Desfazer. Por enquanto, use o NVIDIA App.' 13 '#9A9AA5'; $t.Margin = '0,4,0,0'; [void]$c.S.Children.Add($t); [void]$spJogo.Children.Add($c.B) }
+    $w = New-Object Windows.Controls.WrapPanel; $w.VerticalAlignment = 'Center'; $t = New-CjT ($gpu -replace '^NVIDIA ', '') 16 '#FFFFFF' 'SemiBold'; $t.Margin = '0,4,22,4'; $t.VerticalAlignment = 'Center'; [void]$w.Children.Add($t)
+    foreach ($q in @(@('Driver', $dv), @('Memória', $(if ($st -and $st.VramTotal) { "$(Fmt $st.VramUsed) de $(Fmt $st.VramTotal)" })), @('Temperatura', $(if ($st -and $null -ne $st.GpuTemp) { "$($st.GpuTemp) °C" })), @('Consumo', $(if ($st -and $st.GpuWatts) { "$($st.GpuWatts) W" })))) {
+        if (-not $q[1]) { continue }; $x = New-CjT '' 13 '#9A9AA5'; $x.Margin = '0,4,22,4'; $x.VerticalAlignment = 'Center'; [void]$x.Inlines.Add((New-Object Windows.Documents.Run "$($q[0]) ")); $r = New-Object Windows.Documents.Run "$($q[1])"; $r.Foreground = Brush '#FFFFFF'; $r.FontWeight = 'SemiBold'; [void]$x.Inlines.Add($r); [void]$w.Children.Add($x) }
+    $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; $bs.VerticalAlignment = 'Center'
+    $app = "$env:ProgramFiles\NVIDIA Corporation\NVIDIA App\CEF\NVIDIA App.exe"; if ($nv -and (Test-Path -LiteralPath $app)) { $b = New-CjBtn 'Abrir o NVIDIA App' 'Ghost' $app { param($s) Start-Process explorer.exe "`"$($s.Tag)`"" }; $b.Margin = '0,0,8,0'; [void]$bs.Children.Add($b) }
+    [void]$bs.Children.Add((New-CjBtn 'Ver drivers' 'Ghost' $null { Go-Page 'pDrivers' })); [void]$c.S.Children.Add((New-CjLado $w $bs)); [void]$spJogo.Children.Add($c.B)
+    if (-not $nv) { return }
+    $exe = Get-PerfilExe $j; if (-not $exe) { return }   # o aviso do .exe já aparece no alto
+    $v = $script:CjNv["$($j.Id)"]; if ($v -and $v.Exe -ne $exe) { $v = $null }
+    if (-not $v) { if ($script:CjNvLendo -ne "$($j.Id)") { Start-CjNv $j }; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Lendo os ajustes da placa neste jogo...' 14 '#C8C8D0')); [void]$spJogo.Children.Add($c.B); return }
+    $ler = { $script:CjNv.Remove("$($script:JogoSel.Id)"); Show-Jogo $script:JogoSel }
+    if (-not $v.R.Ok) {
+        $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Não consegui ler os ajustes da placa' 16 '#F5B83D' 'SemiBold')); $t = New-CjT "Motivo: $($v.R.Erro). O resto da Central de jogos continua funcionando." 13 '#C8C8D0'; $t.Margin = '0,4,0,10'; [void]$c.S.Children.Add($t)
+        $b = New-CjBtn 'Tentar de novo' 'Ghost' $null $ler; $b.HorizontalAlignment = 'Left'; [void]$c.S.Children.Add($b); [void]$spJogo.Children.Add($c.B); return }
+    $script:CjNvL = Get-NvLinhas $v.R.V $v.R.Conhecido
+    $c = New-CjCartao; $c.B.Padding = '0,4'
+    $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; $bs.VerticalAlignment = 'Center'; $b = New-CjBtn 'Ler de novo' 'Ghost' $null $ler; $b.Margin = '0,0,8,0'; [void]$bs.Children.Add($b)
+    [void]$bs.Children.Add((New-CjBtn 'Copiar para enviar' 'Ghost' $null { try { [Windows.Clipboard]::SetText((Get-NvTexto $script:JogoSel.Nome (Split-Path (Get-PerfilExe $script:JogoSel) -Leaf) $script:HW.Gpu (Get-NvVersao "$($script:HW.GpuDrv)") $script:CjNv["$($script:JogoSel.Id)"].R)); Log 'Ajustes da NVIDIA copiados. É só colar.' } catch { Log "Não consegui copiar: $($_.Exception.Message)" } }))
+    $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; [void]$s.Children.Add((New-CjT 'Ajustes da placa neste jogo' 16 '#FFFFFF' 'SemiBold'))
+    [void]$s.Children.Add((New-CjT $(if ($v.R.Conhecido) { "Lido do driver às $($v.Hora.ToString('HH:mm')), no perfil $($v.R.Perfil). O ROdin ainda não muda nada aqui." } else { "Este jogo não tem perfil na NVIDIA, então valem os ajustes gerais do PC. É normal em jogos pequenos. Lido às $($v.Hora.ToString('HH:mm'))." }) 13 '#9A9AA5'))
+    $d = New-CjLado $s $bs; $d.Margin = '18,12,14,8'; [void]$c.S.Children.Add($d)
+    $larg = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800) { @(1, -165, -165) } else { @(1, -260, -210) }; $g0 = ''
+    $nova = { param($m) $g = New-Object Windows.Controls.Grid; $g.Margin = $m; foreach ($x in $larg) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = Get-CjLargura $x; $g.ColumnDefinitions.Add($k) }; $g }
+    foreach ($l in $script:CjNvL) {
+        if ($l.G -ne $g0) { $g0 = $l.G; $g = & $nova '18,10,14,6'; $i = 0; foreach ($t in @($l.G, 'Como está hoje', 'De onde vem')) { $x = New-CjT $t 12 '#9A9AA5' 'SemiBold'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g) }
+        $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $g = & $nova '18,10,14,10'
+        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; [void]$s.Children.Add((New-CjT $l.Nome 14 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT $l.Desc 12.5 '#9A9AA5')); [void]$g.Children.Add($s)
+        $h = New-CjT $l.Hoje 13.5 $(if ($l.Cor -eq 'neutro') { '#FFFFFF' } else { $AccentHex }) 'SemiBold'; $h.Margin = '0,0,10,0'; $e = New-CjSelo $l.De $l.Cor; $i = 1
+        foreach ($x in $h, $e) { $x.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; $bd.Child = $g; [void]$c.S.Children.Add($bd)
+    }
+    [void]$spJogo.Children.Add($c.B); $t = New-CjT 'Para mudar, use o NVIDIA App por enquanto. Mudar pelo ROdin vem na próxima versão, sempre só neste jogo e com Desfazer.' 12.5 '#9A9AA5'; $t.Margin = '0,0,12,8'; [void]$spJogo.Children.Add($t)
 }
 function Show-CjJogoAba($j) {
     $d = Get-CjDicas $j; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'O que mudar dentro do jogo' 17 '#FFFFFF' 'SemiBold'))

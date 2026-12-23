@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.30'
+$OdinVersion = '1.2.31'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -142,8 +142,8 @@ if (-not $Monitor -and -not $Manutencao) {
 }
 # ---------------------------------------------------------------- C# compilado guardado (o compilador do Windows leva ~1 s por trecho; assim só compila quando o código muda)
 $script:CsCacheDir = if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME\cs" } else { Join-Path $env:ProgramData 'Odin\cs' }
-function Add-TypeCache([string]$Nome, [string]$Codigo, [switch]$IgnoreWarnings) {
-    $hash = ''
+function Add-TypeCache([string]$Nome, [string]$Codigo, [switch]$IgnoreWarnings, [string[]]$Referencias) {
+    $hash = ''; $rf = @{}; if ($Referencias) { $rf.ReferencedAssemblies = $Referencias }
     try { $sha = [Security.Cryptography.SHA256]::Create(); $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$Codigo|$($PSVersionTable.PSVersion)|$([Environment]::Version)"))) -replace '-', '').Substring(0, 16) } catch {}
     $dll = if ($hash -and ($script:Portatil -or $script:DadosTravados)) { Join-Path $script:CsCacheDir "$Nome-$hash.dll" } else { $null }
     if ($dll -and (Test-Path -LiteralPath $dll) -and -not $script:Portatil -and -not (Test-DonoConfiavel $dll)) { try { Remove-Item -LiteralPath $dll -Force -EA Stop } catch { $dll = $null } }
@@ -154,7 +154,7 @@ function Add-TypeCache([string]$Nome, [string]$Codigo, [switch]$IgnoreWarnings) 
         try {
             New-Item -ItemType Directory -Force -Path $script:CsCacheDir -EA Stop | Out-Null
             $tmp = Join-Path $script:CsCacheDir "$Nome-$hash.$PID.novo.dll"
-            Add-Type -TypeDefinition $Codigo -Language CSharp -OutputAssembly $tmp -OutputType Library -IgnoreWarnings:$IgnoreWarnings -ErrorAction Stop
+            Add-Type -TypeDefinition $Codigo -Language CSharp -OutputAssembly $tmp -OutputType Library -IgnoreWarnings:$IgnoreWarnings @rf -ErrorAction Stop
             if (Test-Path -LiteralPath $tmp) {
                 try { Move-Item -LiteralPath $tmp -Destination $dll -Force -EA Stop } catch { $dll = $tmp }
                 Add-Type -Path $dll -ErrorAction Stop
@@ -167,7 +167,7 @@ function Add-TypeCache([string]$Nome, [string]$Codigo, [switch]$IgnoreWarnings) 
             if ($Codigo -match 'public\s+(?:static\s+)?(?:class|struct)\s+(\w+)') { $ns = if ($Codigo -match 'namespace\s+([\w\.]+)') { "$($matches[1])." } else { '' }; if ("$ns$($matches[1])" -as [type]) { return } }
         }
     }
-    Add-Type -TypeDefinition $Codigo -Language CSharp -IgnoreWarnings:$IgnoreWarnings -ErrorAction Stop
+    Add-Type -TypeDefinition $Codigo -Language CSharp -IgnoreWarnings:$IgnoreWarnings @rf -ErrorAction Stop
 }
 # ---------------------------------------------------------------- Nome para a saudação
 # Ordem: o que a pessoa escreveu (Configurações) > nome da conta do Windows > nome de usuário
@@ -1569,6 +1569,9 @@ $xamlText = @'
             </Border>
           </Grid>
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,0">
+            <Button x:Name="btnUpdTopo" Visibility="Collapsed" MinHeight="34" Padding="14,5" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="Ver o que mudou e atualizar o ROdin">
+              <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="{StaticResource Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,1,8,0"/><TextBlock x:Name="tUpdTopo" Text="Atualizar" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Grid Width="38" Height="38" Margin="0,0,4,0" VerticalAlignment="Center">
               <Button x:Name="btnSino" Style="{StaticResource IconBtn}" Content="&#xEA8F;" ToolTip="Avisos" Width="38" Height="38"/>
               <Border x:Name="bdSinoNum" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-5,0" Background="#E5484D" CornerRadius="9" Padding="5,0" MinWidth="18" Height="18" IsHitTestVisible="False" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
@@ -3870,7 +3873,7 @@ $xamlText = @'
                   <Border Background="#1E1E22" CornerRadius="10" Padding="12,8" Margin="0,0,8,0"><StackPanel>
                     <TextBlock Text="Onde procura versões novas" Style="{StaticResource Sub}" FontSize="12"/>
                     <TextBlock x:Name="tUpdOnde" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Downloads"/>
-                    <TextBlock Text="+ GitHub, quando publicar" Style="{StaticResource Sub}" FontSize="11"/>
+                    <TextBlock Text="e GitHub, a cada hora" Style="{StaticResource Sub}" FontSize="11"/>
                   </StackPanel></Border>
                   <Border Background="#1E1E22" CornerRadius="10" Padding="12,8"><StackPanel>
                     <TextBlock Text="Versão anterior guardada" Style="{StaticResource Sub}" FontSize="12"/>
@@ -3878,7 +3881,8 @@ $xamlText = @'
                     <TextBlock x:Name="tUpdAntData" Style="{StaticResource Sub}" FontSize="11"/>
                   </StackPanel></Border>
                 </UniformGrid>
-                <CheckBox x:Name="chkUpd" Content="Procurar atualizações no GitHub automaticamente (uma vez por dia)" Margin="0,10,0,4"/>
+                <CheckBox x:Name="chkUpd" Content="Procurar atualizações sozinho (ao abrir e a cada hora, mesmo perto do relógio)" Margin="0,10,0,4"/>
+                <CheckBox x:Name="chkUpdToast" Content="Avisar com notificação do Windows quando sair versão nova" Margin="0,0,0,4"/>
                 <TextBlock x:Name="tUpd" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Baixou um Odin.zip novo? O ROdin vê sozinho na pasta Downloads e mostra a faixa para instalar. Não precisa extrair."/>
                 <WrapPanel Margin="0,10,0,0">
                   <Button x:Name="btnUpdArquivo" Content="Instalar de um arquivo..."/>
@@ -5736,14 +5740,18 @@ function Show-Toast([string]$titulo, [string]$texto, [object[]]$botoes, [string]
         $acoes = (@($botoes) | ForEach-Object { if ($_[1]) { "<action content=`"$(& $esc $_[0])`" activationType=`"protocol`" arguments=`"$(& $esc $_[1])`"/>" } else { "<action content=`"$(& $esc $_[0])`" activationType=`"system`" arguments=`"dismiss`"/>" } }) -join ''
         $xml = "<toast activationType=`"protocol`" launch=`"$(& $esc $link)`"><visual><binding template=`"ToastGeneric`"><text>$(& $esc $titulo)</text><text>$(& $esc $texto)</text></binding></visual><actions>$acoes</actions></toast>"
         $d = New-Object Windows.Data.Xml.Dom.XmlDocument; $d.LoadXml($xml)
-        $aumid = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-        [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($aumid).Show((New-Object Windows.UI.Notifications.ToastNotification $d)); return $true
+        # nome e ícone do ROdin na notificação (antes aparecia como "Windows PowerShell")
+        $aumid = 'Rennan.ROdin'; $ka = "HKCU:\Software\Classes\AppUserModelId\$aumid"; $im = Join-Path $DataDir 'logo-256.png'
+        if (-not (Test-Path $ka)) { New-Item -Path $ka -Force | Out-Null }; Set-ItemProperty -Path $ka -Name DisplayName -Value 'ROdin'; if (Test-Path -LiteralPath $im) { Set-ItemProperty -Path $ka -Name IconUri -Value $im }
+        $nt = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($aumid)
+        if ("$($nt.Setting)" -ne 'Enabled') { return $false }   # notificações desligadas no Windows: usa o balão
+        $nt.Show((New-Object Windows.UI.Notifications.ToastNotification $d)); return $true
     } catch { return $false }
 }
 function Invoke-RodinLink([string]$l) {
     $l = "$l".Trim() -replace '^rodin:(//)?', '' -replace '/$', ''; if (-not $l) { return }
     $win.Show(); if ($win.WindowState -eq 'Minimized') { $win.WindowState = 'Normal' }; $win.Activate() | Out-Null
-    switch -Regex ($l) { '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
+    switch -Regex ($l) { '^acao/atualizar$' { Invoke-UpdLink 'atualizar'; return } '^acao/novidades$' { Invoke-UpdLink 'novidades'; return } '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
 }
 $script:AbrirTimer = New-Object Windows.Threading.DispatcherTimer; $script:AbrirTimer.Interval = [TimeSpan]::FromMilliseconds(700)
 $script:AbrirTimer.Add_Tick({
@@ -11989,6 +11997,8 @@ function Show-Odin { $win.Show(); $win.ShowInTaskbar = $true; if ($win.WindowSta
 $script:TrayResumo = $cm.Items.Add('ROdin')
 $script:TrayResumo.Enabled = $false
 [void]$cm.Items.Add('-')
+$script:TrayUpd = $cm.Items.Add('Atualizar', $null, { Open-UpdNovidades }); $script:TrayUpd.Visible = $false; try { $script:TrayUpd.Font = New-Object System.Drawing.Font($cm.Font, [System.Drawing.FontStyle]::Bold) } catch {}
+$script:TrayUpdSep = New-Object System.Windows.Forms.ToolStripSeparator; $script:TrayUpdSep.Visible = $false; [void]$cm.Items.Add($script:TrayUpdSep)
 [void]$cm.Items.Add('Abrir o ROdin', $null, { Show-Odin })
 $script:TrayPartida = $cm.Items.Add('Iniciar Modo Partida', $null, { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } })
 [void]$cm.Items.Add('Mostrar / esconder overlay', $null, { Switch-Overlay })
@@ -12000,6 +12010,7 @@ $script:TrayPaginas = New-Object System.Windows.Forms.ToolStripMenuItem('Abrir p
 foreach ($it in $script:NavPaginas) { $mi = $script:TrayPaginas.DropDownItems.Add($it[2]); $mi.Tag = $it[0]; $mi.Add_Click({ param($s) Show-Odin; Go-Page $s.Tag }) }
 [void]$cm.Items.Add($script:TrayPaginas)
 [void]$cm.Items.Add('-')
+[void]$cm.Items.Add('Procurar atualização agora', $null, { Check-Update $true })
 [void]$cm.Items.Add('Sair do ROdin', $null, { $script:SairDeVez = $true; $win.Close() })
 $cm.Add_Opening({
     $script:TrayPartida.Text = if ($script:Partida) { 'Encerrar Modo Partida' } else { 'Iniciar Modo Partida' }
@@ -12629,6 +12640,7 @@ if ($script:Cfg.Bemvindo -and "$($script:Cfg.UltVersaoVista)" -ne $OdinVersion -
 $chkUpd.IsChecked = [bool]$script:Cfg.AutoUpdate
 $chkUpd.Add_Click({ $script:Cfg.AutoUpdate = [bool]$chkUpd.IsChecked; Save-Cfg })
 $jobUpdate = {
+  try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $r = Invoke-RestMethod "https://api.github.com/repos/$($Arg.Repo)/releases/latest" -Headers @{ 'User-Agent' = 'Odin'; 'Accept' = 'application/vnd.github+json' } -UseBasicParsing
     $ver = ("$($r.tag_name)" -replace '^[vV]', '')
@@ -12636,10 +12648,12 @@ $jobUpdate = {
     # impressão digital: nome novo (.sha256.txt) primeiro; o .sha256 antigo fica de reserva
     $sha = @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256.txt" }) + @($r.assets | Where-Object { $_.name -eq "$($asset.name).sha256" }) | Select-Object -First 1
     Send 'Update' @{ Ver = $ver; Url = "$($asset.browser_download_url)"; Sha = "$($sha.browser_download_url)"; Page = "$($r.html_url)"; Notes = "$($r.body)"; Manual = $Arg.Manual }
+  } catch { if ($Arg.Manual) { throw } }   # sem internet: tenta de novo na próxima hora, em silêncio
 }
 function Check-Update([bool]$manual) {
     if (-not $RepoOk) { if ($manual) { Log 'Atualizações: o repositório do GitHub ainda não foi configurado ($OdinRepo no início do Odin.ps1).' }; return }
     if ($manual) { $tUpd.Text = 'Procurando atualizações...' }
+    $script:UpdUltima = Get-Date
     Start-Task 'Procurar atualizações' $jobUpdate @{ Repo = $OdinRepo; Manual = $manual }
 }
 function Test-Newer($a, $b) { try { return ([version]$a -gt [version]$b) } catch { return $false } }
@@ -12831,7 +12845,7 @@ function Show-UpdDownloads($v) {
     $rUpdBanner.Text = "  Nova versão do ROdin pronta: $($v.Ver). Encontrada em Downloads ($nz) e conferida com o GitHub$resumo"
     $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'
     $tUpd.Text = "Versão $($v.Ver) pronta para instalar ($nz, em Downloads, conferida)."; Update-UpdCartao
-    if (-not (Add-Aviso "ROdin $($v.Ver) pronto para instalar" 'achado em Downloads e conferido com o GitHub' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($v.Ver) está pronta para instalar." -SoBalao }
+    Update-UpdAtalhos; Send-UpdAviso
 }
 function Update-UpdCartao {
     try {
@@ -12877,7 +12891,7 @@ function Install-UpdInfo([switch]$SemPerguntar) {
         if (-not (Test-Path -LiteralPath $u.File)) { Show-Aviso 'O arquivo da atualização não está mais lá.' 'Atualização'; $bdUpdate.Visibility = 'Collapsed'; $script:UpdInfo = $null; return }
         if (-not $SemPerguntar -and -not (Confirm "Instalar a versão $($u.Ver) agora? O ROdin fecha, guarda a versão atual ($OdinVersion) e abre de novo sozinho." -Titulo 'Atualizar o ROdin' -Botao 'Instalar e reabrir')) { return }
         Start-AtualizacaoZip $u.File $u.Ver ([bool]$u.Apagar) $null ([string]$u.Hash)
-    } else { Install-Update $u.Url $u.Sha }
+    } else { Install-Update $u.Url $u.Sha -SemPerguntar:$SemPerguntar }
 }
 function Restore-VersaoAnterior {
     $aj = Join-Path $script:UpdBak 'anterior.json'; if (-not (Test-Path -LiteralPath $aj)) { return }
@@ -12906,9 +12920,9 @@ function Show-ResultadoAtualizacao {
 $script:UpdTimer = New-Object Windows.Threading.DispatcherTimer; $script:UpdTimer.Interval = [TimeSpan]::FromSeconds(30)
 $script:UpdTimer.Add_Tick({ try { Find-UpdDownloads } catch {} })
 
-function Install-Update($url, $sha) {
+function Install-Update($url, $sha, [switch]$SemPerguntar) {
     if (-not $url) { Log 'Esta versão não tem arquivo para download; abra a página da versão.'; return }
-    if (-not (Confirm "Baixar e instalar a nova versão do ROdin agora? O ROdin vai fechar e abrir de novo sozinho.")) { return }
+    if (-not $SemPerguntar -and -not (Confirm "Baixar e instalar a versão $($script:UpdInfo.Ver) agora? O ROdin vai fechar e abrir de novo sozinho." -Titulo 'Atualizar o ROdin' -Botao 'Atualizar agora')) { return }
     if (-not (Test-UpdPastaSegura)) { return }
     Start-Task 'Baixar atualização' {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -12967,7 +12981,8 @@ $btnReport.Add_Click({
 $tSobre.Text = "ROdin $OdinVersion  ·  central do PC, celular e TV`nPasta do programa: $(Split-Path $PSCommandPath)`nDados: $DataDir" + $(if ($RepoOk) { "`nProjeto: github.com/$OdinRepo" } else { '' }) + "`nSe mudar a pasta do ROdin de lugar, ligue de novo as opções automáticas."
 if ($script:Cfg.TvIp) { $txtTvIp.Text = $script:Cfg.TvIp }
 Show-TvUsadas; Show-CelSalvos
-if ($RepoOk -and $script:Cfg.AutoUpdate -and $script:Cfg.UltUpdCheck -ne (Get-Date -Format 'yyyy-MM-dd')) { $script:Cfg.UltUpdCheck = (Get-Date -Format 'yyyy-MM-dd'); Save-Cfg; Check-Update $false }
+. (Join-Path $OdinDir 'modulos\AvisoAtualizacao.ps1')
+if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false }
 
 # ================================================================= Resultados das tarefas
 $HandlersBase = @{
@@ -13011,12 +13026,7 @@ $HandlersBase = @{
         $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)" } } else { $null }; try { Update-TvDevCard } catch {} }
     'TvInfo'      = { param($v) $txtTvInfo.Text = $v.Text; $tTvScore.Text = $v.Score; $tTvScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
     'Update'      = { param($v)
-        if (Test-Newer $v.Ver $OdinVersion) {
-            $script:UpdInfo = $v
-            $rUpdBanner.Text = "  Nova versão do ROdin disponível: $($v.Ver) (você tem a $OdinVersion)."
-            $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'; $tUpd.Text = "Versão $($v.Ver) disponível."
-            if (-not (Add-Aviso "ROdin $($v.Ver) disponível" 'nova versão no GitHub' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($v.Ver) está disponível." -SoBalao }
-        } elseif ($v.Manual) { $tUpd.Text = "Você já tem a versão mais recente ($OdinVersion)." } }
+        if (Test-Newer $v.Ver $OdinVersion) { Show-UpdNova $v } elseif ($v.Manual) { Show-UpdEmDia } }
     'UpdateReady' = { param($v) Apply-Update $v }
     'MfList'      = { param($v) $lvMf.ItemsSource = @($v.Rows); $txtMfPath.Text = $v.Path }
     'MfRefresh'   = { param($v) Mf-Load }
