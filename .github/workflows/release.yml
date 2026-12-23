@@ -93,6 +93,11 @@ jobs:
         shell: powershell
         run: .\testes\motores.ps1
 
+      - name: Conferir o cofre do backup (Wi-Fi e chave do Windows)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\backup.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

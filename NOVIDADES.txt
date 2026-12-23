@@ -1,4 +1,12 @@
-﻿ROdin 1.2.22 (22/12/2026)
+﻿ROdin 1.2.23 (22/12/2026)
+
+- Backup para formatar: as senhas do Wi-Fi e a chave do Windows agora vão num arquivo cifrado (AES-256), com uma senha que você cria. Antes ficavam em texto no pendrive
+- Restaurar: o ROdin pede a senha e devolve as redes; senha errada ou arquivo alterado é recusado. Sem a senha não há como abrir esse arquivo; o resto do backup não depende dela
+- Backups antigos com senhas em texto: ao escolher a pasta, o ROdin oferece proteger e apaga os originais depois de conferir. Eles continuam podendo ser restaurados
+- Corrigido: os botões OK e Continuar das janelas de confirmação apareciam brancos, fora do tema
+- Teste automático novo: o ciclo do backup protegido é conferido antes de cada versão sair
+
+ROdin 1.2.22 (22/12/2026)
 
 - Celulares salvos: todo celular conectado pelo Wi-Fi vira um cartão. Um clique em Conectar, sem digitar IP. Se a porta ou o IP mudou, o ROdin procura o endereço novo e atualiza o cartão
 - TVs salvas: as TVs já usadas agora aparecem em cartões, com o último uso e o botão Conectar ou Desconectar
