@@ -128,6 +128,13 @@ jobs:
           & $iscc /Qp "/DMyAppVersion=${{ steps.v.outputs.ver }}" instalador\rodin-setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
 
+      - name: Instalar, atualizar, voltar de versao e desinstalar
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\testes\instalar.ps1 -Setup (Get-ChildItem instalador\Output\ROdin-Setup-*.exe | Select-Object -First 1).FullName
+
       - name: Montar o ROdin.zip
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

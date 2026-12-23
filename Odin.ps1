@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir)
 
-$OdinVersion = '1.2.25'
+$OdinVersion = '1.2.26'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -12546,7 +12546,7 @@ $btnCfgImportar.Add_Click({
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Configurações do ROdin|*.rodincfg'; if (-not $d.ShowDialog()) { return }
     if (-not (Confirm 'Importar vai substituir as configurações atuais do ROdin (tema, perfis, kits, alertas). O ROdin precisa ser reaberto depois. Continuar?' -Titulo 'Importar configurações' -Botao 'Importar')) { return }
     try { Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead($d.FileName)
-        foreach ($e in $z.Entries) { if ($e.Name -and $e.FullName -notmatch '\.\.') { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $DataDir $e.Name), $true) } }; $z.Dispose()
+        foreach ($e in $z.Entries) { if ($e.Name -and $e.FullName -notmatch '\.\.' -and $e.Name -match '\.(json|rodintheme|odintheme)$') { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $DataDir $e.Name), $true) } }; $z.Dispose()
         Show-Aviso 'Configurações importadas. Feche e abra o ROdin para aplicar tudo.' } catch { Log "Não foi possível importar: $($_.Exception.Message)" } })
 $btnRelatarGh.Add_Click({
     $ult = @("$($script:LogTudo)" -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 15) -join "`n"
@@ -12749,8 +12749,8 @@ $btnUpdArquivo.Add_Click({
     if (-not (Test-Newer $vz.Ver $OdinVersion)) {
         if (-not (Confirm "Esse pacote é a versão $($vz.Ver) e você já tem a $OdinVersion. Instalar mesmo assim?" -Titulo 'Instalar de um arquivo' -Botao 'Instalar')) { return }
     }
-    $script:UpdInfo = @{ Ver = $vz.Ver; File = $dlg.FileName; Local = $true; Notes = $vz.Notes; Apagar = $false }
-    Install-UpdInfo -SemPerguntar
+    $btnUpdArquivo.IsEnabled = $false
+    Start-Task 'Conferir pacote do ROdin' $jobConferirPacote @{ File = $dlg.FileName; Ver = $vz.Ver; Notes = $vz.Notes; Ch = ''; Origem = 'arq'; Repo = $OdinRepo; Fun = $script:PacoteFuncoes.ToString() }
 })
 $btnUpdVoltar.Add_Click({ Restore-VersaoAnterior })
 # ---------------------------------------------------------------- Atualização sem zip (Downloads / arquivo) e versão anterior guardada
@@ -12810,6 +12810,62 @@ try { Set-Content -Path $Res -Value $msg -Encoding UTF8 } catch {}
 Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$(Join-Path $App 'Odin.ps1')`""
 '@
 $script:UpdRes = Join-Path $DataDir 'atualizacao-resultado.txt'
+# ---------------------------------------------------------------- Pacote oficial (1.2.26): só instala sem alerta o que bate com o publicado no GitHub
+# A preparação é feita dentro da pasta de dados travada: outro programa não consegue trocar os arquivos entre a conferência e a instalação.
+$script:UpdDir = Join-Path $DataDir 'atualizar'
+$script:PacoteFuncoes = {
+# >>> pacote-oficial
+function Get-HashOficial([string]$Repo, [string]$Ver, $Cab = @{}) {
+    # impressão digital do ROdin.zip publicado; '' quando essa versão não existe no GitHub. Sem internet, dá erro
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $h = @{ 'User-Agent' = 'ROdin' }; foreach ($k in $Cab.Keys) { $h[$k] = $Cab[$k] }
+    if ($Ver -notmatch '^\d+(\.\d+){1,3}$') { return '' }
+    try { $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/tags/v$Ver" -Headers $h -TimeoutSec 30 }
+    catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return '' }; throw }
+    $a = @($r.assets | Where-Object { $_.name -eq 'ROdin.zip' })[0]
+    if ("$($a.digest)" -match '^sha256:([0-9a-fA-F]{64})$') { return $matches[1].ToLower() }
+    $s = @($r.assets | Where-Object { $_.name -in 'ROdin.zip.sha256.txt', 'ROdin.zip.sha256' })[0]; if (-not $s) { return '' }
+    $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'ROdin'; $t = [Text.Encoding]::UTF8.GetString($wc.DownloadData([string]$s.browser_download_url)).Trim([char]0xFEFF, ' ', "`r", "`n")
+    if ($t -match '^([0-9a-fA-F]{64})') { $matches[1].ToLower() } else { '' }
+}
+function Test-PacoteOficial([string]$Arquivo, [string]$Repo, [string]$Ver, $Cab = @{}) {
+    # R: sim (igual ao publicado), nao (diferente ou versão que não existe), sem (não deu para conferir)
+    $m = (Get-FileHash -LiteralPath $Arquivo -Algorithm SHA256 -EA Stop).Hash.ToLower()
+    try { $o = Get-HashOficial $Repo $Ver $Cab; @{ Hash = $m; R = $(if ($o -and $o -eq $m) { 'sim' } else { 'nao' }) } } catch { @{ Hash = $m; R = 'sem'; Erro = $_.Exception.Message } }
+}
+# >>> pacote-oficial-fim
+}
+try { if (Test-Path -LiteralPath $script:UpdDir) { Remove-Item -LiteralPath $script:UpdDir -Recurse -Force -EA Stop } } catch {}   # sobras da atualização anterior
+function Test-UpdPastaSegura {
+    if ($script:Portatil -or $script:DadosTravados) { return $true }
+    Show-Aviso "Não atualizei: a pasta de dados do ROdin ($DataDir) não está protegida, e um programa comum poderia trocar os arquivos da atualização.`n`nBaixe o ROdin-Setup na página oficial e instale por cima." 'Atualização'; $false
+}
+$jobConferirPacote = {
+    . ([scriptblock]::Create($Arg.Fun)); $r = @{ R = 'sem'; Hash = '' }
+    try { $r = Test-PacoteOficial $Arg.File $Arg.Repo $Arg.Ver } catch { $r = @{ R = 'sem'; Hash = ''; Erro = $_.Exception.Message } }
+    Send 'UpdPacote' @{ File = $Arg.File; Ver = $Arg.Ver; Notes = $Arg.Notes; Ch = $Arg.Ch; Origem = $Arg.Origem; R = $r.R; Hash = $r.Hash }
+}
+function Ask-PacoteNaoOficial($v) {
+    $j = New-JanelaRodin 540 $(if ($v.R -eq 'nao') { 'Este pacote não é oficial' } else { 'Não consegui conferir este pacote' }) (Split-Path $v.File -Leaf) $null
+    $m = if ($v.R -eq 'nao') { "Ele diz ser a versão $($v.Ver), mas é diferente do que foi publicado no GitHub do ROdin." } else { "Não deu para comparar com o GitHub do ROdin (sem internet ou o site não respondeu). Ele diz ser a versão $($v.Ver)." }
+    foreach ($t in @(@($m, '#C8C8D0', 14), @('O ROdin roda como administrador. Um pacote alterado teria acesso total ao seu PC.', '#F5B83D', 14), @('Só continue se foi você mesmo quem montou este arquivo.', '#9A9AA5', 13))) {
+        $x = New-Object Windows.Controls.TextBlock; $x.Text = $t[0]; $x.TextWrapping = 'Wrap'; $x.Foreground = Brush $t[1]; $x.FontSize = $t[2]; $x.Margin = '0,0,0,12'; [void]$j.Corpo.Children.Add($x) }
+    $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Right'
+    $bl = New-BotaoRodin 'Instalar mesmo assim' 'ghost'; $bl.Add_Click({ param($s) $script:PacRes = $true; [Windows.Window]::GetWindow($s).Close() })
+    $bm = New-BotaoRodin 'Não instalar'; $bm.IsDefault = $true; $bm.Add_Click({ param($s) [Windows.Window]::GetWindow($s).Close() })
+    [void]$sp.Children.Add($bl); [void]$sp.Children.Add($bm); $j.Rodape.Child = $sp; $script:PacRes = $false; [void]$j.W.ShowDialog(); [bool]$script:PacRes
+}
+$Handlers['UpdPacote'] = { param($v)
+    if ($v.Origem -eq 'arq') {
+        $btnUpdArquivo.IsEnabled = $true
+        if (-not $v.Hash) { Show-Aviso 'Não consegui ler o arquivo.' 'Instalar de um arquivo'; return }
+        if ($v.R -ne 'sim' -and -not (Ask-PacoteNaoOficial $v)) { Log "Pacote $($v.File) não instalado (não é o publicado no GitHub)."; return }
+        $script:UpdInfo = @{ Ver = $v.Ver; File = $v.File; Local = $true; Notes = $v.Notes; Apagar = $false; Hash = $v.Hash }; Install-UpdInfo -SemPerguntar; return
+    }
+    $script:UpdZipCache[$v.Ch] = @{ E = $v.R; T = (Get-Date) }
+    if ($v.R -eq 'nao') { Log "Ignorei $($v.File): diz ser o ROdin $($v.Ver), mas não é o publicado no GitHub."; [void](Add-Aviso 'Pacote falso do ROdin em Downloads?' "$(Split-Path $v.File -Leaf) diz ser a versão $($v.Ver), mas não bate com o publicado no GitHub do ROdin. Não foi usado. Se não foi você quem fez, apague o arquivo."); return }
+    if ($v.R -eq 'sim') { Show-UpdDownloads $v }
+}
 
 function Get-PastaDownloads {
     try {
@@ -12844,20 +12900,23 @@ function Find-UpdDownloads {
     $zs = @(Get-ChildItem -LiteralPath $dl -Filter '*.zip' -File -EA SilentlyContinue | Where-Object { $_.LastWriteTime -gt $lim -and $_.Name -match 'odin' } | Sort-Object LastWriteTime -Descending | Select-Object -First 5)
     foreach ($z in $zs) {
         $ch = "$($z.FullName)|$($z.LastWriteTime.Ticks)"
-        if (-not $script:UpdZipCache.ContainsKey($ch)) { $script:UpdZipCache[$ch] = Get-ZipVersao $z.FullName }
-        $vz = $script:UpdZipCache[$ch]
-        if (-not $vz -or -not (Test-Newer $vz.Ver $OdinVersion)) { continue }
-        if ($script:UpdIgnorada -eq "$($vz.Ver)|$($z.FullName)") { return }
-        $script:UpdInfo = @{ Ver = $vz.Ver; File = $z.FullName; Local = $true; Notes = $vz.Notes; Apagar = $true }
-        $quando = [int]((Get-Date) - $z.LastWriteTime).TotalMinutes
-        $qt = if ($quando -lt 1) { 'agora' } elseif ($quando -lt 60) { "há $quando min" } elseif ($quando -lt 1440) { "há $([int]($quando / 60)) h" } else { "há $([int]($quando / 1440)) dia(s)" }
-        $resumo = if ($vz.Notes) { ' · ' + ((@("$($vz.Notes)" -split "`r?`n" | Where-Object { $_ -match '^\s*[-•]' } | Select-Object -First 2 | ForEach-Object { ($_ -replace '^\s*[-•]\s*', '').Trim() }) -join ', ')) } else { '' }
-        $rUpdBanner.Text = "  Nova versão do ROdin pronta: $($vz.Ver). Encontrada em Downloads ($($z.Name), $qt)$resumo"
-        $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'
-        $tUpd.Text = "Versão $($vz.Ver) pronta para instalar ($($z.Name), em Downloads)."; Update-UpdCartao
-        if (-not (Add-Aviso "ROdin $($vz.Ver) pronto para instalar" 'achado em Downloads' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($vz.Ver) está pronta para instalar." -SoBalao }
+        $e = $script:UpdZipCache[$ch]
+        if ($e -and -not ($e.E -eq 'sem' -and ((Get-Date) - $e.T).TotalMinutes -gt 10)) { continue }   # já conferido; sem internet, tenta de novo depois
+        $script:UpdZipCache[$ch] = @{ E = 'visto'; T = (Get-Date) }
+        $vz = Get-ZipVersao $z.FullName; if (-not $vz -or -not (Test-Newer $vz.Ver $OdinVersion)) { continue }
+        Start-Task 'Conferir pacote do ROdin' $jobConferirPacote @{ File = $z.FullName; Ver = $vz.Ver; Notes = $vz.Notes; Ch = $ch; Origem = 'dl'; Repo = $OdinRepo; Fun = $script:PacoteFuncoes.ToString() }
         return
     }
+}
+function Show-UpdDownloads($v) {
+    if ($script:UpdIgnorada -eq "$($v.Ver)|$($v.File)" -or -not (Test-Path -LiteralPath $v.File)) { return }
+    $script:UpdInfo = @{ Ver = $v.Ver; File = $v.File; Local = $true; Notes = $v.Notes; Apagar = $true; Hash = $v.Hash }
+    $resumo = if ($v.Notes) { ' · ' + ((@("$($v.Notes)" -split "`r?`n" | Where-Object { $_ -match '^\s*[-•]' } | Select-Object -First 2 | ForEach-Object { ($_ -replace '^\s*[-•]\s*', '').Trim() }) -join ', ')) } else { '' }
+    $nz = Split-Path $v.File -Leaf
+    $rUpdBanner.Text = "  Nova versão do ROdin pronta: $($v.Ver). Encontrada em Downloads ($nz) e conferida com o GitHub$resumo"
+    $bdUpdate.Visibility = 'Visible'; $btnUpdNow.Visibility = 'Visible'
+    $tUpd.Text = "Versão $($v.Ver) pronta para instalar ($nz, em Downloads, conferida)."; Update-UpdCartao
+    if (-not (Add-Aviso "ROdin $($v.Ver) pronto para instalar" 'achado em Downloads e conferido com o GitHub' 'acao/atualizar' 'Instalar e reabrir')) { Notify 'Atualização do ROdin' "A versão $($v.Ver) está pronta para instalar." -SoBalao }
 }
 function Update-UpdCartao {
     try {
@@ -12874,11 +12933,15 @@ function Update-UpdCartao {
     } catch {}
 }
 # Prepara o pacote (extrai e confere) e entrega para o atualizar.ps1, que roda com o ROdin fechado
-function Start-AtualizacaoZip([string]$zip, [string]$verNova, [bool]$apagarZip, [string]$tmpDir) {
+function Start-AtualizacaoZip([string]$zip, [string]$verNova, [bool]$apagarZip, [string]$tmpDir, [string]$hash) {
+    if (-not (Test-UpdPastaSegura)) { return }
     try {
-        $tmp = if ($tmpDir) { $tmpDir } else { Join-Path $env:TEMP ('rodin-upd-' + [guid]::NewGuid().ToString('N')) }
+        $tmp = if ($tmpDir) { $tmpDir } else { Join-Path $script:UpdDir ([guid]::NewGuid().ToString('N')) }
         $x = Join-Path $tmp 'x'; New-Item -ItemType Directory -Path $x -Force | Out-Null
-        Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+        # copia para a pasta protegida e confere a cópia: é ela que será instalada
+        $zc = if ($tmpDir) { $zip } else { $c0 = Join-Path $tmp 'pacote.zip'; Copy-Item -LiteralPath $zip -Destination $c0 -Force -EA Stop; $c0 }
+        if (-not $hash -or (Get-FileHash -LiteralPath $zc -Algorithm SHA256 -EA Stop).Hash -ne $hash) { Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue; Show-Aviso 'O pacote mudou depois de conferido. Por segurança, nada foi instalado.' 'Atualização'; return }
+        Expand-Archive -LiteralPath $zc -DestinationPath $x -Force
         $src = $x; if (-not (Test-Path (Join-Path $x 'Odin.ps1'))) { $sub = Get-ChildItem $x -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Odin.ps1') } | Select-Object -First 1; if ($sub) { $src = $sub.FullName } }
         if (-not (Test-Path (Join-Path $src 'Odin.ps1'))) { Show-Aviso 'O pacote da atualização não tem o Odin.ps1. Nada foi mudado.' 'Atualização'; return }
         Set-Content -Path $script:UpdScript -Value $script:UpdScriptTxt -Encoding UTF8
@@ -12898,7 +12961,7 @@ function Install-UpdInfo([switch]$SemPerguntar) {
     if ($u.Local) {
         if (-not (Test-Path -LiteralPath $u.File)) { Show-Aviso 'O arquivo da atualização não está mais lá.' 'Atualização'; $bdUpdate.Visibility = 'Collapsed'; $script:UpdInfo = $null; return }
         if (-not $SemPerguntar -and -not (Confirm "Instalar a versão $($u.Ver) agora? O ROdin fecha, guarda a versão atual ($OdinVersion) e abre de novo sozinho." -Titulo 'Atualizar o ROdin' -Botao 'Instalar e reabrir')) { return }
-        Start-AtualizacaoZip $u.File $u.Ver ([bool]$u.Apagar) $null
+        Start-AtualizacaoZip $u.File $u.Ver ([bool]$u.Apagar) $null ([string]$u.Hash)
     } else { Install-Update $u.Url $u.Sha }
 }
 function Restore-VersaoAnterior {
@@ -12931,43 +12994,35 @@ $script:UpdTimer.Add_Tick({ try { Find-UpdDownloads } catch {} })
 function Install-Update($url, $sha) {
     if (-not $url) { Log 'Esta versão não tem arquivo para download; abra a página da versão.'; return }
     if (-not (Confirm "Baixar e instalar a nova versão do ROdin agora? O ROdin vai fechar e abrir de novo sozinho.")) { return }
+    if (-not (Test-UpdPastaSegura)) { return }
     Start-Task 'Baixar atualização' {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $tmp = Join-Path $env:TEMP ('odin-upd-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+        $tmp = Join-Path $Arg.Dir ([guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp -Force | Out-Null
         $file = Join-Path $tmp ([Uri]$Arg.Url).Segments[-1]
         Invoke-WebRequest $Arg.Url -OutFile $file -UseBasicParsing
         # confere a "impressão digital" (SHA-256) publicada junto na versão: se não bater, não instala
-        if ($Arg.Sha) {
-            # baixa como arquivo e lê o texto: o GitHub entrega o .sha256 como binário e o PowerShell 5.1 devolvia bytes em vez do texto
-            $esperado = ''
-            try {
-                $shaArq = Join-Path $tmp 'impressao-digital.txt'
-                Invoke-WebRequest $Arg.Sha -OutFile $shaArq -UseBasicParsing
-                $esperado = ([IO.File]::ReadAllText($shaArq).Trim() -split '\s+')[0].ToUpper()
-                if ($esperado -notmatch '^[0-9A-F]{64}$') { $esperado = '' }
-            } catch {}
-            $obtido = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpper()
-            if (-not $esperado -or $esperado -ne $obtido) {
-                Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
-                Send 'UpdateErro' $(if ($esperado) { "O arquivo baixado não bate com a impressão digital publicada (SHA-256). Por segurança, a atualização não foi instalada. Tente de novo mais tarde." } else { "Não consegui ler a impressão digital (SHA-256) da versão. Por segurança, a atualização não foi instalada. Tente de novo mais tarde." })
-                return
-            }
-            Log "Atualização conferida (SHA-256 ok)."
+        # baixa como arquivo e lê o texto: o GitHub entrega o .sha256 como binário e o PowerShell 5.1 devolvia bytes em vez do texto
+        $esperado = ''
+        try {
+            $shaArq = Join-Path $tmp 'impressao-digital.txt'
+            if (-not $Arg.Sha) { throw 'sem impressão digital' }; Invoke-WebRequest $Arg.Sha -OutFile $shaArq -UseBasicParsing
+            $esperado = ([IO.File]::ReadAllText($shaArq).Trim() -split '\s+')[0].ToUpper()
+            if ($esperado -notmatch '^[0-9A-F]{64}$') { $esperado = '' }
+        } catch {}
+        $obtido = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpper()
+        if (-not $esperado -or $esperado -ne $obtido) {
+            Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
+            Send 'UpdateErro' $(if ($esperado) { "O arquivo baixado não bate com a impressão digital publicada (SHA-256). Por segurança, a atualização não foi instalada. Tente de novo mais tarde." } else { "Não consegui ler a impressão digital (SHA-256) da versão. Por segurança, a atualização não foi instalada. Tente de novo mais tarde." })
+            return
         }
-        Send 'UpdateReady' @{ File = $file; Dir = $tmp }
-    } @{ Url = $url; Sha = $sha }
+        Log "Atualização conferida (SHA-256 ok)."
+        Send 'UpdateReady' @{ File = $file; Dir = $tmp; Hash = $obtido }
+    } @{ Url = $url; Sha = $sha; Dir = $script:UpdDir }
 }
 $Handlers['UpdateErro'] = { param($v) Log "Atualização: $v"; Show-Aviso $v 'Atualização do ROdin' }
 function Apply-Update($v) {
-    if ($v.File -like '*.zip') { Start-AtualizacaoZip $v.File $(if ($script:UpdInfo) { "$($script:UpdInfo.Ver)" } else { '' }) $false $v.Dir; return }
-    $app = Split-Path $PSCommandPath
-    if ($v.File -like '*.exe') { Start-Process $v.File -ArgumentList '/SILENT'; $script:SairDeVez = $true; $win.Close(); return }
-    $x = Join-Path $v.Dir 'x'; Expand-Archive $v.File -DestinationPath $x -Force
-    $src = $x; if (-not (Test-Path (Join-Path $x 'Odin.ps1'))) { $sub = Get-ChildItem $x -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Odin.ps1') } | Select-Object -First 1; if ($sub) { $src = $sub.FullName } }
-    if (-not (Test-Path (Join-Path $src 'Odin.ps1'))) { Log 'O pacote da atualização não tem o Odin.ps1.'; return }
-    $cmd = "Wait-Process -Id $PID -EA SilentlyContinue; Start-Sleep 1; Get-ChildItem -LiteralPath '$src' | Copy-Item -Destination '$app' -Recurse -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$app\Odin.ps1`"'"
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd)))
-    $script:SairDeVez = $true; $win.Close()
+    if ($v.File -like '*.zip') { Start-AtualizacaoZip $v.File $(if ($script:UpdInfo) { "$($script:UpdInfo.Ver)" } else { '' }) $false $v.Dir ([string]$v.Hash); return }
+    Log 'Esta versão não tem o ROdin.zip; baixe pela página da versão.'; return
 }
 
 # Reportar problema

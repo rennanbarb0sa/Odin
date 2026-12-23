@@ -1,4 +1,12 @@
-﻿ROdin 1.2.25 (23/12/2026)
+﻿ROdin 1.2.26 (23/12/2026)
+
+- Segurança: um pacote do ROdin achado na pasta Downloads só é oferecido se for igual ao publicado no GitHub. Antes, qualquer zip com "odin" no nome e versão maior era oferecido
+- Segurança: ao escolher um arquivo à mão que não é o oficial, o ROdin avisa antes de instalar
+- Segurança: a atualização é preparada dentro da pasta protegida e conferida de novo na hora de instalar; sem impressão digital publicada, não instala
+- Importar configurações só aceita arquivos de configuração
+- Teste automático novo: instalar, abrir, atualizar, falhar no meio, voltar de versão e desinstalar são conferidos antes de cada versão sair
+
+ROdin 1.2.25 (23/12/2026)
 
 - Backup para formatar: mostra quantas redes Wi-Fi existem e se há chave do Windows na placa-mãe. Sem nada para guardar, avisa e não cria pasta vazia. No fim, mostra um resumo do que foi salvo
 - Restaurar: avisa quando a pasta escolhida não tem backup

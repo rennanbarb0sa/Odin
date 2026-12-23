@@ -74,7 +74,7 @@ O ROdin também conversa com aparelhos da **sua rede local** (celular e TV pelo 
 
 - Os programas auxiliares são baixados da fonte oficial e conferidos antes de usar (hash SHA-256 ou SHA-1 publicado pela fonte, ou assinatura digital). O que não bate é apagado.
 - A pasta de dados só pode ser alterada por administradores, e o ROdin não executa programas de pastas que um programa comum consegue trocar.
-- A atualização do ROdin é conferida com SHA-256.
+- A atualização do ROdin só é instalada se for igual à publicada aqui (SHA-256). Um pacote diferente, escolhido à mão, gera um alerta.
 - No backup para formatar, as senhas do Wi-Fi e a chave do Windows vão num arquivo cifrado (AES-256) com a senha que você criar.
 
 Achou uma falha de segurança? Abra uma [issue](../../issues) sem publicar os detalhes e peça um contato.
