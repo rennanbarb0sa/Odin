@@ -37,6 +37,8 @@ function Get-CjMes($P, [string]$Id, [datetime]$Agora) {
 function Format-CjMin([double]$m) { if ($m -ge 60) { $h = [math]::Floor($m / 60); $r = [int]($m - 60 * $h); if ($h -ge 10 -or -not $r) { "$h h" } else { "$h h $r min" } } else { "$([int]$m) min" } }
 function Format-CjDia($d) { if (-not $d) { return '' }; $d = [datetime]$d; switch (((Get-Date).Date - $d.Date).Days) { 0 { 'hoje' } 1 { 'ontem' } default { 'em ' + $d.ToString($(if ($d.Year -eq (Get-Date).Year) { 'dd/MM' } else { 'dd/MM/yyyy' })) } } }
 function Get-NvVersao([string]$V) { $n = $V -replace '\D', ''; if ($n.Length -lt 5) { return '' }; $n = $n.Substring($n.Length - 5); "$([int]$n.Substring(0, 3)).$($n.Substring(3))" }
+# Largura de coluna em número, nunca em texto: em português "1.15" vira 115. Positivo = proporção, negativo = pontos fixos.
+function Get-CjLargura([double]$v) { if ($v -lt 0) { New-Object Windows.GridLength (-$v) } else { New-Object Windows.GridLength $v, ([Windows.GridUnitType]::Star) } }
 # >>> central-jogos-fim
 
 # ---------------------------------------------------------------- Histórico: tempo jogado (a partir da 1.2.29) e FPS já medido
@@ -98,8 +100,8 @@ function New-CjLado($esq, $dir) { $d = New-Object Windows.Controls.DockPanel; [W
 $script:CjCores = @('#7A1F1F', '#1F4D2B', '#8A5A12', '#4B2392', '#125A78', '#6B2154', '#2B4A8A')
 $script:CjCapas = @{}
 function Get-CjFundo($j, [int]$larg) {
-    $ch = "$($j.Capa)|$larg"; if ($script:CjCapas[$ch]) { return @{ B = $script:CjCapas[$ch]; Img = $true } }
-    if ($j.Capa -and (Test-Path -LiteralPath $j.Capa)) { try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.UriSource = [uri]$j.Capa; $bi.DecodePixelWidth = $larg; $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $ib = New-Object Windows.Media.ImageBrush($bi); $ib.Stretch = 'UniformToFill'; $ib.Freeze(); $script:CjCapas[$ch] = $ib; return @{ B = $ib; Img = $true } } catch {} }
+    $capa = if ($larg -gt 600 -and $j.CapaG) { $j.CapaG } else { $j.Capa }; $ch = "$capa|$larg"; if ($script:CjCapas[$ch]) { return @{ B = $script:CjCapas[$ch]; Img = $true } }
+    if ($capa -and (Test-Path -LiteralPath $capa)) { try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.UriSource = [uri]$capa; $bi.DecodePixelWidth = $larg; $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $ib = New-Object Windows.Media.ImageBrush($bi); $ib.Stretch = 'UniformToFill'; $ib.Freeze(); $script:CjCapas[$ch] = $ib; return @{ B = $ib; Img = $true } } catch {} }
     # sem capa: uma cor fixa para cada jogo
     $n = 0; foreach ($c in "$($j.Nome)".ToCharArray()) { $n = ($n * 31 + [int]$c) % 9973 }; $cor = [Windows.Media.ColorConverter]::ConvertFromString($script:CjCores[$n % $script:CjCores.Count])
     @{ B = (New-Object Windows.Media.LinearGradientBrush $cor, ([Windows.Media.ColorConverter]::ConvertFromString('#0C0F16')), 45); Img = $false }
@@ -117,13 +119,15 @@ function Show-Jogos {
     $script:CjPronta = $true; $lista = @(Get-JogoLista | Where-Object { $_ })
     if ($script:CjVista -eq 'jogo') { $script:CjSujo = $true; return }   # refaz a lista quando voltar para ela
     $script:CjSujo = $false
-    $wpCjFontes.Children.Clear(); $fs = @('Todos') + @($lista | ForEach-Object { "$($_.Fonte)" } | Sort-Object -Unique); if ($fs -notcontains $script:CjFonte) { $script:CjFonte = 'Todos' }
+    $wpCjFontes.Children.Clear(); $fs = @('Todos') + @($lista | ForEach-Object { "$($_.Fonte)" } | Sort-Object -Unique); if ($fs -notcontains $script:CjFonte -and $script:CjFonte -ne 'Ocultos') { $script:CjFonte = 'Todos' }
+    $oc = @(@($script:Cfg.JogosOcultos) | Where-Object { $_ -and $_.Id }); if ($oc.Count) { $fs += 'Ocultos' } elseif ($script:CjFonte -eq 'Ocultos') { $script:CjFonte = 'Todos' }
     foreach ($f in $fs) {
-        $b = New-CjBtn $(if ($f -eq 'Todos') { "Todos ($($lista.Count))" } else { $f }) $(if ($f -eq $script:CjFonte) { 'Ghost' } else { 'IconBtn' }) $f { param($s) $script:CjFonte = [string]$s.Tag; Show-Jogos }
+        $b = New-CjBtn $(if ($f -eq 'Todos') { "Todos ($($lista.Count))" } elseif ($f -eq 'Ocultos') { "Ocultos ($($oc.Count))" } else { $f }) $(if ($f -eq $script:CjFonte) { 'Ghost' } else { 'IconBtn' }) $f { param($s) $script:CjFonte = [string]$s.Tag; Show-Jogos }
         $b.MinHeight = 30; $b.Padding = '13,4'; $b.FontFamily = $win.FontFamily; $b.FontSize = 13; if ($f -eq $script:CjFonte) { $b.FontWeight = 'SemiBold'; $b.Foreground = Brush $AccentHex; $b.BorderBrush = Brush $AccentHex } else { $b.Foreground = Brush '#B9B9C2' }
         [void]$wpCjFontes.Children.Add($b)
     }
     $q = Get-SemAcento "$($tbCjBusca.Text)".Trim()
+    if ($script:CjFonte -eq 'Ocultos') { Show-CjOcultos $oc $q; return }
     $vis = @($lista | Where-Object { ($script:CjFonte -eq 'Todos' -or "$($_.Fonte)" -eq $script:CjFonte) -and (-not $q -or (Get-SemAcento "$($_.Nome)").Contains($q)) })
     $tJogosQtd.Text = if (-not $lista.Count) { 'Nenhum jogo encontrado. Use Adicionar jogo.' } elseif (-not $vis.Count) { 'Nenhum jogo com esse nome.' } else { '' }; $tJogosQtd.Visibility = if ($tJogosQtd.Text) { 'Visible' } else { 'Collapsed' }
     $ugCjGrade.Children.Clear(); $pt = Get-CjPartidas; $script:CjGlob = $null
@@ -139,6 +143,7 @@ function Show-Jogos {
             $bt = New-CjBtn 'Abrir' 'Ghost' $j.Id { param($s, $e) $e.Handled = $true; Select-Jogo ([string]$s.Tag) } }
         else { $selo = New-CjSelo 'falta achar o .exe' 'neutro'; $bt = New-CjBtn 'Escolher .exe' 'Ghost' $j.Id { param($s, $e) $e.Handled = $true; Set-CjExe (Get-CjPorId ([string]$s.Tag)); Show-Jogos } }
         $bt.MinHeight = 30; $bt.Padding = '12,3'; $d = New-CjLado $selo $bt; $d.Margin = '0,8,0,0'; [void]$in.Children.Add($d); [void]$sp.Children.Add($in); $bd.Child = $sp
+        $bd.Add_MouseRightButtonUp({ param($s, $e) $e.Handled = $true; Show-CjMenu $s ([string]$s.Tag) $true }); $bd.ToolTip = 'Clique: abrir · Botão direito: mais opções'
         $bd.Add_MouseLeftButtonUp({ param($s) Select-Jogo ([string]$s.Tag) }); [void]$ugCjGrade.Children.Add($bd)
     }
     $script:CjGlob = $null; Set-CjColunas
@@ -146,6 +151,25 @@ function Show-Jogos {
 function Set-CjColunas { $w = $spCjLista.ActualWidth; if ($w -gt 0) { $c = [math]::Max(1, [math]::Floor($w / 245)); if ($ugCjGrade.Columns -ne $c) { $ugCjGrade.Columns = $c } } }
 function Get-CjPorId([string]$id) { @(Get-JogoLista | Where-Object { $_ -and $_.Id -eq $id })[0] }
 function Select-Jogo([string]$id) { $j = Get-CjPorId $id; if ($j) { $script:CjAba = 'Resumo'; Show-Jogo $j; $pOtimizar.ScrollToTop() } }
+function Show-CjOcultos($oc, [string]$q) {
+    $ugCjGrade.Children.Clear(); $tJogosQtd.Visibility = 'Visible'; $tJogosQtd.Text = 'Jogos que você tirou da Central. Eles continuam instalados.'
+    foreach ($o in @($oc | Where-Object { -not $q -or (Get-SemAcento "$($_.Nome)").Contains($q) })) {
+        $c = New-CjCartao; $c.B.Margin = '0,0,14,14'; $c.B.VerticalAlignment = 'Top'; $t = New-CjT ([string]$o.Nome) 15 '#FFFFFF' 'SemiBold'; $t.TextTrimming = 'CharacterEllipsis'; $t.MaxHeight = 42; [void]$c.S.Children.Add($t)
+        $b = New-CjBtn 'Voltar para a lista' 'Ghost' ([string]$o.Id) { param($s) $i = [string]$s.Tag; $script:Cfg.JogosOcultos = @(@($script:Cfg.JogosOcultos) | Where-Object { $_ -and "$($_.Id)" -ne $i }); Save-Cfg; Show-Jogos }; $b.Margin = '0,10,0,0'; $b.HorizontalAlignment = 'Left'; $b.MinHeight = 30; $b.Padding = '12,3'; [void]$c.S.Children.Add($b); [void]$ugCjGrade.Children.Add($c.B) }
+    Set-CjColunas
+}
+# Tira o jogo da Central (não desinstala). Antes desfaz o que o ROdin ligou só nele.
+function Hide-CjJogo([string]$id) {
+    $j = Get-CjPorId $id; if (-not $j) { return }; $p = $script:Perfis[$id]; $man = "$($j.Fonte)" -eq 'Manual'
+    $on = @(if ($p) { foreach ($o in @(@('Partida', 'Modo Partida automático'), @('Gpu', 'placa de vídeo dedicada'), @('Prio', 'prioridade alta de CPU'), @('Fso', 'otimizações de tela cheia desligadas'), @('Av', 'pasta sem antivírus'))) { if ($p[$o[0]]) { , $o } } })
+    $m = "O jogo continua instalado no PC. Ele só sai da Central, e o ROdin para de avisar quando ele abrir." + $(if ($on.Count) { "`n`nEstes ajustes ligados só nele serão desligados: $(($on | ForEach-Object { $_[1] }) -join ', ')." } else { '' }) + $(if ($man) { "`n`nPara voltar, use Adicionar jogo." } else { "`n`nPara voltar, clique em Ocultos no alto da lista." })
+    if (-not (Confirm $m "Tirar $($j.Nome) da lista?" 'Tirar da lista')) { return }
+    foreach ($o in $on) { Set-PerfilOpcao $j $o[0] $false }
+    if (Get-AvExcJogo $id) { Log "$($j.Nome): não saiu da lista porque a pasta continua sem antivírus."; return }
+    if ($man) { $script:Perfis.Remove($id) } else { if ($script:Perfis.ContainsKey($id)) { $script:Perfis.Remove($id) }; $script:Cfg.JogosOcultos = @(@($script:Cfg.JogosOcultos) | Where-Object { $_ }) + @([pscustomobject]@{ Id = $id; Nome = "$($j.Nome)" }) }
+    Save-Perfis; $script:JogoSel = $null; Set-CjVista 'lista'; Show-Jogos; Log "$($j.Nome) saiu da Central de jogos (continua instalado)."
+}
+function Remove-CjInstalado($j) { if ($j.Fonte -eq 'Steam' -and $j.AppId) { Start-Process "steam://uninstall/$($j.AppId)"; Log "Abri a Steam para desinstalar o $($j.Nome). Ela pede a confirmação." } else { Go-Page 'pDesinstalar' } }
 function Set-CjExe($j) {
     if (-not $j) { return }; $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'; if (Test-Path -LiteralPath "$($j.Dir)") { $d.InitialDirectory = $j.Dir }
     if ($d.ShowDialog($win)) { Set-PerfilOpcao $j 'Exe' $d.FileName }
@@ -179,12 +203,27 @@ function Start-CjJogo {
     # abre pelo Explorer para o jogo não rodar como administrador só porque o ROdin roda
     if ($j.Fonte -eq 'Steam' -and $j.AppId) { Start-Process "steam://rungameid/$($j.AppId)" } elseif ($e = Get-PerfilExe $j) { Start-Process explorer.exe "`"$e`"" } else { Log 'Escolha o .exe do jogo primeiro.' }
 }
-function Show-CjMais($bt) {
-    $m = New-Object Windows.Controls.ContextMenu; $j = $script:JogoSel
-    foreach ($o in @(@('Verificar os arquivos do jogo (Steam)', { Start-Process "steam://validate/$($script:JogoSel.AppId)"; Log "Pedi ao Steam para verificar os arquivos do $($script:JogoSel.Nome)." }, [bool]($j.Fonte -eq 'Steam' -and $j.AppId)),
-        @('Limpar o cache de shaders', { Clear-ShaderJogo $script:JogoSel }, $true), @('Trocar o .exe', { Set-CjExe $script:JogoSel; Show-Jogo (Get-CjPorId $script:JogoSel.Id) }, $true), @('Central Desfazer', { Show-CentralDesfazer; Show-Jogo $script:JogoSel }, $true))) {
-        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.IsEnabled = $o[2]; $mi.Add_Click($o[1]); [void]$m.Items.Add($mi) }
-    $m.PlacementTarget = $bt; $m.Placement = 'Bottom'; $m.IsOpen = $true
+$script:CjMenuXaml = @'
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style x:Key="M" TargetType="ContextMenu"><Setter Property="Foreground" Value="__TX__"/><Setter Property="FontSize" Value="13.5"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+    <Border Background="__BG__" BorderBrush="__BD__" BorderThickness="1" CornerRadius="10" Padding="5"><StackPanel IsItemsHost="True"/></Border></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="I" TargetType="MenuItem"><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+    <Border x:Name="b" Background="Transparent" CornerRadius="7" Padding="14,8,22,8"><ContentPresenter ContentSource="Header"/></Border>
+    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="__HV__"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+</ResourceDictionary>
+'@
+function Show-CjMais($bt) { Show-CjMenu $bt $script:JogoSel.Id $false }
+function Show-CjMenu($bt, [string]$id, [bool]$daLista) {
+    $m = New-Object Windows.Controls.ContextMenu; $j = Get-CjPorId $id; if (-not $j) { return }; $m.Tag = $j
+    $cl = $script:Claro; $x = $script:CjMenuXaml.Replace('__BG__', $(if ($cl) { '#FFFFFF' } elseif ($script:Neon) { '#0B1A38' } elseif ($script:TemaBg) { "$($script:TemaBg)" } else { '#202024' })).Replace('__BD__', $(if ($cl) { '#33000000' } elseif ($script:Neon) { '#805CA8FF' } else { '#3A3A42' })).Replace('__TX__', $(if ($cl) { '#1B1F27' } else { '#FFFFFF' })).Replace('__HV__', $(if ($cl) { '#14000000' } else { '#1FFFFFFF' }))
+    $rm = $null; try { $rm = [Windows.Markup.XamlReader]::Parse($x); $m.Style = $rm['M'] } catch { $rm = $null }
+    $cab = if ($daLista) { @(, @('Abrir', { Select-Jogo $script:CjMenuJ.Id }, $true)) } else { @() }; $script:CjMenuJ = $j
+    foreach ($o in $cab + @(@('Abrir a pasta', { Start-Process explorer.exe "`"$($script:CjMenuJ.Dir)`"" }, $true),
+        @('Verificar os arquivos do jogo (Steam)', { Start-Process "steam://validate/$($script:CjMenuJ.AppId)"; Log "Pedi ao Steam para verificar os arquivos do $($script:CjMenuJ.Nome)." }, [bool]($j.Fonte -eq 'Steam' -and $j.AppId)),
+        @('Limpar o cache de shaders', { Clear-ShaderJogo $script:CjMenuJ }, $true), @('Trocar o .exe', { Set-CjExe $script:CjMenuJ; if ($script:CjVista -eq 'jogo') { Show-Jogo (Get-CjPorId $script:CjMenuJ.Id) } else { Show-Jogos } }, $true), @('Central Desfazer', { Show-CentralDesfazer; if ($script:CjVista -eq 'jogo') { Show-Jogo $script:JogoSel } else { Show-Jogos } }, $true),
+        @('Tirar da lista', { Hide-CjJogo $script:CjMenuJ.Id }, $true), @('Desinstalar o jogo', { Remove-CjInstalado $script:CjMenuJ }, $true))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.IsEnabled = $o[2]; if ($rm) { $mi.Style = $rm['I'] }; $mi.Add_Click($o[1]); [void]$m.Items.Add($mi) }
+    $m.PlacementTarget = $bt; $m.Placement = if ($daLista) { 'MousePoint' } else { 'Bottom' }; $m.IsOpen = $true; $script:CjMenu = $m
 }
 function Get-CjDicas($j) {
     $ck = if ($j.Nome -match 'Call of Duty|Warzone') { try { Get-CodChecklist } catch { $null } } else { $null }
@@ -227,8 +266,8 @@ function Show-CjResumo($j, $exe) {
 }
 function New-CjTabela([string]$titulo, $linhas) {
     $c = New-CjCartao; $c.B.Padding = '0,4'
-    $larg = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800) { @('2.1*', '80', '100', '128', '86') } else { @('3*', '1.15*', '1.25*', '1.25*', '92') }
-    $nova = { param($v) $g = New-Object Windows.Controls.Grid; $g.Margin = $v; foreach ($w in $larg) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = [Windows.GridLengthConverter]::new().ConvertFromString($w); $g.ColumnDefinitions.Add($k) }; $g }
+    $larg = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800) { @(2.1, -80, -100, -128, -86) } else { @(3, 1.15, 1.25, 1.25, -92) }
+    $nova = { param($v) $g = New-Object Windows.Controls.Grid; $g.Margin = $v; foreach ($w in $larg) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = Get-CjLargura $w; $g.ColumnDefinitions.Add($k) }; $g }
     $g = & $nova '18,10,14,8'; $i = 0; foreach ($t in @($titulo, 'Hoje', 'Recomendado', 'Efeito')) { $x = New-CjT $t 12 '#9A9AA5' 'SemiBold'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g)
     foreach ($l in @($linhas)) {
         $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $g = & $nova '18,11,14,11'

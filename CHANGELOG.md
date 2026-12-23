@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.30 (23/12/2026)
+
+- Corrigido: na Central de jogos, a aba Windows ficava com um grande vazio no Windows em português
+- Corrigido: as capas da Steam não apareciam, porque a Steam mudou o lugar delas. A página do jogo agora usa a imagem larga
+- Novo: Tirar da lista, no botão Mais ou com o botão direito no cartão. O jogo continua instalado e pode voltar em Ocultos
+- Novo: Desinstalar o jogo, que abre a Steam ou o Desinstalador
+- Os testes automáticos agora também rodam com o formato de números do Brasil
+
 ## 1.2.29 (23/12/2026)
 
 - Otimizar virou Central de jogos: os jogos aparecem em cartões com capa, busca e filtro por loja

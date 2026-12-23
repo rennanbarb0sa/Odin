@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.29'
+$OdinVersion = '1.2.30'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5466,10 +5466,22 @@ $jobJogos = {
         if ($par) { return $par.FullName }
         ($c | Sort-Object Length -Descending | Select-Object -First 1).FullName
     }
-    function Add-J($nome, $fonte, $dir, $exe, $appid, $app, $tam, $ult, $capa) {
+    # >>> capas-steam
+    # A Steam guarda as capas em appcache\librarycache: antes direto na pasta do jogo (header.jpg), agora em subpastas com nome embaralhado (library_header.jpg).
+    # C = capa do cartão, G = imagem larga do topo. Com mais de uma, vale a mais nova.
+    function Find-CapaSteam([string]$Base, [string]$Id) {
+        $r = @{ C = $null; G = $null }; $d = Join-Path $Base $Id
+        $l = @(if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Recurse -File -Filter '*.jpg' -EA SilentlyContinue | Where-Object { $_.Length -gt 2KB } | Sort-Object LastWriteTime -Descending })
+        foreach ($n in 'library_header.jpg', 'header.jpg') { if (-not $r.C) { $x = @($l | Where-Object { $_.Name -eq $n })[0]; if ($x) { $r.C = $x.FullName } } }
+        $x = @($l | Where-Object { $_.Name -eq 'library_hero.jpg' })[0]; if ($x) { $r.G = $x.FullName }
+        if (-not $r.C) { $v = Join-Path $Base "$($Id)_header.jpg"; if (Test-Path -LiteralPath $v) { $r.C = $v } elseif ($r.G) { $r.C = $r.G } }
+        $r
+    }
+    # >>> capas-steam-fim
+    function Add-J($nome, $fonte, $dir, $exe, $appid, $app, $tam, $ult, $capa, $capag) {
         if ($nome -and $dir -and (Test-Path -LiteralPath $dir)) {
             if (-not $exe) { try { $exe = Find-MainExe $dir $nome } catch {} }
-            [void]$out.Add([pscustomobject]@{ Id = ("$fonte|$dir").ToLower(); Nome = "$nome".Trim(); Fonte = $fonte; Dir = "$dir".TrimEnd('\'); Exe = $exe; AppId = $appid; App = $app; Tam = $tam; Ultima = $ult; Capa = $capa; ExeAuto = [bool]$exe })
+            [void]$out.Add([pscustomobject]@{ Id = ("$fonte|$dir").ToLower(); Nome = "$nome".Trim(); Fonte = $fonte; Dir = "$dir".TrimEnd('\'); Exe = $exe; AppId = $appid; App = $app; Tam = $tam; Ultima = $ult; Capa = $capa; CapaG = $capag; ExeAuto = [bool]$exe })
         }
     }
     try {
@@ -5486,9 +5498,8 @@ $jobJogos = {
                 if ($nm -match 'Steamworks|Redistributable|Proton|Steam Linux|SteamVR|Wallpaper Engine|Soundtrack') { continue }
                 $tm = [double][regex]::Match($t, '"SizeOnDisk"\s+"(\d+)"').Groups[1].Value
                 $lp = [regex]::Match($t, '"LastPlayed"\s+"(\d+)"').Groups[1].Value; $ulj = if ($lp -and [int64]$lp -gt 0) { [DateTimeOffset]::FromUnixTimeSeconds([int64]$lp).LocalDateTime } else { $null }
-                $cp = $null; foreach ($cc in @("$sp\appcache\librarycache\$($id)_header.jpg", "$sp\appcache\librarycache\$id\header.jpg", "$sp\appcache\librarycache\$id\library_hero.jpg")) { if (Test-Path -LiteralPath $cc) { $cp = $cc; break } }
-                if (-not $cp) { $dd = Join-Path $sp "appcache\librarycache\$id"; if (Test-Path -LiteralPath $dd) { $cp = (Get-ChildItem -LiteralPath $dd -Recurse -Filter 'header.jpg' -EA SilentlyContinue | Select-Object -First 1).FullName } }
-                Add-J $nm 'Steam' (Join-Path $l "steamapps\common\$dr") $null $id $null $tm $ulj $cp
+                $cs = Find-CapaSteam "$sp\appcache\librarycache" $id
+                Add-J $nm 'Steam' (Join-Path $l "steamapps\common\$dr") $null $id $null $tm $ulj $cs.C $cs.G
             }
         }
     } catch {}
@@ -5515,7 +5526,10 @@ $jobJogos = {
     }
     Send 'Jogos' @($out | Sort-Object Id -Unique | Sort-Object Nome)
 }
-function Get-JogoLista { @(@($script:Jogos) + @($script:Perfis.Values | Where-Object { $_.Fonte -eq 'Manual' } | ForEach-Object { [pscustomobject]$_ })) | Sort-Object Nome }
+# Tirados da lista: ficam guardados em Cfg.JogosOcultos (Id e Nome) e podem voltar
+function Test-JogoOculto([string]$id) { [bool]@(@($script:Cfg.JogosOcultos) | Where-Object { $_ -and "$($_.Id)" -eq $id }).Count }
+function Get-JogoLista { @(Get-JogoTodos | Where-Object { $_ -and -not (Test-JogoOculto $_.Id) }) }
+function Get-JogoTodos { @(@($script:Jogos) + @($script:Perfis.Values | Where-Object { $_.Fonte -eq 'Manual' } | ForEach-Object { [pscustomobject]$_ })) | Sort-Object Nome }
 function Get-Dicas([string]$nome) {
     $gpu = "$($script:HW.Gpu)"
     $up = if ($gpu -match 'RTX\s*(40|50)\d\d') { 'Ative DLSS com Frame Generation (sua placa suporta; precisa do Agendamento de GPU ligado na aba Windows).' } elseif ($gpu -match 'RTX') { 'Ative DLSS no modo Qualidade.' } elseif ($gpu -match 'Radeon|RX\s') { 'Ative FSR no modo Qualidade.' } else { 'Se o jogo tiver FSR, use no modo Qualidade.' }

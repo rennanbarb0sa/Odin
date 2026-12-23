@@ -88,6 +88,11 @@ jobs:
           Remove-Item $dir, $c -Recurse -Force -EA SilentlyContinue
           Write-Host 'Trava da pasta de dados conferida.'
 
+      - name: Usar o formato de numeros e datas do Brasil nos testes
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: Set-Culture pt-BR
+
       - name: Conferir que programa falso ou adulterado e recusado
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
@@ -117,6 +122,11 @@ jobs:
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
         run: .\testes\jogos.ps1
+
+      - name: Voltar ao formato padrao
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: Set-Culture en-US
 
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
