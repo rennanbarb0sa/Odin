@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.28'
+$OdinVersion = '1.2.29'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1299,25 +1299,6 @@ $xamlText = @'
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="JogoItem" TargetType="ListBoxItem">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#FFFFFF"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="bd" Background="Transparent" CornerRadius="8" Margin="0,1" Padding="10,6">
-              <Grid>
-                <Border x:Name="pill" Width="3" Height="18" CornerRadius="2" Background="__ACC__" HorizontalAlignment="Left" Margin="-8,0,0,0" Visibility="Collapsed"/>
-                <ContentPresenter VerticalAlignment="Center"/>
-              </Grid>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="#0FFFFFFF"/></Trigger>
-              <Trigger Property="IsSelected" Value="True"><Setter TargetName="bd" Property="Background" Value="#14FFFFFF"/><Setter TargetName="pill" Property="Visibility" Value="Visible"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
     <Style x:Key="Big" TargetType="TextBlock"><Setter Property="FontSize" Value="28"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <!-- CheckBox estilo Windows 11 -->
     <Style TargetType="CheckBox">
@@ -1880,12 +1861,12 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <DockPanel Margin="0,0,0,14">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnOtzSistema" Content="Sistema"/>
-                <Button x:Name="btnOtzJogos" Content="Jogos" Style="{StaticResource Ghost}"/>
+                <Button x:Name="btnOtzJogos" Content="Jogos"/>
+                <Button x:Name="btnOtzSistema" Content="Sistema" Style="{StaticResource Ghost}"/>
               </StackPanel>
               <StackPanel>
-                <TextBlock Text="Otimizar" Style="{StaticResource H1}"/>
-                <TextBlock Text="Cada ajuste mostra o nível de risco e pode ser desfeito. O valor original fica salvo na Central Desfazer." Style="{StaticResource Sub}"/>
+                <TextBlock Text="Central de jogos" Style="{StaticResource H1}"/>
+                <TextBlock x:Name="tOtzSub" Text="Escolha um jogo para ver o que está certo, o que pode melhorar e por quê." Style="{StaticResource Sub}"/>
               </StackPanel>
             </DockPanel>
             <StackPanel x:Name="spOtzSistema">
@@ -1916,22 +1897,23 @@ $xamlText = @'
             </StackPanel>
             <StackPanel x:Name="spOtzJogos" Visibility="Collapsed">
               <Border x:Name="bdJogoAtivoJ" Visibility="Collapsed" Style="{StaticResource Card}" Background="#146CCB5F" BorderBrush="#596CCB5F" BorderThickness="1"/>
-              <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="290"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border Style="{StaticResource Card}">
-                  <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                      <Button x:Name="btnJogoAdd" Content="Adicionar jogo (.exe)" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
-                      <Button x:Name="btnJogosScan" Content="Procurar jogos de novo" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0"/>
-                    </StackPanel>
-                    <TextBlock x:Name="tJogosQtd" DockPanel.Dock="Top" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,6" Text="Procurando jogos..."/>
-                    <ListBox x:Name="lbJogos" Background="Transparent" BorderThickness="0" MinHeight="380" MaxHeight="560" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
-                  </DockPanel>
-                </Border>
-                <Border Grid.Column="1" Style="{StaticResource Card}">
-                  <StackPanel x:Name="spJogo"><TextBlock Text="Selecione um jogo na lista." Style="{StaticResource Sub}"/></StackPanel>
-                </Border>
-              </Grid>
+              <StackPanel x:Name="spCjLista">
+                <DockPanel Margin="0,0,12,14">
+                  <Button x:Name="btnJogoAdd" DockPanel.Dock="Right" Content="Adicionar jogo" Style="{StaticResource Ghost}" Margin="8,0,0,0" VerticalAlignment="Top"/>
+                  <Button x:Name="btnJogosScan" DockPanel.Dock="Right" Content="Procurar de novo" Style="{StaticResource Ghost}" Margin="8,0,0,0" VerticalAlignment="Top"/>
+                  <Grid DockPanel.Dock="Left" Width="220" Margin="0,0,12,0" VerticalAlignment="Top">
+                    <TextBox x:Name="tbCjBusca" MinHeight="34" VerticalContentAlignment="Center"/>
+                    <TextBlock x:Name="tCjBusca" Text="Procurar jogo..." Foreground="#9A9AA5" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                  </Grid>
+                  <WrapPanel x:Name="wpCjFontes" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock x:Name="tJogosQtd" Style="{StaticResource Sub}" Margin="0,0,0,12" Text="Procurando jogos..."/>
+                <UniformGrid x:Name="ugCjGrade" Columns="4"/>
+              </StackPanel>
+              <StackPanel x:Name="spCjJogo" Visibility="Collapsed">
+                <StackPanel x:Name="spCjTopo"/>
+                <StackPanel x:Name="spJogo"/>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -4151,7 +4133,7 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pProgramas'     { if (-not $script:InstChecked) { $script:InstChecked = $true; Check-Instalados } }
         'pLimpeza'       { Show-LimpHist; if (-not $script:LimpTam.Count) { Start-Task 'Análise de limpeza' $jobLimpeza @{ Modo = 'analisar'; Cats = (Get-CleanCats -Todas) } } }
         'pMeuPC'         { if (-not $script:Ficha -and -not $script:PreFicha) { Start-Task 'Ficha do PC' $jobFicha }; $script:PreFicha = $true }
-        'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date } }
+        'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date }; if (-not $script:OtzTab) { Set-OtzTab 'Jogos' } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
         'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' }; try { Start-CelAuto } catch {} }
@@ -4660,6 +4642,7 @@ $btnUsbFechar.Add_Click({ $bdUsb.Visibility = 'Collapsed' })
 
 # Abre uma página do ROdin pelo nome (usado pelos atalhos do Painel)
 function Go-Page([string]$tag) {
+    if ($tag -eq 'pOtimizar|sis') { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema'; return }
     foreach ($it in $Nav.Items) { if ($it.Tag -eq $tag) { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
     foreach ($it in $Nav.Items) { if ("$($it.Tag)" -like "$tag|*") { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
 }
@@ -4791,9 +4774,9 @@ $jobScore = {
     if ($slow) { Pen 5 "RAM rodando abaixo da velocidade nominal ($($mem[0].ConfiguredClockSpeed) de $($mem[0].Speed) MT/s) — ative XMP/EXPO na BIOS" }
     if ($mem.Count -eq 1) { Pen 5 'Só 1 pente de RAM: sem dual channel (perde FPS em jogos)' }
     $plan = (powercfg /getactivescheme) -join ' '
-    if ($plan -match '381b4222-f694-41f0-9685-ff5bb260df2e|a1841308-3541-4fab-bc81-f71556f20b4a') { Pen 3 'Plano de energia Equilibrado/Economia' 'pOtimizar' }
+    if ($plan -match '381b4222-f694-41f0-9685-ff5bb260df2e|a1841308-3541-4fab-bc81-f71556f20b4a') { Pen 3 'Plano de energia Equilibrado/Economia' 'pOtimizar|sis' }
     $dvr = (Get-ItemProperty 'HKCU:\System\GameConfigStore' -EA SilentlyContinue).GameDVR_Enabled
-    if ($dvr -ne 0) { Pen 3 'Gravação em segundo plano (Game DVR) ligada' 'pOtimizar' }
+    if ($dvr -ne 0) { Pen 3 'Gravação em segundo plano (Game DVR) ligada' 'pOtimizar|sis' }
     # Conta só o que está ativo: itens desligados continuam no registro, marcados em StartupApproved
     $st = 0; $AP = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
     foreach ($par in @(@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Run', "HKCU:\$AP\Run"), @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', "HKLM:\$AP\Run"), @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run', "HKLM:\$AP\Run32"))) {
@@ -5218,6 +5201,7 @@ function Undo-Tweak($id) {
 $script:HW = @{ Cpu = ''; Gpu = ''; Notebook = $false }
 try { $script:HW.Cpu = "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)".Trim() } catch {}
 try { $script:HW.Gpu = "$((Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' } | Select-Object -First 1).Name)".Trim() } catch {}
+try { $vc0 = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' }); $script:HW.NGpu = $vc0.Count; $script:HW.GpuDrv = "$($vc0[0].DriverVersion)" } catch {}
 try { $script:HW.Notebook = [bool](Get-CimInstance Win32_Battery -EA Stop) } catch {}
 try { $script:BootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime } catch { $script:BootTime = Get-Date }
 $GrupoJogos = @('hags', 'gamemode', 'gamedvr', 'mouse', 'mmcss', 'power')
@@ -5407,6 +5391,11 @@ function Get-CdItens {
         $b = $script:Backup[$id]; $dt = if ($b.Data) { "$($b.Data)" } else { '' }
         [void]$it.Add(@{ Area = 'Otimizar'; Nome = $tw.Nome; Detalhe = $(if ($dt) { "aplicado em $dt" } else { 'aplicado pelo ROdin' }); Desfazer = { param($x) Undo-Tweak $x.Ref; Refresh-Tweaks }; Ref = $id; Botao = 'Desfazer' })
     }
+    foreach ($p in @($script:Perfis.Values)) {
+        foreach ($o in @(@('Partida', 'Modo Partida automático'), @('Gpu', 'placa de vídeo dedicada'), @('Prio', 'prioridade alta de CPU'), @('Fso', 'otimizações de tela cheia desligadas'))) {
+            if ($p[$o[0]]) { [void]$it.Add(@{ Area = 'Jogos'; Nome = "$($p.Nome): $($o[1])"; Detalhe = 'só neste jogo'; Desfazer = { param($x) Set-PerfilOpcao ([pscustomobject]$script:Perfis[$x.Ref.Id]) $x.Ref.K $false }; Ref = @{ Id = $p.Id; K = $o[0] }; Botao = 'Desfazer' }) }
+        }
+    }
     foreach ($m in @(@($script:Cfg.Mudancas) | Where-Object { $_ })) {
         [void]$it.Add(@{ Area = $m.Area; Nome = $m.Nome; Detalhe = "$($m.De) → $($m.Para) · $($m.Data)"; Desfazer = { param($x) Undo-Mudanca $x.Ref }; Ref = $m; Botao = $(if ($m.Tipo -eq 'app') { 'Abrir na Store' } else { 'Desfazer' }) })
     }
@@ -5453,10 +5442,11 @@ function Set-OtzTab([string]$t) {
     $spOtzSistema.Visibility = if ($j) { 'Collapsed' } else { 'Visible' }
     if ($j) { $btnOtzSistema.Style = $win.FindResource('Ghost'); $btnOtzJogos.ClearValue([Windows.FrameworkElement]::StyleProperty) }
     else { $btnOtzJogos.Style = $win.FindResource('Ghost'); $btnOtzSistema.ClearValue([Windows.FrameworkElement]::StyleProperty) }
-    if ($j -and -not $lbJogos.Items.Count) { Show-Jogos }
+    $tOtzSub.Text = if ($j) { 'Escolha um jogo para ver o que está certo, o que pode melhorar e por quê.' } else { 'Cada ajuste mostra o nível de risco e pode ser desfeito. O valor original fica salvo na Central Desfazer.' }
+    $script:OtzTab = $t; if ($j -and -not $script:CjPronta) { Show-Jogos } elseif ($j -and $script:CjVista -eq 'jogo' -and $script:JogoSel) { Show-Jogo $script:JogoSel }
 }
 $btnOtzSistema.Add_Click({ Set-OtzTab 'Sistema' })
-$btnOtzJogos.Add_Click({ Set-OtzTab 'Jogos' })
+$btnOtzJogos.Add_Click({ if ($script:OtzTab -eq 'Jogos') { Set-CjVista 'lista'; Show-Jogos } else { Set-OtzTab 'Jogos' } })
 
 # ================================================================= JOGOS (perfis por jogo)
 $script:Jogos = @(); $script:JogoAtivo = $null; $script:JogoPerguntado = @{}; $script:ExeVisto = @{}; $script:JogoSel = $null
@@ -5526,36 +5516,9 @@ $jobJogos = {
     Send 'Jogos' @($out | Sort-Object Id -Unique | Sort-Object Nome)
 }
 function Get-JogoLista { @(@($script:Jogos) + @($script:Perfis.Values | Where-Object { $_.Fonte -eq 'Manual' } | ForEach-Object { [pscustomobject]$_ })) | Sort-Object Nome }
-function Show-Jogos {
-    $sel = if ($script:JogoSel) { $script:JogoSel.Id } else { $null }
-    $lbJogos.Items.Clear()
-    $lista = @(Get-JogoLista)
-    $tJogosQtd.Text = if ($lista.Count) { "$($lista.Count) jogo(s) encontrado(s)" } else { 'Nenhum jogo encontrado. Use Adicionar jogo.' }
-    foreach ($j in $lista) {
-        $li = New-Object Windows.Controls.ListBoxItem; $li.Style = $win.FindResource('JogoItem'); $li.Tag = $j
-        $row = New-Object Windows.Controls.DockPanel
-        $th = New-Object Windows.Controls.Border; $th.Width = 58; $th.Height = 27; $th.CornerRadius = 5; $th.Margin = '0,0,10,0'; $th.Background = Brush '#2A2A30'
-        if ($j.Capa -and (Test-Path -LiteralPath $j.Capa)) { try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.UriSource = [uri]$j.Capa; $bi.DecodePixelWidth = 120; $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $ib = New-Object Windows.Media.ImageBrush($bi); $ib.Stretch = 'UniformToFill'; $th.Background = $ib } catch {} }
-        [Windows.Controls.DockPanel]::SetDock($th, 'Left'); [void]$row.Children.Add($th)
-        $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
-        $a = New-Object Windows.Controls.TextBlock; $a.Text = $j.Nome; $a.TextTrimming = 'CharacterEllipsis'
-        $b = New-Object Windows.Controls.TextBlock; $b.FontSize = 11; $b.Foreground = Brush '#9D9D9D'
-        $temP = $script:Perfis.ContainsKey($j.Id)
-        $r0 = New-Object Windows.Documents.Run('● '); $r0.Foreground = if ($temP) { Brush '#3DDC84' } else { Brush '#55555C' }; [void]$b.Inlines.Add($r0)
-        [void]$b.Inlines.Add((New-Object Windows.Documents.Run("$($j.Fonte)  ·  " + $(if ($temP) { 'perfil ativo' } else { 'sem perfil' }))))
-        [void]$sp.Children.Add($a); [void]$sp.Children.Add($b); [void]$row.Children.Add($sp); $li.Content = $row
-        [void]$lbJogos.Items.Add($li)
-        if ($sel -and $j.Id -eq $sel) { $lbJogos.SelectedItem = $li }
-    }
-}
-function Select-Jogo([string]$id) {
-    if (-not $lbJogos.Items.Count) { Show-Jogos }
-    foreach ($li in $lbJogos.Items) { if ($li.Tag.Id -eq $id) { $lbJogos.SelectedItem = $li; $li.BringIntoView(); return } }
-}
-$lbJogos.Add_SelectionChanged({ if ($lbJogos.SelectedItem) { Show-Jogo $lbJogos.SelectedItem.Tag } })
 function Get-Dicas([string]$nome) {
     $gpu = "$($script:HW.Gpu)"
-    $up = if ($gpu -match 'RTX\s*(40|50)\d\d') { 'Ative DLSS com Frame Generation (sua placa suporta; precisa do Agendamento de GPU ligado em Otimizar > Sistema).' } elseif ($gpu -match 'RTX') { 'Ative DLSS no modo Qualidade.' } elseif ($gpu -match 'Radeon|RX\s') { 'Ative FSR no modo Qualidade.' } else { 'Se o jogo tiver FSR, use no modo Qualidade.' }
+    $up = if ($gpu -match 'RTX\s*(40|50)\d\d') { 'Ative DLSS com Frame Generation (sua placa suporta; precisa do Agendamento de GPU ligado na aba Windows).' } elseif ($gpu -match 'RTX') { 'Ative DLSS no modo Qualidade.' } elseif ($gpu -match 'Radeon|RX\s') { 'Ative FSR no modo Qualidade.' } else { 'Se o jogo tiver FSR, use no modo Qualidade.' }
     $lat = if ($gpu -match 'NVIDIA') { 'Ative o NVIDIA Reflex (Ligado + Boost) para menos atraso nos comandos.' } elseif ($gpu -match 'Radeon|AMD') { 'Ative o AMD Anti-Lag no software da Radeon.' } else { '' }
     $d = switch -Regex ($nome) {
         'Call of Duty|Warzone' { "$up Desligue o streaming de texturas sob demanda para reduzir travadas. Use Tela cheia exclusiva. $lat"; break }
@@ -5683,8 +5646,12 @@ function Set-PerfilOpcao($j, [string]$k, $val) {
     $p[$k] = $val
     $exe = $p.Exe
     try {
-        if ($k -eq 'Gpu') { $rk = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'; if ($val) { Set-Reg $rk $exe 'GpuPreference=2;' 'String' } else { Remove-ItemProperty -Path $rk -Name $exe -EA SilentlyContinue } }
-        if ($k -eq 'Fso') { $rk = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'; if ($val) { Set-Reg $rk $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String' } else { Remove-ItemProperty -Path $rk -Name $exe -EA SilentlyContinue } }
+        if ($k -in 'Gpu', 'Fso') {
+            $rk = if ($k -eq 'Gpu') { 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' } else { 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' }
+            $ki = Get-Item -LiteralPath $rk -EA SilentlyContinue; $va = if ($ki) { "$($ki.GetValue($exe))" } else { '' }
+            $novo = if ($k -eq 'Gpu') { Edit-GpuPref $va ([bool]$val) } else { Edit-FsoLayer $va ([bool]$val) }
+            if ($novo) { Set-Reg $rk $exe $novo 'String' } elseif ($ki -and $va) { Remove-ItemProperty -LiteralPath $rk -Name $exe -EA SilentlyContinue }
+        }
         if ($k -eq 'Prio') { $rk = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$(Split-Path $exe -Leaf)\PerfOptions"; if ($val) { Set-Reg $rk 'CpuPriorityClass' 3 'DWord' } else { Remove-Item -Path $rk -Recurse -EA SilentlyContinue } }
         if ($k -eq 'Av') { $p.Av = $false; $p.Av = [bool](Set-ExcecaoAv $p ([bool]$val)) }
         if ($k -in 'Gpu', 'Fso', 'Prio', 'Partida') { Log ("{0}: {1} {2}" -f $j.Nome, $(if ($val) { 'ligado' } else { 'desligado' }), @{ Gpu = '(placa de vídeo dedicada)'; Fso = '(otimizações de tela cheia desligadas)'; Prio = '(prioridade alta)'; Partida = '(Modo Partida automático)' }[$k]) }
@@ -5702,11 +5669,6 @@ function Clear-ShaderJogo($j) {
     }
     if (-not (Confirm "Este jogo não tem cache de shaders próprio. Limpar o cache de shaders do Windows e da placa de vídeo?`n`nVale para todos os jogos: eles recompilam os shaders na próxima abertura, e o primeiro carregamento fica mais lento.")) { return }
     Start-Task 'Limpar cache de shaders' { foreach ($d in $Arg) { Get-ChildItem -LiteralPath $d -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }; Log 'Cache de shaders limpo.' } @("$env:LOCALAPPDATA\D3DSCache", "$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\AMD\DxCache", "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\AMD\VkCache")
-}
-function New-JogoBtn([string]$txt, [scriptblock]$acao, [bool]$ok = $true, [string]$dica = '') {
-    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Style = $win.FindResource('Ghost'); $b.IsEnabled = $ok
-    if ($dica) { $b.ToolTip = $dica; [Windows.Controls.ToolTipService]::SetShowOnDisabled($b, $true) }
-    $b.Add_Click($acao); $b
 }
 function Get-DiscoInfo([string]$path) {
     $l = ([IO.Path]::GetPathRoot($path)).Substring(0, 1).ToUpper()
@@ -5729,93 +5691,8 @@ function Get-CodChecklist {
     $res.Tela = $txt -match '(?im)^\s*\w*(DisplayMode|WindowMode|Fullscreen)\w*\s*@?\d*\s*=\s*"?(Fullscreen|Exclusive|0)\b'
     $res.Arquivo = $f.Name; $res
 }
-function Show-Jogo($j) {
-    $script:JogoSel = $j
-    $spJogo.Children.Clear()
-    $p = $script:Perfis[$j.Id]; $exe = Get-PerfilExe $j
-    # Capa e título
-    $hero = New-Object Windows.Controls.Border; $hero.CornerRadius = 12; $hero.Height = 120; $hero.Padding = '16,12'; $hero.Background = Brush '#26262B'
-    if ($j.Capa -and (Test-Path -LiteralPath $j.Capa)) { try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.UriSource = [uri]$j.Capa; $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $ib = New-Object Windows.Media.ImageBrush($bi); $ib.Stretch = 'UniformToFill'; $ib.Opacity = 0.55; $hero.Background = $ib } catch {} }
-    $hd = New-Object Windows.Controls.DockPanel; $hd.VerticalAlignment = 'Bottom'
-    $bg = New-Object Windows.Controls.Border; $bg.CornerRadius = 6; $bg.Padding = '8,2'; $bg.VerticalAlignment = 'Bottom'
-    $bg.Background = if ($p) { Brush '#1E3B2C' } else { Brush '#55000000' }
-    $bgt = New-Object Windows.Controls.TextBlock; $bgt.FontSize = 11; $bgt.Text = if ($p) { 'perfil ativo' } else { 'sem perfil' }; $bgt.Foreground = if ($p) { Brush '#3DDC84' } else { Brush '#C5C5C5' }
-    $bg.Child = $bgt; [Windows.Controls.DockPanel]::SetDock($bg, 'Right'); [void]$hd.Children.Add($bg)
-    $ht = New-Object Windows.Controls.StackPanel
-    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $j.Nome; $t1.FontSize = 22; $t1.FontWeight = 'Bold'; $t1.TextWrapping = 'Wrap'; [void]$ht.Children.Add($t1)
-    $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = "$($j.Fonte)  ·  $($j.Dir)" + $(if ($exe) { "  ·  $(Split-Path $exe -Leaf)" + $(if ($j.ExeAuto -and -not ($p -and $p.ExeManual)) { ' encontrado sozinho' } else { '' }) } else { '' }); $t2.Foreground = Brush '#D0D0D8'; $t2.FontSize = 12; $t2.TextTrimming = 'CharacterEllipsis'; [void]$ht.Children.Add($t2)
-    [void]$hd.Children.Add($ht); $hero.Child = $hd; [void]$spJogo.Children.Add($hero)
-    $wp = New-Object Windows.Controls.WrapPanel; $wp.Margin = '0,10,0,0'
-    $bj = New-Object Windows.Controls.Button; $bj.Content = '▶  Jogar com Modo Partida'; $bj.Padding = '20,8'; $bj.Margin = '0,0,8,8'
-    $bj.Add_Click({ $jj = $script:JogoSel; if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida; if ($jj.Fonte -eq 'Steam' -and $jj.AppId) { Start-Process "steam://rungameid/$($jj.AppId)" } elseif ($e = Get-PerfilExe $jj) { Start-Process $e } })
-    [void]$wp.Children.Add($bj)
-    [void]$wp.Children.Add((New-JogoBtn 'Abrir pasta' { if ($script:JogoSel) { Start-Process explorer.exe "`"$($script:JogoSel.Dir)`"" } }))
-    [void]$wp.Children.Add((New-JogoBtn 'Verificar arquivos' { Start-Process "steam://validate/$($script:JogoSel.AppId)"; Log "Pedi ao Steam para verificar os arquivos do $($script:JogoSel.Nome)." } ([bool]($j.Fonte -eq 'Steam' -and $j.AppId)) 'Só para jogos do Steam'))
-    [void]$wp.Children.Add((New-JogoBtn 'Limpar cache de shaders' { Clear-ShaderJogo $script:JogoSel }))
-    [void]$wp.Children.Add((New-JogoBtn 'Trocar .exe' {
-        $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'; $d.InitialDirectory = $script:JogoSel.Dir
-        if ($d.ShowDialog()) { Set-PerfilOpcao $script:JogoSel 'Exe' $d.FileName; Show-Jogo $script:JogoSel }
-    }))
-    [void]$spJogo.Children.Add($wp)
-    # Quadros
-    $di = Get-DiscoInfo $j.Dir
-    $ug = New-Object Windows.Controls.Primitives.UniformGrid; $ug.Columns = 4; $ug.Margin = '0,4,0,0'
-    $fpsTxt = '—'; try { $ex2 = if ($exe) { $exe } else { $j.Exe }; $pn = if ($ex2) { [IO.Path]::GetFileNameWithoutExtension([string]$ex2) } else { '' }
-        if ($pn) { foreach ($fj in @(Get-ChildItem -LiteralPath (Join-Path $DataDir 'sessoes') -Filter '*.fps.json' -EA SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 30)) {
-            $dj = Get-Content -LiteralPath $fj.FullName -Raw | ConvertFrom-Json; if ("$($dj.Jogo)" -eq $pn -or "$($dj.Jogo)" -eq "$pn.exe") { $fpsTxt = "$($dj.Fps) FPS · 1% $($dj.Low1)"; break } } } } catch {}
-    foreach ($q in @(@('Tamanho', $(if ($j.Tam) { Fmt $j.Tam } else { '—' })), @('Disco', "$($di.L): $(if ($di.Tipo) { '· ' + $di.Tipo })"), @('Última vez', $(if ($j.Ultima) { ([datetime]$j.Ultima).ToString('dd/MM/yyyy') } else { '—' })), @('FPS da última partida', $fpsTxt))) {
-        $bq = New-Object Windows.Controls.Border; $bq.Background = Brush '#26262B'; $bq.CornerRadius = 9; $bq.Padding = '10,7'; $bq.Margin = '0,0,8,0'
-        $sq = New-Object Windows.Controls.StackPanel; $a = New-Object Windows.Controls.TextBlock; $a.Text = $q[0]; $a.Foreground = Brush '#9A9AA5'; $a.FontSize = 12
-        $b = New-Object Windows.Controls.TextBlock; $b.Text = $q[1]; $b.FontSize = 15; $b.FontWeight = 'SemiBold'; [void]$sq.Children.Add($a); [void]$sq.Children.Add($b); $bq.Child = $sq; [void]$ug.Children.Add($bq)
-    }
-    [void]$spJogo.Children.Add($ug)
-    if ($di.Tipo -and -not $di.Rapido) {
-        $nv = $null; foreach ($dv in @(Get-PSDrive -PSProvider FileSystem -EA SilentlyContinue)) { if ($dv.Name -ne $di.L -and $dv.Free -gt [double]$j.Tam * 1.1) { $x = Get-DiscoInfo "$($dv.Name):\"; if ($x.Rapido) { $nv = $x; break } } }
-        if ($nv) {
-            $tp = New-Object Windows.Controls.Border; $tp.Background = Brush '#1460CDFF'; $tp.BorderBrush = Brush '#4D60CDFF'; $tp.BorderThickness = 1; $tp.CornerRadius = 9; $tp.Padding = '10,7'; $tp.Margin = '0,8,0,0'
-            $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = "💡 O jogo está no $($di.L): ($($di.Tipo)). No NVMe ($($nv.L):) os mapas carregam mais rápido, e ele tem $(Fmt $nv.Livre) livres. Na Steam: Propriedades do jogo > Arquivos instalados > Mover pasta de instalação."
-            $tp.Child = $tt; [void]$spJogo.Children.Add($tp)
-        }
-    }
-    $te = New-Object Windows.Controls.TextBlock; $te.Style = $win.FindResource('Sub'); $te.FontSize = 12; $te.Margin = '0,8,0,0'; $te.TextWrapping = 'Wrap'
-    if (-not $exe) { $te.Text = 'Executável ainda não identificado: abra o jogo uma vez (o ROdin detecta sozinho) ou use Trocar .exe. Os ajustes marcados com o cadeado precisam dele.'; $te.Foreground = Brush '#FCE100'; [void]$spJogo.Children.Add($te) }
-    $h2 = New-Object Windows.Controls.TextBlock; $h2.Text = 'Ajustes do Windows para este jogo'; $h2.Style = $win.FindResource('H2'); $h2.Margin = '0,16,0,0'; [void]$spJogo.Children.Add($h2)
-    $gs = ("$($script:HW.Gpu)" -replace 'NVIDIA GeForce |AMD Radeon |\(R\)', '').Trim()
-    foreach ($o in @(
-        @('Gpu', 'Usar a placa de vídeo dedicada', "$gs sempre, nunca o vídeo integrado.", $true),
-        @('Prio', 'Prioridade alta de CPU', 'O Windows abre o jogo já com prioridade alta, sem o ROdin tocar no processo.', $true),
-        @('Fso', 'Desligar otimizações de tela cheia', 'Pode reduzir travadas em alguns jogos. Se piorar, desligue.', $true),
-        @('Partida', 'Modo Partida automático', 'Usa as escolhas da página Modo Partida (o que fechar, energia, overlay) e desfaz tudo ao fechar o jogo.', $false),
-        @('Av', 'Antivírus não verificar a pasta do jogo', $(if ($xa = Get-AvExcJogo "$($j.Id)") { "Pasta sem antivírus até $(([datetime]$xa.Ate).ToString('dd/MM/yyyy')). Depois o ROdin tira a exceção sozinho." } else { 'Pode carregar um pouco mais rápido, mas não aumenta o FPS, e a pasta fica sem proteção. Melhor deixar desligado.' }), $false))) {
-        $g = New-Object Windows.Controls.Grid; $g.Margin = '0,10,0,0'
-        $c1 = New-Object Windows.Controls.ColumnDefinition; $c2 = New-Object Windows.Controls.ColumnDefinition; $c2.Width = '56'; $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
-        $l = New-Object Windows.Controls.StackPanel
-        $a = New-Object Windows.Controls.TextBlock; $r1 = New-Object Windows.Documents.Run($o[1]); $r1.FontWeight = 'SemiBold'; [void]$a.Inlines.Add($r1)
-        $rk = @{ Gpu = @('sem risco', '#86EFAC'); Prio = @('sem risco', '#86EFAC'); Fso = @('testar', '#F5B83D'); Partida = @('sem risco', '#86EFAC'); Av = @('segurança menor', '#F5B83D') }[$o[0]]
-        $r2 = New-Object Windows.Documents.Run("   $($rk[0])"); $r2.Foreground = Brush $rk[1]; $r2.FontSize = 11; [void]$a.Inlines.Add($r2)
-        if ($o[3] -and -not $exe) { $r3 = New-Object Windows.Documents.Run('   🔒 precisa do .exe'); $r3.Foreground = Brush '#9A9AA5'; $r3.FontSize = 11; [void]$a.Inlines.Add($r3) }
-        [void]$l.Children.Add($a)
-        $b = New-Object Windows.Controls.TextBlock; $b.Text = $o[2]; $b.Style = $win.FindResource('Sub'); $b.FontSize = 12; [void]$l.Children.Add($b)
-        $sw = New-Object Windows.Controls.CheckBox; $sw.Style = $win.FindResource('Switch'); $sw.Tag = $o[0]; $sw.VerticalAlignment = 'Center'; $sw.HorizontalAlignment = 'Right'
-        $sw.IsChecked = [bool]($p -and $p[$o[0]]); $sw.IsEnabled = (-not $o[3]) -or [bool]$exe
-        $sw.Add_Click({ param($x) Set-PerfilOpcao $script:JogoSel "$($x.Tag)" ([bool]$x.IsChecked); Show-Jogo $script:JogoSel })
-        [Windows.Controls.Grid]::SetColumn($sw, 1); [void]$g.Children.Add($l); [void]$g.Children.Add($sw); [void]$spJogo.Children.Add($g)
-    }
-    $h3 = New-Object Windows.Controls.TextBlock; $h3.Text = 'Checklist dentro do jogo'; $h3.Style = $win.FindResource('H2'); $h3.Margin = '0,16,0,4'; [void]$spJogo.Children.Add($h3)
-    $ck = if ($j.Nome -match 'Call of Duty|Warzone') { try { Get-CodChecklist } catch { $null } } else { $null }
-    foreach ($fr in ((Get-Dicas $j.Nome) -split '(?<=\.)\s+' | Where-Object { $_.Trim() })) {
-        $ok = $null
-        if ($ck) { if ($fr -match 'DLSS') { $ok = $ck.Dlss } elseif ($fr -match 'Reflex') { $ok = $ck.Reflex } elseif ($fr -match 'Tela cheia') { $ok = $ck.Tela } }
-        $li = New-Object Windows.Controls.TextBlock; $li.TextWrapping = 'Wrap'; $li.FontSize = 13; $li.Margin = '0,2,0,2'
-        $li.Text = $(if ($ok) { '✓  ' } else { '○  ' }) + $fr; $li.Foreground = if ($ok) { Brush '#86EFAC' } elseif ($ck -and $null -ne $ok) { Brush '#F5B83D' } else { Brush '#C8C8D0' }
-        [void]$spJogo.Children.Add($li)
-    }
-    if ($ck) { $cn = New-Object Windows.Controls.TextBlock; $cn.Text = "Lido do arquivo de configuração do jogo ($($ck.Arquivo)): ✓ já está certo, amarelo ainda falta."; $cn.Style = $win.FindResource('Sub'); $cn.FontSize = 11; $cn.Margin = '0,4,0,0'; [void]$spJogo.Children.Add($cn) }
-    $av = New-Object Windows.Controls.Border; $av.Background = Brush '#1FFCE100'; $av.CornerRadius = 6; $av.Padding = '10,6'; $av.Margin = '0,14,0,0'
-    $avt = New-Object Windows.Controls.TextBlock; $avt.Text = 'O ROdin não altera arquivos nem a memória do jogo, para não acionar o anti-cheat. Os ajustes ficam no Windows.'; $avt.FontSize = 12; $avt.Foreground = Brush '#FCE100'; $avt.TextWrapping = 'Wrap'
-    $av.Child = $avt; [void]$spJogo.Children.Add($av)
-}
-$btnJogosScan.Add_Click({ $tJogosQtd.Text = 'Procurando jogos...'; Start-Task 'Procurar jogos' $jobJogos })
+. (Join-Path $OdinDir 'modulos\Jogos.ps1')
+$btnJogosScan.Add_Click({ $tJogosQtd.Text = 'Procurando jogos...'; $tJogosQtd.Visibility = 'Visible'; Start-Task 'Procurar jogos' $jobJogos })
 $btnJogoAdd.Add_Click({
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'
     if (-not $d.ShowDialog()) { return }
@@ -5911,6 +5788,7 @@ function Start-JogoSessao($j, $pr) {
 }
 function End-JogoSessao {
     $s = $script:JogoAtivo; $script:JogoAtivo = $null
+    try { Add-CjPartida $s.Id $s.Inicio ((Get-Date) - $s.Inicio).TotalMinutes } catch {}
     $txt = "Partida de $(Format-Dur ((Get-Date) - $s.Inicio))."
     if ($s.Partida -and $script:Partida -and $script:Partida.Perfil) { Stop-Partida; $txt = "Ajustes restaurados. $txt" }
     if ($s.Perfil) { Notify "$($s.Nome) fechado" $txt }
@@ -8786,7 +8664,7 @@ function Update-PartidaResumo {
     $extras = @(); if ($oPower.IsChecked) { $extras += 'ligar Desempenho Máximo' }; if ($oOverlay.IsChecked) { $extras += 'mostrar o overlay' }; if ($oNotif.IsChecked) { $extras += 'silenciar notificações' }
     $tPartidaResumo.Text = "Pronto para jogar. Vai fechar $($sel.Count) programa(s) (≈ $(Fmt $ram) de RAM livre)" + $(if ($extras.Count) { ", $($extras -join ', ')." } else { '.' })
     $auto = @($script:Perfis.Values | Where-Object { $_.Partida } | ForEach-Object { $_.Nome })
-    $tPartidaAuto.Text = if ($auto.Count) { "Liga sozinho quando abrir: $($auto -join ', ')" } else { 'Dica: em Otimizar > Jogos, ligue "Modo Partida automático" no perfil do jogo.' }
+    $tPartidaAuto.Text = if ($auto.Count) { "Liga sozinho quando abrir: $($auto -join ', ')" } else { 'Dica: na Central de jogos, ligue "Modo Partida automático" no perfil do jogo.' }
 }
 function Show-UltPartida {
     $u = $script:Cfg.UltPartida; if (-not $u) { $bdUltPartida.Visibility = 'Collapsed'; return }
@@ -10670,7 +10548,7 @@ Update-AvSino $false
 # ================================================================= LAYOUT WINDOWS 11
 $NavDef = @(
     @('INÍCIO', @(@('pPainel', 'E80F', 'Painel'), @('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))),
-    @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E945', 'Otimizar'), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
+    @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E7FC', 'Central de jogos'), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
     @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
     @('PROGRAMAS', @(@('pProgramas', 'E719', 'Programas'), @('pDesinstalar', 'E71D', 'Desinstalador'))),
     @('MANUTENÇÃO', @(@('pBackup', 'E74E', 'Backup e formatação'), @('pReparo', 'E90F', 'Reparo e segurança'), @('pRede', 'E701', 'Rede e internet'), @('pDrivers', 'E896', 'Drivers'), @('pPerifericos', 'E765', 'Periféricos'))),
@@ -10804,9 +10682,9 @@ $win.Add_PreviewKeyDown({ param($s, $e)
 # ---------------------------------------------------------------- Paleta de comandos (Ctrl+K): páginas, funções de dentro das páginas e ações
 function Get-SemAcento([string]$s) { $n = $s.Normalize([Text.NormalizationForm]::FormD); (-join ($n.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })).ToLower() }
 $script:PaletaFuncoes = @(
-    @('Hibernação (hiberfil.sys)', 'pOtimizar', 'hibernar hiberfil espaco'), @('Plano de energia Desempenho Máximo', 'pOtimizar', 'energia desempenho maximo'),
-    @('Modo de Jogo e Game DVR', 'pOtimizar', 'game dvr modo de jogo gravacao'), @('Perfis de jogos', 'pOtimizar', 'jogos perfil cod call of duty steam dota'),
-    @('Agendamento de GPU (HAGS)', 'pOtimizar', 'hags gpu agendamento'), @('Telemetria e anúncios', 'pOtimizar', 'telemetria privacidade anuncios bing'),
+    @('Hibernação (hiberfil.sys)', 'pOtimizar|sis', 'hibernar hiberfil espaco'), @('Plano de energia Desempenho Máximo', 'pOtimizar|sis', 'energia desempenho maximo'),
+    @('Modo de Jogo e Game DVR', 'pOtimizar|sis', 'game dvr modo de jogo gravacao'), @('Perfis de jogos', 'pOtimizar', 'jogos perfil cod call of duty steam dota'),
+    @('Agendamento de GPU (HAGS)', 'pOtimizar|sis', 'hags gpu agendamento'), @('Telemetria e anúncios', 'pOtimizar|sis', 'telemetria privacidade anuncios bing'),
     @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao', 'boot tempo ligar'), @('Dispositivos Android: celular e TV', 'pDispositivos', 'android celular tv aparelhos dispositivos conectar adb multimidia'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
@@ -10842,7 +10720,7 @@ function Get-PaletaItens([string]$q) {
     foreach ($a in $script:PaletaAcoes) { if (& $bate "$($a.N) $($a.K)") { [void]$res.Add(@{ Grupo = 'AÇÕES'; N = $a.N; T = 'acao'; A = $a.A }) } }
     if (-not $acao) {
         foreach ($it in $script:NavPaginas) { if (& $bate "$($it[2])") { [void]$res.Add(@{ Grupo = 'PÁGINAS'; N = $it[2]; T = 'pagina'; P = $it[0] }) } }
-        if ($qq) { foreach ($f in $script:PaletaFuncoes) { if (& $bate "$($f[0]) $($f[2])") { $pn = ($script:NavPaginas | Where-Object { $_[0] -eq $f[1] } | Select-Object -First 1); [void]$res.Add(@{ Grupo = 'FUNÇÕES'; N = "$($f[0])"; Sub = $(if ($pn) { $pn[2] } else { '' }); T = 'pagina'; P = $f[1] }) } } }
+        if ($qq) { foreach ($f in $script:PaletaFuncoes) { if (& $bate "$($f[0]) $($f[2])") { $pn = ($script:NavPaginas | Where-Object { $_[0] -eq ($f[1] -replace '\|sis$', '') } | Select-Object -First 1); [void]$res.Add(@{ Grupo = 'FUNÇÕES'; N = "$($f[0])"; Sub = $(if ($pn) { $pn[2] } else { '' }); T = 'pagina'; P = $f[1] }) } } }
     }
     , $res
 }

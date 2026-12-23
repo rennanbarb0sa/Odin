@@ -26,7 +26,7 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 | Área | Recursos |
 |---|---|
 | **Início** | Painel com medidores, temperaturas, gráfico em tempo real e nota de saúde · Modo Partida · Overlay de FPS para jogos · Desempenho |
-| **Meu PC** | Ficha do PC · Linha do tempo (ligou, desligou, telas azuis, drivers, atualizações e o que mudou antes de um problema) · Conta de luz (quanto o PC gasta em reais) · Limpeza · Otimizar com Central Desfazer · Inicialização · Arquivos · Discos |
+| **Meu PC** | Ficha do PC · Linha do tempo (ligou, desligou, telas azuis, drivers, atualizações e o que mudou antes de um problema) · Conta de luz (quanto o PC gasta em reais) · Limpeza · Central de jogos (capas, o que ajustar em cada jogo, FPS medido e tempo jogado) com Central Desfazer · Inicialização · Arquivos · Discos |
 | **Mídia e documentos** | Converter (vídeo, áudio, imagem, H.264 até 720p para multimídia, cortar trechos com player) · PDF · Downloads (vídeos e músicas) · Gravar tela com webcam, som e Gravador rápido |
 | **Programas** | Instalar e atualizar pelo winget · Desinstalador em lote · Remoção de bloatware |
 | **Manutenção** | Drivers · Rede e internet (velocidade, diagnóstico) · Periféricos · Backup e formatação · Reparo e segurança |

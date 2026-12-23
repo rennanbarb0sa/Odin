@@ -113,6 +113,11 @@ jobs:
         shell: powershell
         run: .\testes\torrent.ps1
 
+      - name: Conferir as regras da Central de jogos
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\jogos.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

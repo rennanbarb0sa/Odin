@@ -1,0 +1,298 @@
+﻿# ROdin - Central de jogos (fase 1): cartões com capa e, em cada jogo, Resumo, Windows, placa de vídeo e Jogo.
+# Carregado pelo Odin.ps1 depois da janela pronta. A procura de jogos, os perfis e a detecção continuam no Odin.ps1.
+
+# >>> central-jogos
+# Guardam o que já existia no mesmo valor do Registro (ex.: "executar como administrador"), em vez de gravar por cima
+function Edit-GpuPref([string]$Atual, [bool]$Ligar) {
+    $t = @($Atual -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^GpuPreference=' }); if ($Ligar) { $t = @('GpuPreference=2') + $t }
+    if ($t.Count) { ($t -join ';') + ';' } else { '' }
+}
+function Edit-FsoLayer([string]$Atual, [bool]$Ligar) {
+    $t = @($Atual -split '\s+' | Where-Object { $_ -and $_ -ne '~' -and $_ -ne 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }); if ($Ligar) { $t += 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }
+    if ($t.Count) { '~ ' + ($t -join ' ') } else { '' }
+}
+# Monta as linhas "hoje → recomendado". $E = estado lido do PC; não lê nem muda nada sozinha.
+function Get-CjLinhas($E) {
+    $l = New-Object Collections.ArrayList; $semExe = -not $E.Exe; $on = { param($v) if ($v) { 'Ligado' } else { 'Desligado' } }
+    function Lin($k, $tipo, $nome, $desc, $hoje, $rec, $muda, $ef, $cor, $lig, $trava = $false) { [void]$l.Add(@{ K = $k; Tipo = $tipo; Nome = $nome; Desc = $desc; Hoje = $hoje; Rec = $rec; Muda = [bool]$muda -and -not $trava; Efeito = $ef; Cor = $cor; Ligado = [bool]$lig; Trava = [bool]$trava }) }
+    Lin 'Partida' 'perfil' 'Modo Partida automático' 'Liga sozinho com o jogo: fecha o que você escolheu, cuida da energia e desfaz tudo ao sair.' (& $on $E.Partida) 'Ligado' (-not $E.Partida) $(if ($E.Partida) { 'certo' } else { 'PC mais livre' }) $(if ($E.Partida) { 'ok' } else { 'info' }) $E.Partida
+    if ($E.NGpu -gt 1) { Lin 'Gpu' 'perfil' 'Usar a placa de vídeo dedicada' "Garante a $($E.Gpu), nunca o vídeo integrado." $(if ($E.GpuOn) { 'Dedicada' } else { 'Automático' }) 'Dedicada' (-not $E.GpuOn) $(if ($E.GpuOn) { 'certo' } else { 'evita usar a placa fraca' }) $(if ($E.GpuOn) { 'ok' } else { 'info' }) $E.GpuOn $semExe }
+    else { Lin 'Gpu' 'perfil' 'Usar a placa de vídeo dedicada' 'Este PC só tem uma placa de vídeo, então não muda nada.' $(if ($E.GpuOn) { 'Dedicada' } else { 'Automático' }) 'Tanto faz' $false 'sem efeito aqui' 'neutro' $E.GpuOn $semExe }
+    Lin 'Prio' 'perfil' 'Prioridade alta de CPU' 'Pode ajudar se houver muita coisa aberta junto com o jogo.' (& $on $E.Prio) 'Opcional' $false 'depende do PC' 'neutro' $E.Prio $semExe
+    Lin 'Fso' 'perfil' 'Otimizações de tela cheia do Windows' 'Em alguns jogos desligar melhora, em outros piora. Vale testar.' $(if ($E.Fso) { 'Desligadas' } else { 'Ligadas' }) 'Testar' $false 'testar' 'aviso' $E.Fso $semExe
+    Lin 'gamedvr' 'tweak' 'Captura de jogos do Windows (Game DVR)' 'Serve para gravar clipes pela Xbox Game Bar. Se você não usa, desligar tira um peso pequeno.' $(if ($E.Dvr) { 'Desligada' } else { 'Ligada' }) 'Desligada' (-not $E.Dvr) $(if ($E.Dvr) { 'certo' } else { 'menos peso' }) $(if ($E.Dvr) { 'ok' } else { 'info' }) $E.Dvr
+    Lin 'gamemode' 'tweak' 'Modo de Jogo do Windows' 'Dá preferência ao jogo aberto e segura o Windows Update durante a partida.' (& $on $E.Modo) 'Ligado' (-not $E.Modo) $(if ($E.Modo) { 'certo' } else { 'mais estável' }) $(if ($E.Modo) { 'ok' } else { 'info' }) $E.Modo
+    $h = switch ("$($E.Hags)") { '2' { 'Ligado' } '1' { 'Desligado' } default { 'Padrão do Windows' } }; $hOk = "$($E.Hags)" -eq '2'
+    if ($E.HagsRec) { Lin 'hags' 'tweak' 'Agendamento de GPU (HAGS)' "$(if ($E.HagsFg) { 'Necessário para o Frame Generation do DLSS.' } else { 'Pode reduzir um pouco o atraso.' }) Vale depois de reiniciar o PC." $h 'Ligado' (-not $hOk) $(if ($hOk) { 'certo' } else { 'pede reinício' }) $(if ($hOk) { 'ok' } else { 'aviso' }) $hOk }
+    else { Lin 'hags' 'tweak' 'Agendamento de GPU (HAGS)' 'Ajuda em algumas placas e atrapalha em outras. Vale depois de reiniciar o PC.' $h 'Opcional' $false 'depende da placa' 'neutro' $hOk }
+    , $l
+}
+# Minutos e número de partidas de um jogo no mês de $Agora. $P = lista de @{ Id; Ini; Min }
+function Get-CjMes($P, [string]$Id, [datetime]$Agora) {
+    $m = 0.0; $n = 0; $ult = $null
+    foreach ($x in @($P)) { if (-not $x -or "$($x.Id)" -ne $Id) { continue }; $d = [datetime]::MinValue; if (-not [datetime]::TryParse("$($x.Ini)", [ref]$d)) { continue }
+        if (-not $ult -or $d -gt $ult) { $ult = $d }; if ($d.Year -eq $Agora.Year -and $d.Month -eq $Agora.Month) { $m += [double]$x.Min; $n++ } }
+    @{ Min = $m; N = $n; Ult = $ult }
+}
+function Format-CjMin([double]$m) { if ($m -ge 60) { $h = [math]::Floor($m / 60); $r = [int]($m - 60 * $h); if ($h -ge 10 -or -not $r) { "$h h" } else { "$h h $r min" } } else { "$([int]$m) min" } }
+function Format-CjDia($d) { if (-not $d) { return '' }; $d = [datetime]$d; switch (((Get-Date).Date - $d.Date).Days) { 0 { 'hoje' } 1 { 'ontem' } default { 'em ' + $d.ToString($(if ($d.Year -eq (Get-Date).Year) { 'dd/MM' } else { 'dd/MM/yyyy' })) } } }
+function Get-NvVersao([string]$V) { $n = $V -replace '\D', ''; if ($n.Length -lt 5) { return '' }; $n = $n.Substring($n.Length - 5); "$([int]$n.Substring(0, 3)).$($n.Substring(3))" }
+# >>> central-jogos-fim
+
+# ---------------------------------------------------------------- Histórico: tempo jogado (a partir da 1.2.29) e FPS já medido
+$script:CjArq = Join-Path $DataDir 'partidas.json'; $script:CjPart = $null; $script:CjVista = 'lista'; $script:CjAba = 'Resumo'; $script:CjFonte = 'Todos'
+function Get-CjPartidas {
+    if ($null -eq $script:CjPart) { $script:CjPart = @(); try { if (Test-Path -LiteralPath $script:CjArq) { $o = Get-Content -LiteralPath $script:CjArq -Raw -Encoding UTF8 | ConvertFrom-Json; $script:CjPart = @($o.L | Where-Object { $_ }) } } catch { Log "Não li o histórico de partidas: $($_.Exception.Message)" } }
+    , $script:CjPart
+}
+function Add-CjPartida([string]$Id, [datetime]$Ini, [double]$Min) {
+    if ($Min -lt 1) { return }
+    $script:CjPart = @(@(Get-CjPartidas | ForEach-Object { $_ }) + @([pscustomobject]@{ Id = $Id; Ini = $Ini.ToString('s'); Min = [math]::Round($Min, 1) }) | Select-Object -Last 1000)
+    try { @{ L = $script:CjPart } | ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath $script:CjArq -Encoding UTF8 } catch { Log "Não salvei o histórico de partidas: $($_.Exception.Message)" }
+}
+function Get-CjFps($exe) {
+    if (-not $exe) { return , @() }
+    $fs = @(Get-ChildItem -LiteralPath $SessDir -Filter '*.fps.json' -EA SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 60)
+    $ch = "$($fs.Count)|$(if ($fs.Count) { $fs[0].LastWriteTime.Ticks })"
+    if ($script:CjFpsCh -ne $ch) { $script:CjFpsCh = $ch; $script:CjFpsL = @(foreach ($f in $fs) { try { $d = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json; [pscustomobject]@{ J = "$($d.Jogo)" -replace '\.exe$', ''; Fps = [int]$d.Fps; Low = [int]$d.Low1; Quando = $f.LastWriteTime } } catch {} }) }
+    $n = [IO.Path]::GetFileNameWithoutExtension([string]$exe); , @($script:CjFpsL | Where-Object { $_.J -eq $n })
+}
+# ---------------------------------------------------------------- Estado real do PC
+function Get-CjEstado($j) {
+    $p = $script:Perfis[$j.Id]; $exe = Get-PerfilExe $j; $e = @{ Exe = $exe; NGpu = $script:HW.NGpu; Gpu = ("$($script:HW.Gpu)" -replace 'NVIDIA GeForce |AMD Radeon |\(R\)', '').Trim(); Partida = [bool]($p -and $p.Partida) }
+    $ler = { param($k, $n) $i = Get-Item -LiteralPath $k -EA SilentlyContinue; if ($i) { $i.GetValue($n) } }
+    if ($exe) {
+        $e.GpuOn = "$(& $ler 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' $exe)" -match 'GpuPreference=2'
+        $e.Fso = "$(& $ler 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' $exe)" -match 'DISABLEDXMAXIMIZEDWINDOWEDMODE'
+        $e.Prio = "$(& $ler "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$(Split-Path $exe -Leaf)\PerfOptions" 'CpuPriorityClass')" -eq '3'
+    }
+    if ($script:CjGlob) { foreach ($k in $script:CjGlob.Keys) { $e[$k] = $script:CjGlob[$k] }; return $e }
+    $e.Dvr = Test-Tweak ($Tweaks | Where-Object { $_.Id -eq 'gamedvr' })
+    $e.Modo = "$(& $ler 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled')" -ne '0'   # sem o valor, o Windows já deixa ligado
+    $e.Hags = & $ler 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode'
+    $e.HagsRec = [bool](Get-TweakRec ($Tweaks | Where-Object { $_.Id -eq 'hags' })).Rec; $e.HagsFg = "$($script:HW.Gpu)" -match 'RTX\s*(40|50)\d\d'
+    $e
+}
+function Get-CjAjustes($j) { Get-CjLinhas (Get-CjEstado $j) }
+function Set-CjAjuste($j, $lin, [bool]$Ligar) {
+    # $Ligar = deixar o ajuste do ROdin valendo (ex.: Game DVR desligado)
+    if ($lin.Tipo -eq 'perfil') { Set-PerfilOpcao $j $lin.K $Ligar; return }
+    $t = $Tweaks | Where-Object { $_.Id -eq $lin.K }
+    if ($Ligar) {
+        if ($script:Backup.ContainsKey($t.Id)) { foreach ($r in $t.Reg) { Set-Reg $r.P $r.N $r.V $r.T }; Log "Aplicado de novo: $($t.Nome)" } else { Apply-Tweak $t.Id }
+        if ($PedeReinicio.ContainsKey($t.Id)) { $script:Cfg.ReinicioDesde = (Get-Date).ToString('o'); $script:Cfg.ReinicioItem = $PedeReinicio[$t.Id]; Save-Cfg }
+    } else { Undo-Tweak $t.Id }
+    Refresh-Tweaks
+}
+# ---------------------------------------------------------------- Peças da tela
+function New-CjT([string]$t, [double]$tam = 14, [string]$cor = '#FFFFFF', [string]$peso = 'Normal') { $x = New-Object Windows.Controls.TextBlock; $x.Text = $t; $x.FontSize = $tam; $x.Foreground = Brush $cor; $x.FontWeight = $peso; $x.TextWrapping = 'Wrap'; $x }
+function New-CjSelo([string]$t, [string]$tipo) {
+    $c = switch ($tipo) { 'ok' { @('#1F3DDC84', '#593DDC84', '#3DDC84') } 'aviso' { @('#1FF5B83D', '#59F5B83D', '#F5B83D') } 'info' { @('#1F60B8FF', '#5960B8FF', '#7CC4FF') } default { @('#14FFFFFF', '#2EFFFFFF', '#B9B9C2') } }
+    if ($script:Claro) { $c[2] = switch ($tipo) { 'ok' { '#15803D' } 'aviso' { '#92600A' } 'info' { '#1D5FA8' } default { '#4B5563' } } }
+    $b = New-Object Windows.Controls.Border; $b.CornerRadius = 9; $b.Padding = '9,2'; $b.BorderThickness = 1; $b.Background = Brush $c[0]; $b.BorderBrush = Brush $c[1]; $b.VerticalAlignment = 'Center'; $b.HorizontalAlignment = 'Left'
+    $x = New-CjT $t 12 '#FFFFFF'; $x.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString($c[2]); $x.TextWrapping = 'NoWrap'; $b.Child = $x; $b
+}
+function New-CjBtn([string]$t, [string]$estilo, $tag, [scriptblock]$acao) { $b = New-Object Windows.Controls.Button; $b.Content = $t; $b.Tag = $tag; $b.Margin = '0'; if ($estilo) { $b.Style = $win.FindResource($estilo) }; $b.Add_Click($acao); $b }
+function New-CjCartao { $b = New-Object Windows.Controls.Border; $b.Style = $win.FindResource('Card'); $s = New-Object Windows.Controls.StackPanel; $b.Child = $s; @{ B = $b; S = $s } }
+function New-CjLado($esq, $dir) { $d = New-Object Windows.Controls.DockPanel; [Windows.Controls.DockPanel]::SetDock($dir, 'Right'); [void]$d.Children.Add($dir); [void]$d.Children.Add($esq); $d }
+$script:CjCores = @('#7A1F1F', '#1F4D2B', '#8A5A12', '#4B2392', '#125A78', '#6B2154', '#2B4A8A')
+$script:CjCapas = @{}
+function Get-CjFundo($j, [int]$larg) {
+    $ch = "$($j.Capa)|$larg"; if ($script:CjCapas[$ch]) { return @{ B = $script:CjCapas[$ch]; Img = $true } }
+    if ($j.Capa -and (Test-Path -LiteralPath $j.Capa)) { try { $bi = New-Object Windows.Media.Imaging.BitmapImage; $bi.BeginInit(); $bi.UriSource = [uri]$j.Capa; $bi.DecodePixelWidth = $larg; $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $ib = New-Object Windows.Media.ImageBrush($bi); $ib.Stretch = 'UniformToFill'; $ib.Freeze(); $script:CjCapas[$ch] = $ib; return @{ B = $ib; Img = $true } } catch {} }
+    # sem capa: uma cor fixa para cada jogo
+    $n = 0; foreach ($c in "$($j.Nome)".ToCharArray()) { $n = ($n * 31 + [int]$c) % 9973 }; $cor = [Windows.Media.ColorConverter]::ConvertFromString($script:CjCores[$n % $script:CjCores.Count])
+    @{ B = (New-Object Windows.Media.LinearGradientBrush $cor, ([Windows.Media.ColorConverter]::ConvertFromString('#0C0F16')), 45); Img = $false }
+}
+function New-CjCapa($j, [double]$alt, [string]$cantos, [int]$larg, [double]$fonte) {
+    $f = Get-CjFundo $j $larg; $b = New-Object Windows.Controls.Border; $b.Height = $alt; $b.CornerRadius = $cantos; $b.Background = $f.B
+    $s = New-Object Windows.Controls.Border; $s.CornerRadius = $cantos; $s.Padding = '14,10'
+    $s.Background = New-Object Windows.Media.LinearGradientBrush ([Windows.Media.ColorConverter]::ConvertFromString('#00000000')), ([Windows.Media.ColorConverter]::ConvertFromString('#CC000000')), 90
+    $t = New-CjT ([string]$j.Nome) $fonte '#FFFFFF' 'Bold'; $t.Foreground = [Windows.Media.Brushes]::White; $t.TextTrimming = 'CharacterEllipsis'; $t.MaxHeight = $fonte * 2.8; $t.VerticalAlignment = 'Bottom'
+    $s.Child = $t; $b.Child = $s; @{ B = $b; S = $s; T = $t }
+}
+# ---------------------------------------------------------------- Lista de jogos
+function Set-CjVista([string]$v) { $script:CjVista = $v; $spCjLista.Visibility = if ($v -eq 'lista') { 'Visible' } else { 'Collapsed' }; $spCjJogo.Visibility = if ($v -eq 'jogo') { 'Visible' } else { 'Collapsed' } }
+function Show-Jogos {
+    $script:CjPronta = $true; $lista = @(Get-JogoLista | Where-Object { $_ })
+    if ($script:CjVista -eq 'jogo') { $script:CjSujo = $true; return }   # refaz a lista quando voltar para ela
+    $script:CjSujo = $false
+    $wpCjFontes.Children.Clear(); $fs = @('Todos') + @($lista | ForEach-Object { "$($_.Fonte)" } | Sort-Object -Unique); if ($fs -notcontains $script:CjFonte) { $script:CjFonte = 'Todos' }
+    foreach ($f in $fs) {
+        $b = New-CjBtn $(if ($f -eq 'Todos') { "Todos ($($lista.Count))" } else { $f }) $(if ($f -eq $script:CjFonte) { 'Ghost' } else { 'IconBtn' }) $f { param($s) $script:CjFonte = [string]$s.Tag; Show-Jogos }
+        $b.MinHeight = 30; $b.Padding = '13,4'; $b.FontFamily = $win.FontFamily; $b.FontSize = 13; if ($f -eq $script:CjFonte) { $b.FontWeight = 'SemiBold'; $b.Foreground = Brush $AccentHex; $b.BorderBrush = Brush $AccentHex } else { $b.Foreground = Brush '#B9B9C2' }
+        [void]$wpCjFontes.Children.Add($b)
+    }
+    $q = Get-SemAcento "$($tbCjBusca.Text)".Trim()
+    $vis = @($lista | Where-Object { ($script:CjFonte -eq 'Todos' -or "$($_.Fonte)" -eq $script:CjFonte) -and (-not $q -or (Get-SemAcento "$($_.Nome)").Contains($q)) })
+    $tJogosQtd.Text = if (-not $lista.Count) { 'Nenhum jogo encontrado. Use Adicionar jogo.' } elseif (-not $vis.Count) { 'Nenhum jogo com esse nome.' } else { '' }; $tJogosQtd.Visibility = if ($tJogosQtd.Text) { 'Visible' } else { 'Collapsed' }
+    $ugCjGrade.Children.Clear(); $pt = Get-CjPartidas; $script:CjGlob = $null
+    if ($vis.Count) { $g0 = Get-CjEstado $vis[0]; $script:CjGlob = @{}; foreach ($k in 'Dvr', 'Modo', 'Hags', 'HagsRec', 'HagsFg') { $script:CjGlob[$k] = $g0[$k] } }
+    foreach ($j in $vis) {
+        $exe = Get-PerfilExe $j; $m = Get-CjMes $pt $j.Id (Get-Date); $ult = $m.Ult; if ($j.Ultima -and (-not $ult -or [datetime]$j.Ultima -gt $ult)) { $ult = [datetime]$j.Ultima }
+        $fps = Get-CjFps $exe
+        $bd = New-Object Windows.Controls.Border; $bd.Style = $win.FindResource('Card'); $bd.Padding = '0'; $bd.Margin = '0,0,14,14'; $bd.Cursor = 'Hand'; $bd.Tag = $j.Id; $bd.VerticalAlignment = 'Top'
+        $sp = New-Object Windows.Controls.StackPanel; [void]$sp.Children.Add((New-CjCapa $j 118 '14,14,0,0' 480 17).B)
+        $in = New-Object Windows.Controls.StackPanel; $in.Margin = '14,10,14,12'
+        $t = New-CjT ($(if ($ult) { 'Jogado ' + (Format-CjDia $ult) } else { 'Ainda não jogado' }) + $(if ($fps.Count) { " · $($fps[0].Fps) FPS" } else { '' })) 12.5 '#9A9AA5'; $t.TextWrapping = 'NoWrap'; $t.TextTrimming = 'CharacterEllipsis'; [void]$in.Children.Add($t)
+        if ($exe) { $n = @((Get-CjAjustes $j) | Where-Object { $_.Muda }).Count; $selo = if ($n) { New-CjSelo "$n ajuste$(if ($n -gt 1) { 's' }) a fazer" 'aviso' } else { New-CjSelo 'tudo certo' 'ok' }
+            $bt = New-CjBtn 'Abrir' 'Ghost' $j.Id { param($s, $e) $e.Handled = $true; Select-Jogo ([string]$s.Tag) } }
+        else { $selo = New-CjSelo 'falta achar o .exe' 'neutro'; $bt = New-CjBtn 'Escolher .exe' 'Ghost' $j.Id { param($s, $e) $e.Handled = $true; Set-CjExe (Get-CjPorId ([string]$s.Tag)); Show-Jogos } }
+        $bt.MinHeight = 30; $bt.Padding = '12,3'; $d = New-CjLado $selo $bt; $d.Margin = '0,8,0,0'; [void]$in.Children.Add($d); [void]$sp.Children.Add($in); $bd.Child = $sp
+        $bd.Add_MouseLeftButtonUp({ param($s) Select-Jogo ([string]$s.Tag) }); [void]$ugCjGrade.Children.Add($bd)
+    }
+    $script:CjGlob = $null; Set-CjColunas
+}
+function Set-CjColunas { $w = $spCjLista.ActualWidth; if ($w -gt 0) { $c = [math]::Max(1, [math]::Floor($w / 245)); if ($ugCjGrade.Columns -ne $c) { $ugCjGrade.Columns = $c } } }
+function Get-CjPorId([string]$id) { @(Get-JogoLista | Where-Object { $_ -and $_.Id -eq $id })[0] }
+function Select-Jogo([string]$id) { $j = Get-CjPorId $id; if ($j) { $script:CjAba = 'Resumo'; Show-Jogo $j; $pOtimizar.ScrollToTop() } }
+function Set-CjExe($j) {
+    if (-not $j) { return }; $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Executável do jogo (*.exe)|*.exe'; if (Test-Path -LiteralPath "$($j.Dir)") { $d.InitialDirectory = $j.Dir }
+    if ($d.ShowDialog($win)) { Set-PerfilOpcao $j 'Exe' $d.FileName }
+}
+# ---------------------------------------------------------------- Página de um jogo
+function Show-Jogo($j) {
+    $script:JogoSel = $j; Set-CjVista 'jogo'; $exe = Get-PerfilExe $j; $script:CjLin = Get-CjAjustes $j
+    $spCjTopo.Children.Clear()
+    $bv = New-CjBtn '‹  Todos os jogos' 'Ghost' $null { Set-CjVista 'lista'; Show-Jogos }; $bv.HorizontalAlignment = 'Left'; $bv.MinHeight = 30; $bv.Padding = '12,3'; $bv.Margin = '0,0,0,10'; [void]$spCjTopo.Children.Add($bv)
+    $c = New-CjCapa $j 150 '14' 1200 25; $c.B.Margin = '0,0,12,12'; $c.S.Child = $null; $c.S.Padding = '18,14'
+    $bs = New-Object Windows.Controls.WrapPanel; $bs.VerticalAlignment = 'Bottom'
+    $b1 = New-CjBtn 'Abrir pasta' 'Ghost' $null { Start-Process explorer.exe "`"$($script:JogoSel.Dir)`"" }
+    $b2 = New-CjBtn 'Mais  ▾' 'Ghost' $null { param($s) Show-CjMais $s }
+    $b3 = New-CjBtn '▶  Jogar com Modo Partida' '' $null { Start-CjJogo }
+    foreach ($b in $b1, $b2) { $b.Margin = '0,0,8,0'; $b.Foreground = [Windows.Media.Brushes]::White; $b.Background = (New-Object Windows.Media.BrushConverter).ConvertFromString('#B3101626'); [void]$bs.Children.Add($b) }; [void]$bs.Children.Add($b3)
+    $tt = New-Object Windows.Controls.StackPanel; $tt.VerticalAlignment = 'Bottom'; $tt.Margin = '0,0,14,0'; [void]$tt.Children.Add($c.T)
+    $ti = New-CjT ("$($j.Fonte) · $($j.Dir)" + $(if ($exe) { " · $(Split-Path $exe -Leaf)" } else { '' })) 12; $ti.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString('#D5DEF2'); $ti.TextWrapping = 'NoWrap'; $ti.TextTrimming = 'CharacterEllipsis'; $ti.ToolTip = $j.Dir; [void]$tt.Children.Add($ti)
+    $c.S.Child = New-CjLado $tt $bs; [void]$spCjTopo.Children.Add($c.B)
+    $wp = New-Object Windows.Controls.StackPanel; $wp.Orientation = 'Horizontal'
+    foreach ($a in @('Resumo', 'Windows', $script:CjPlaca, 'Jogo')) {
+        $b = New-CjBtn $a $(if ($a -eq $script:CjAba) { '' } else { 'Ghost' }) $a { param($s) $script:CjAba = [string]$s.Tag; Show-Jogo $script:JogoSel }; $b.Margin = '0,0,8,0'; [void]$wp.Children.Add($b) }
+    $n = @($script:CjLin | Where-Object { $_.Muda }).Count
+    $bo = New-CjBtn $(if ($n) { "Otimizar ($n ajuste$(if ($n -gt 1) { 's' }))" } else { 'Tudo certo no Windows' }) '' $null { Show-CjOtimizar }; $bo.IsEnabled = $n -gt 0; $bo.Margin = '0,0,12,0'
+    $d = New-CjLado $wp $bo; $d.Margin = '0,0,0,12'; [void]$spCjTopo.Children.Add($d)
+    $spJogo.Children.Clear()
+    if (-not $exe) { $av = New-CjCartao; [void]$av.S.Children.Add((New-CjLado (New-CjT 'Ainda não sei qual é o .exe deste jogo. Abra o jogo uma vez que eu acho sozinho, ou escolha agora. Sem ele, alguns ajustes ficam travados.' 13 '#F5B83D') (New-CjBtn 'Escolher .exe' 'Ghost' $null { Set-CjExe $script:JogoSel; Show-Jogo (Get-CjPorId $script:JogoSel.Id) }))); [void]$spJogo.Children.Add($av.B) }
+    switch ($script:CjAba) { 'Windows' { Show-CjWindows $j } 'Jogo' { Show-CjJogoAba $j } 'Resumo' { Show-CjResumo $j $exe } default { Show-CjPlaca $j } }
+}
+function Start-CjJogo {
+    $j = $script:JogoSel; if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida
+    # abre pelo Explorer para o jogo não rodar como administrador só porque o ROdin roda
+    if ($j.Fonte -eq 'Steam' -and $j.AppId) { Start-Process "steam://rungameid/$($j.AppId)" } elseif ($e = Get-PerfilExe $j) { Start-Process explorer.exe "`"$e`"" } else { Log 'Escolha o .exe do jogo primeiro.' }
+}
+function Show-CjMais($bt) {
+    $m = New-Object Windows.Controls.ContextMenu; $j = $script:JogoSel
+    foreach ($o in @(@('Verificar os arquivos do jogo (Steam)', { Start-Process "steam://validate/$($script:JogoSel.AppId)"; Log "Pedi ao Steam para verificar os arquivos do $($script:JogoSel.Nome)." }, [bool]($j.Fonte -eq 'Steam' -and $j.AppId)),
+        @('Limpar o cache de shaders', { Clear-ShaderJogo $script:JogoSel }, $true), @('Trocar o .exe', { Set-CjExe $script:JogoSel; Show-Jogo (Get-CjPorId $script:JogoSel.Id) }, $true), @('Central Desfazer', { Show-CentralDesfazer; Show-Jogo $script:JogoSel }, $true))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.IsEnabled = $o[2]; $mi.Add_Click($o[1]); [void]$m.Items.Add($mi) }
+    $m.PlacementTarget = $bt; $m.Placement = 'Bottom'; $m.IsOpen = $true
+}
+function Get-CjDicas($j) {
+    $ck = if ($j.Nome -match 'Call of Duty|Warzone') { try { Get-CodChecklist } catch { $null } } else { $null }
+    $l = @(foreach ($fr in ((Get-Dicas $j.Nome) -split '(?<=\.)\s+' | Where-Object { $_.Trim() })) {
+        $ok = $null; if ($ck) { if ($fr -match 'DLSS') { $ok = [bool]$ck.Dlss } elseif ($fr -match 'Reflex') { $ok = [bool]$ck.Reflex } elseif ($fr -match 'Tela cheia') { $ok = [bool]$ck.Tela } }
+        @{ T = $fr.Trim(); Ok = $ok } })
+    @{ L = $l; Arq = $(if ($ck) { $ck.Arquivo } else { '' }) }
+}
+function Show-CjResumo($j, $exe) {
+    $fps = Get-CjFps $exe; $m = Get-CjMes (Get-CjPartidas) $j.Id (Get-Date); $di = Get-DiscoInfo $j.Dir
+    $ug = New-Object Windows.Controls.Primitives.UniformGrid; $ug.Columns = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 760) { 2 } else { 4 }
+    foreach ($q in @(
+        @('FPS da última partida', $(if ($fps.Count) { "$($fps[0].Fps)" } else { '—' }), $(if ($fps.Count) { 'medido ' + (Format-CjDia $fps[0].Quando) } else { 'grave uma partida para medir' })),
+        @('1% mais lentos', $(if ($fps.Count) { "$($fps[0].Low)" } else { '—' }), 'quanto mais perto do FPS, mais liso'),
+        @('Disco', "$($di.L):$(if ($di.Tipo) { " · $($di.Tipo)" })", $(if ($j.Tam) { "$(Fmt $j.Tam) do jogo" } else { "$(Fmt $di.Livre) livres" })),
+        @('Tempo jogado este mês', $(if ($m.N) { Format-CjMin $m.Min } else { '—' }), $(if ($m.N) { "$($m.N) partida$(if ($m.N -gt 1) { 's' })" } else { 'contado com o ROdin aberto' })))) {
+        $c = New-CjCartao; $c.B.Padding = '16,12'; [void]$c.S.Children.Add((New-CjT $q[0] 12.5 '#9A9AA5')); $v = New-CjT $q[1] 20 '#FFFFFF' 'SemiBold'; $v.Margin = '0,2,0,1'; [void]$c.S.Children.Add($v); [void]$c.S.Children.Add((New-CjT $q[2] 12 '#9A9AA5')); [void]$ug.Children.Add($c.B) }
+    [void]$spJogo.Children.Add($ug)
+    $mel = New-CjCartao; [void]$mel.S.Children.Add((New-CjT 'O que pode melhorar' 16 '#FFFFFF' 'SemiBold')); $n = 0
+    $itens = @($script:CjLin | Where-Object { $_.Muda } | ForEach-Object { @{ S = 'Windows'; T = "$($_.Nome): hoje $($_.Hoje.Substring(0, 1).ToLower() + $_.Hoje.Substring(1))"; A = 'Windows'; C = 'aviso' } }) + @((Get-CjDicas $j).L | Where-Object { $_.Ok -eq $false } | ForEach-Object { @{ S = 'Jogo'; T = $_.T; A = 'Jogo'; C = 'info' } })
+    foreach ($i in $itens) {
+        $b = New-CjBtn 'Ver' 'Ghost' $i.A { param($s) $script:CjAba = [string]$s.Tag; Show-Jogo $script:JogoSel }; $b.MinHeight = 28; $b.Padding = '12,2'; $b.Margin = '10,0,0,0'; $b.VerticalAlignment = 'Center'
+        $d0 = New-Object Windows.Controls.DockPanel; $s0 = New-CjSelo $i.S $i.C; $s0.Margin = '0,0,10,0'; $s0.MinWidth = 72; $s0.Child.HorizontalAlignment = 'Center'; [void]$d0.Children.Add($s0); $tx = New-CjT $i.T 13.5; $tx.VerticalAlignment = 'Center'; [void]$d0.Children.Add($tx)
+        $d = New-CjLado $d0 $b; $d.Margin = '0,9,0,0'; [void]$mel.S.Children.Add($d); $n++ }
+    if ($di.Tipo -and -not $di.Rapido -and $j.Tam) {
+        $nv = $null; foreach ($dv in @(Get-PSDrive -PSProvider FileSystem -EA SilentlyContinue)) { if ($dv.Name -ne $di.L -and $dv.Free -gt [double]$j.Tam * 1.1) { $x = Get-DiscoInfo "$($dv.Name):\"; if ($x.Rapido) { $nv = $x; break } } }
+        if ($nv) { $t = New-CjT "O jogo está no $($di.L): ($($di.Tipo)). No NVMe ($($nv.L):) os mapas carregam mais rápido, e há $(Fmt $nv.Livre) livres. Mova pela própria loja do jogo." 13 '#C8C8D0'; $t.Margin = '0,10,0,0'; [void]$mel.S.Children.Add($t); $n++ } }
+    if (-not $n) { $t = New-CjT 'Nada pendente: o Windows está pronto para este jogo.' 13.5 '#3DDC84'; $t.Margin = '0,8,0,0'; [void]$mel.S.Children.Add($t) }
+    [void]$spJogo.Children.Add($mel.B)
+    $h = New-CjCartao; [void]$h.S.Children.Add((New-CjT 'Últimas partidas medidas' 16 '#FFFFFF' 'SemiBold'))
+    if ($fps.Count) {
+        $u = @($fps | Select-Object -First 10); [array]::Reverse($u); $max = [double]($u | Measure-Object Fps -Maximum).Maximum
+        $g = New-Object Windows.Controls.StackPanel; $g.Orientation = 'Horizontal'; $g.Height = 128; $g.Margin = '0,8,0,0'
+        foreach ($x in $u) { $s = New-Object Windows.Controls.StackPanel; $s.Width = 62; $s.VerticalAlignment = 'Bottom'; $s.ToolTip = "$($x.Quando.ToString('dd/MM HH:mm')): $($x.Fps) FPS, 1% mais lentos $($x.Low)"
+            $a = New-CjT "$($x.Fps)" 12; $a.HorizontalAlignment = 'Center'; $r = New-Object Windows.Controls.Border; $r.Height = [math]::Max(4, 80 * $x.Fps / $max); $r.Margin = '7,2'; $r.CornerRadius = '5,5,0,0'; $r.Background = Brush $AccentHex; $e = New-CjT $x.Quando.ToString('dd/MM') 11 '#9A9AA5'; $e.HorizontalAlignment = 'Center'
+            foreach ($y in $a, $r, $e) { [void]$s.Children.Add($y) }; [void]$g.Children.Add($s) }
+        [void]$h.S.Children.Add($g)
+    } else { $b = New-CjBtn 'Abrir o Modo Partida' 'Ghost' $null { Go-Page 'pPartida' }; $t = New-CjT 'Ainda não há FPS medido neste jogo. No Modo Partida, ligue a gravação da sessão: o ROdin mede o FPS de verdade enquanto você joga.' 13 '#C8C8D0'; $t.Margin = '0,0,12,0'; $d = New-CjLado $t $b; $d.Margin = '0,8,0,0'; [void]$h.S.Children.Add($d) }
+    [void]$spJogo.Children.Add($h.B)
+}
+function New-CjTabela([string]$titulo, $linhas) {
+    $c = New-CjCartao; $c.B.Padding = '0,4'
+    $larg = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 800) { @('2.1*', '80', '100', '128', '86') } else { @('3*', '1.15*', '1.25*', '1.25*', '92') }
+    $nova = { param($v) $g = New-Object Windows.Controls.Grid; $g.Margin = $v; foreach ($w in $larg) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = [Windows.GridLengthConverter]::new().ConvertFromString($w); $g.ColumnDefinitions.Add($k) }; $g }
+    $g = & $nova '18,10,14,8'; $i = 0; foreach ($t in @($titulo, 'Hoje', 'Recomendado', 'Efeito')) { $x = New-CjT $t 12 '#9A9AA5' 'SemiBold'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g)
+    foreach ($l in @($linhas)) {
+        $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $g = & $nova '18,11,14,11'
+        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,12,0'; [void]$s.Children.Add((New-CjT $l.Nome 14 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT $l.Desc 12.5 '#9A9AA5')); [void]$g.Children.Add($s)
+        $h = New-CjT $l.Hoje 13.5; $r = New-CjT $(if ($l.Muda) { "→ $($l.Rec)" } elseif ($l.Cor -eq 'ok') { "✓ $($l.Rec)" } else { $l.Rec }) 13.5 $(if ($l.Muda) { $AccentHex } else { '#C8C8D0' }) 'SemiBold'; $e = New-CjSelo $l.Efeito $l.Cor
+        $tw = $l.Tipo -eq 'tweak'; $foi = -not $tw -or $script:Backup.ContainsKey($l.K)
+        $txt = if ($tw) { if ($l.Ligado) { 'Desfazer' } else { 'Aplicar' } } elseif ($l.K -eq 'Fso') { if ($l.Ligado) { 'Ligar' } else { 'Desligar' } } elseif ($l.Ligado) { 'Desligar' } else { 'Ligar' }
+        $b = New-CjBtn $txt 'Ghost' $l { param($s) Set-CjAjuste $script:JogoSel $s.Tag (-not $s.Tag.Ligado); Show-Jogo $script:JogoSel }; $b.MinHeight = 30; $b.Padding = '8,3'; $b.HorizontalAlignment = 'Stretch'
+        if ($l.Trava) { $b.IsEnabled = $false; $b.ToolTip = 'Precisa do .exe do jogo'; [Windows.Controls.ToolTipService]::SetShowOnDisabled($b, $true) }
+        elseif ($l.Efeito -eq 'sem efeito aqui' -and -not $l.Ligado) { $b.Visibility = 'Hidden' }
+        elseif ($tw -and $l.Ligado -and -not $foi) { $b.Visibility = 'Hidden' }   # já estava assim antes do ROdin: não há o que desfazer
+        $i = 1; foreach ($x in $h, $r, $e, $b) { $x.VerticalAlignment = 'Center'; [Windows.Controls.Grid]::SetColumn($x, $i++); [void]$g.Children.Add($x) }
+        $bd.Child = $g; [void]$c.S.Children.Add($bd)
+    }
+    $c.B
+}
+function Show-CjWindows($j) {
+    [void]$spJogo.Children.Add((New-CjTabela 'Só para este jogo' @($script:CjLin | Where-Object { $_.Tipo -eq 'perfil' })))
+    [void]$spJogo.Children.Add((New-CjTabela 'Vale para todos os jogos' @($script:CjLin | Where-Object { $_.Tipo -eq 'tweak' })))
+    $b = New-CjBtn $(if ($script:CjAvanc) { 'Avançado  ▴' } else { 'Avançado  ▾' }) 'Ghost' $null { $script:CjAvanc = -not $script:CjAvanc; Show-Jogo $script:JogoSel }; $b2 = New-CjBtn 'Mais ajustes em Sistema' 'Ghost' $null { Set-OtzTab 'Sistema' }; $b2.Margin = '8,0,0,0'
+    $w = New-Object Windows.Controls.StackPanel; $w.Orientation = 'Horizontal'; $w.Margin = '0,0,0,10'; [void]$w.Children.Add($b); [void]$w.Children.Add($b2); [void]$spJogo.Children.Add($w)
+    if ($script:CjAvanc) {
+        $c = New-CjCartao; $xa = Get-AvExcJogo "$($j.Id)"; $p = $script:Perfis[$j.Id]
+        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '0,0,14,0'; [void]$s.Children.Add((New-CjT 'Antivírus não verificar a pasta do jogo' 14 '#FFFFFF' 'SemiBold'))
+        [void]$s.Children.Add((New-CjT $(if ($xa) { "Pasta sem antivírus até $(([datetime]$xa.Ate).ToString('dd/MM/yyyy')). Depois o ROdin tira a exceção sozinho." } else { 'Não recomendado: não aumenta o FPS, só pode carregar um pouco mais rápido, e a pasta fica sem proteção.' }) 12.5 '#F5B83D'))
+        $sw = New-Object Windows.Controls.CheckBox; $sw.Style = $win.FindResource('Switch'); $sw.IsChecked = [bool]($p -and $p.Av); $sw.VerticalAlignment = 'Center'; $sw.Add_Click({ param($x) Set-PerfilOpcao $script:JogoSel 'Av' ([bool]$x.IsChecked); Show-Jogo $script:JogoSel })
+        [void]$c.S.Children.Add((New-CjLado $s $sw)); [void]$spJogo.Children.Add($c.B)
+    }
+}
+function Show-CjPlaca($j) {
+    $gpu = "$($script:HW.Gpu)"; $nv = $gpu -match 'NVIDIA|GeForce'; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT ($gpu -replace '^NVIDIA ', '') 17 '#FFFFFF' 'SemiBold'))
+    $st = $Sync.Stats; $dv = if ($nv) { Get-NvVersao "$($script:HW.GpuDrv)" } else { "$($script:HW.GpuDrv)" }
+    foreach ($q in @(@('Driver instalado', $(if ($dv) { $dv } else { '—' })), @('Memória de vídeo em uso agora', $(if ($st -and $st.VramTotal) { "$(Fmt $st.VramUsed) de $(Fmt $st.VramTotal)" } else { '—' })), @('Temperatura agora', $(if ($st -and $null -ne $st.GpuTemp) { "$($st.GpuTemp) °C" } else { '—' })), @('Consumo agora', $(if ($st -and $st.GpuWatts) { "$($st.GpuWatts) W" } else { '—' })))) {
+        $v = New-CjT $q[1] 14 '#FFFFFF' 'SemiBold'; $d = New-CjLado (New-CjT $q[0] 13.5 '#C8C8D0') $v; $d.Margin = '0,8,0,0'; [void]$c.S.Children.Add($d) }
+    $w = New-Object Windows.Controls.StackPanel; $w.Orientation = 'Horizontal'; $w.Margin = '0,14,0,0'
+    $app = "$env:ProgramFiles\NVIDIA Corporation\NVIDIA App\CEF\NVIDIA App.exe"; if ($nv -and (Test-Path -LiteralPath $app)) { $b = New-CjBtn 'Abrir o NVIDIA App' 'Ghost' $app { param($s) Start-Process explorer.exe "`"$($s.Tag)`"" }; $b.Margin = '0,0,8,0'; [void]$w.Children.Add($b) }
+    $b = New-CjBtn 'Ver drivers' 'Ghost' $null { Go-Page 'pDrivers' }; $b.Margin = '0,0,8,0'; [void]$w.Children.Add($b); [void]$w.Children.Add((New-CjBtn 'Atualizar números' 'Ghost' $null { Show-Jogo $script:JogoSel })); [void]$c.S.Children.Add($w); [void]$spJogo.Children.Add($c.B)
+    if ($nv) { $c = New-CjCartao; [void]$c.S.Children.Add((New-CjLado (New-CjT 'Ajustes da placa só para este jogo' 15 '#C8C8D0' 'SemiBold') (New-CjSelo 'em breve' 'neutro'))); $t = New-CjT 'Energia, V-Sync, limite de FPS, baixa latência e texturas, sempre por jogo e com Desfazer. Por enquanto, use o NVIDIA App.' 13 '#9A9AA5'; $t.Margin = '0,4,0,0'; [void]$c.S.Children.Add($t); [void]$spJogo.Children.Add($c.B) }
+}
+function Show-CjJogoAba($j) {
+    $d = Get-CjDicas $j; $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'O que mudar dentro do jogo' 17 '#FFFFFF' 'SemiBold'))
+    [void]$c.S.Children.Add((New-CjT $(if ($d.Arq) { "Lido do arquivo do próprio jogo ($($d.Arq)). O ROdin só lê, não altera nada." } else { 'Dicas para conferir no menu do jogo. O ROdin não lê a configuração deste jogo.' }) 13 '#9A9AA5'))
+    foreach ($i in $d.L) { $s = if ($i.Ok -eq $true) { New-CjSelo 'certo' 'ok' } elseif ($i.Ok -eq $false) { New-CjSelo 'mudar' 'aviso' } else { New-CjSelo 'conferir' 'neutro' }; $s.Margin = '0,0,12,0'; $s.MinWidth = 72; $s.Child.HorizontalAlignment = 'Center'; $s.VerticalAlignment = 'Top'
+        $l = New-Object Windows.Controls.DockPanel; $l.Margin = '0,11,0,0'; [void]$l.Children.Add($s); [void]$l.Children.Add((New-CjT $i.T 13.5)); [void]$c.S.Children.Add($l) }
+    $t = New-CjT 'O ROdin não altera arquivos nem a memória do jogo, para não acionar o anti-cheat.' 12.5 '#9A9AA5'; $t.Margin = '0,14,0,0'; [void]$c.S.Children.Add($t); [void]$spJogo.Children.Add($c.B)
+}
+# ---------------------------------------------------------------- Otimizar: mostra a lista antes de mudar
+function Show-CjOtimizar {
+    $l = @($script:CjLin | Where-Object { $_.Muda }); if (-not $l.Count) { return }
+    $j = New-JanelaRodin 640 "Otimizar $($script:JogoSel.Nome)" 'Nada mudou ainda. Desmarque o que não quiser.' $null; $script:CjOt = @{ J = $j; C = @() }
+    foreach ($x in $l) {
+        $d = New-Object Windows.Controls.DockPanel; $d.Margin = '0,0,0,12'
+        $se = New-CjSelo $(if ($x.Tipo -eq 'perfil') { 'só neste jogo' } else { 'todos os jogos' }) $(if ($x.Tipo -eq 'perfil') { 'info' } else { 'neutro' }); [Windows.Controls.DockPanel]::SetDock($se, 'Right'); [void]$d.Children.Add($se)
+        $k = New-Object Windows.Controls.CheckBox; $k.IsChecked = $true; $k.Tag = $x; $k.VerticalAlignment = 'Center'; $k.Add_Click({ Update-CjOtimizar }); $ek = $win.TryFindResource([Windows.Controls.CheckBox]); if ($ek) { $k.Style = $ek }; $k.Margin = '0'
+        $s = New-Object Windows.Controls.StackPanel; $s.Margin = '4,0,12,0'; [void]$s.Children.Add((New-CjT $x.Nome 14 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT ("$($x.Hoje) → $($x.Rec)" + $(if ($x.K -eq 'hags') { ' (vale depois de reiniciar o PC)' } else { '' })) 13 '#C8C8D0'))
+        $k.Content = $s; [void]$d.Children.Add($k); [void]$j.Corpo.Children.Add($d); $script:CjOt.C += $k
+    }
+    $bc = New-BotaoRodin 'Cancelar' 'ghost'; $bc.Add_Click({ $script:CjOt.J.W.Close() }); $ba = New-BotaoRodin 'Aplicar'; $script:CjOt.B = $ba
+    $ba.Add_Click({ $m = @($script:CjOt.C | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag }); $script:CjOt.J.W.Close(); foreach ($x in $m) { Set-CjAjuste $script:JogoSel $x $true }; Log "$($script:JogoSel.Nome): $($m.Count) ajuste(s) aplicado(s)."; Show-Jogo $script:JogoSel })
+    $s = New-Object Windows.Controls.StackPanel; $s.Orientation = 'Horizontal'; [void]$s.Children.Add($bc); [void]$s.Children.Add($ba); $t = New-CjT 'Dá para voltar tudo na Central Desfazer.' 12.5 '#9A9AA5'; $t.VerticalAlignment = 'Center'
+    $j.Rodape.Child = New-CjLado $t $s; Update-CjOtimizar; [void]$j.W.ShowDialog()
+}
+function Update-CjOtimizar { $n = @($script:CjOt.C | Where-Object { $_.IsChecked }).Count; $script:CjOt.B.Content = "Aplicar $n ajuste$(if ($n -ne 1) { 's' })"; $script:CjOt.B.IsEnabled = $n -gt 0 }
+
+$script:CjPlaca = if ("$($script:HW.Gpu)" -match 'NVIDIA|GeForce') { 'NVIDIA' } elseif ("$($script:HW.Gpu)" -match 'AMD|Radeon') { 'AMD' } else { 'Placa de vídeo' }
+$tbCjBusca.Add_TextChanged({ $tCjBusca.Visibility = if ($tbCjBusca.Text) { 'Collapsed' } else { 'Visible' }; if ($script:CjPronta) { Show-Jogos } })
+$spCjLista.Add_SizeChanged({ Set-CjColunas })

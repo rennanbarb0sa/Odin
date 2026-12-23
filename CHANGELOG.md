@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 1.2.29 (23/12/2026)
+
+- Otimizar virou Central de jogos: os jogos aparecem em cartões com capa, busca e filtro por loja
+- Cada jogo tem Resumo, Windows, placa de vídeo e Jogo, com o valor de hoje, o recomendado e o efeito de cada ajuste
+- Botão Otimizar: mostra a lista do que vai mudar antes de aplicar, e você desmarca o que não quiser
+- Tempo jogado no mês, contado a partir desta versão, e as últimas partidas com FPS medido
+- Os ajustes ligados em cada jogo aparecem na Central Desfazer
+- Corrigido: ligar um ajuste de um jogo podia apagar outra opção já marcada nele, como executar como administrador
+- Jogar com Modo Partida abre o jogo sem permissão de administrador
+
 ## 1.2.28 (23/12/2026)
 
 - Torrent dentro de Downloads: cole um link magnético ou escolha um arquivo .torrent, veja a lista de arquivos com tamanho e marque só o que quer baixar
