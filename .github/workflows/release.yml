@@ -168,6 +168,7 @@ jobs:
           & $iscc /Qp "/DMyAppVersion=${{ steps.v.outputs.ver }}" instalador\rodin-setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
 
+      # avisos do proprio Windows na maquina de teste (ex.: arquivo de paginacao) sao ignorados pelo teste
       - name: Instalar, atualizar, voltar de versao e desinstalar
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
