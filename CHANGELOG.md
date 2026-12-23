@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.28 (23/12/2026)
+
+- Torrent dentro de Downloads: cole um link magnético ou escolha um arquivo .torrent, veja a lista de arquivos com tamanho e marque só o que quer baixar
+- Mostra andamento, velocidade, quantas pessoas estão compartilhando e o tempo que falta; dá para pausar e continuar
+- Se fechar o ROdin no meio, o download continua de onde parou quando você voltar em Downloads
+- Limite de velocidade para baixar e para enviar, e opção de parar de compartilhar ao terminar
+- Quando o vídeo fica pronto, um clique leva para o Converter ou manda para a TV
+- O programa que baixa os torrents roda sem permissão de administrador, e programas escondidos no meio de vídeos aparecem em destaque e desmarcados
+
 ## 1.2.27 (23/12/2026)
 
 - Baixar vídeos agora se chama Downloads

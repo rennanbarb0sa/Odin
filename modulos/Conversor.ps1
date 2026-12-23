@@ -15,7 +15,7 @@ $script:CvMotores = [ordered]@{
     gs      = @{ Nome = 'Ghostscript'; Id = 'ArtifexSoftware.GhostScript';       Exe = 'gswin64c.exe'; Para = 'comprimir PDF e PDF para JPG' }
     ytdlp   = @{ Nome = 'yt-dlp';      Id = 'yt-dlp.yt-dlp';                     Exe = 'yt-dlp.exe';   Para = 'baixar vídeos' }
     tess    = @{ Nome = 'Tesseract';   Id = 'UB-Mannheim.TesseractOCR';          Exe = 'tesseract.exe'; Para = 'OCR (deixar PDF escaneado pesquisável)'; Opcional = $true }
-    aria2   = @{ Nome = 'aria2';       Id = 'aria2.aria2';                       Exe = 'aria2c.exe';   Para = 'Modo turbo (várias conexões por download)'; Opcional = $true }
+    aria2   = @{ Nome = 'aria2';       Id = 'aria2.aria2';                       Exe = 'aria2c.exe';   Para = 'Modo turbo (várias conexões por download) e torrents'; Opcional = $true }
 }
 
 # Tipos de arquivo: extensões aceitas, formatos de saída (o primeiro é o padrão) e o motor usado
@@ -584,10 +584,31 @@ $script:CvXaml = @'
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="btnDlModoUm" Content="Um link" Margin="0" MinHeight="30" Padding="14,4"/>
                 <Button x:Name="btnDlModoVarios" Content="Vários links" Margin="0" MinHeight="30" Padding="14,4"/>
+                <Button x:Name="btnDlModoTor" Content="Torrent" Margin="0" MinHeight="30" Padding="14,4"/>
               </StackPanel>
             </Border>
             <TextBlock x:Name="tDlModoDica" Style="{DynamicResource Sub}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/>
           </DockPanel>
+          <StackPanel x:Name="spDlTor" Visibility="Collapsed">
+            <DockPanel>
+              <Button x:Name="btnTorAdd" DockPanel.Dock="Right" Content="Adicionar" Margin="8,0,0,0" Padding="22,6"/>
+              <Button x:Name="btnTorArq" DockPanel.Dock="Right" Content="Escolher .torrent" Style="{DynamicResource Ghost}" Margin="8,0,0,0"/>
+              <Button x:Name="btnTorColar" DockPanel.Dock="Right" Content="Colar" Style="{DynamicResource Ghost}" Margin="8,0,0,0"/>
+              <TextBox x:Name="tbTor" VerticalContentAlignment="Center" MinHeight="34"/>
+            </DockPanel>
+            <TextBlock x:Name="tTorStatus" Foreground="#C5C5C5" TextWrapping="Wrap" Margin="0,8,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+            <WrapPanel Margin="0,8,0,0">
+              <TextBlock Text="Baixar até" Style="{DynamicResource Sub}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+              <ComboBox x:Name="cbTorDown" Width="120" VerticalAlignment="Center" Margin="0,0,18,8"/>
+              <TextBlock Text="Enviar até" Style="{DynamicResource Sub}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+              <ComboBox x:Name="cbTorUp" Width="120" VerticalAlignment="Center" Margin="0,0,18,8"/>
+              <CheckBox x:Name="chkTorParar" Content="Parar de compartilhar quando terminar" VerticalAlignment="Center" Margin="0,0,0,8" ToolTip="Desmarcado: continua enviando até devolver o mesmo tanto que baixou"/>
+            </WrapPanel>
+            <DockPanel>
+              <Button x:Name="btnTorPasta" DockPanel.Dock="Right" Content="Abrir a pasta" Style="{DynamicResource Ghost}" Margin="8,0,0,0"/>
+              <TextBlock x:Name="tTorPasta" Style="{DynamicResource Sub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+          </StackPanel>
           <StackPanel x:Name="spDlVarios" Visibility="Collapsed">
             <DockPanel Margin="0,0,0,8">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -619,7 +640,7 @@ $script:CvXaml = @'
             <TextBox x:Name="tbDlUrl" VerticalContentAlignment="Center" MinHeight="34"/>
           </DockPanel>
           <WrapPanel x:Name="wpDlPre" Margin="0,8,0,0"/>
-          <Expander Header="Opções avançadas (login do navegador, modo turbo)" Margin="0,10,0,0" Foreground="#C5C5C5">
+          <Expander x:Name="exDlAv" Header="Opções avançadas (login do navegador, modo turbo)" Margin="0,10,0,0" Foreground="#C5C5C5">
           <StackPanel>
           <WrapPanel Margin="0,6,0,0">
             <CheckBox x:Name="cbDlCookies" Content="Usar o login do navegador" VerticalAlignment="Center"/>
@@ -690,6 +711,13 @@ $script:CvXaml = @'
           </StackPanel>
         </Grid>
       </Border>
+      <StackPanel x:Name="spTor" Visibility="Collapsed">
+        <TextBlock Margin="0,6,12,8"><Run Text="Torrents" FontSize="16" FontWeight="SemiBold"/><Run x:Name="rTorResumo" Text="" Foreground="#9A9AA5" FontSize="12"/></TextBlock>
+        <TextBlock x:Name="tTorVazio" Text="Nenhum torrent ainda." Style="{DynamicResource Sub}" Margin="0,0,0,12"/>
+        <StackPanel x:Name="spTorFila"/>
+        <TextBlock Text="Os outros participantes do torrent veem o seu endereço de internet (IP). Baixe só conteúdo livre ou que você tem direito de baixar: filmes, músicas e programas protegidos sem autorização são ilegais." Style="{DynamicResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,8,12,0"/>
+      </StackPanel>
+      <StackPanel x:Name="spDlVideos">
       <DockPanel Margin="0,6,12,8">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button x:Name="btnDlPausar" Content="Pausar fila" Style="{DynamicResource Ghost}" Margin="0,0,8,0"/>
@@ -701,6 +729,7 @@ $script:CvXaml = @'
       <TextBlock x:Name="tDlVazio" Text="Nenhum download ainda." Style="{DynamicResource Sub}" Margin="0,0,0,12"/>
       <StackPanel x:Name="spDlFila"/>
       <TextBlock Text="Baixe só vídeos seus ou que você tem permissão para salvar. Os termos do YouTube e de outras redes não permitem baixar conteúdo de terceiros." Style="{DynamicResource Sub}" FontSize="12" Margin="0,8,12,0"/>
+      </StackPanel>
     </StackPanel>
   </StackPanel>
 </ScrollViewer>
@@ -744,7 +773,7 @@ function Show-CvArquivo([string]$p) {
     if (Test-Path -LiteralPath $p -PathType Leaf) { Start-Process explorer.exe "/select,`"$p`"" }
     elseif (Test-Path -LiteralPath $p) { Start-Process explorer.exe "`"$p`"" }
 }
-function Set-CvPastaLabels { $tCvPasta.Text = $script:CvCfg.PastaConv; $tDlPasta.Text = $script:CvCfg.PastaDl }
+function Set-CvPastaLabels { $tCvPasta.Text = $script:CvCfg.PastaConv; $tDlPasta.Text = $script:CvCfg.PastaDl; $tTorPasta.Text = "Salvar em: $(Get-TorPasta)" }
 
 # ---------------------------------------------------------------- Motores
 $script:CvOficiais = @('ffmpeg', 'ytdlp', 'aria2')   # baixados e conferidos pelo ROdin; os outros têm instalador próprio (vão para Arquivos de Programas)
@@ -837,7 +866,8 @@ function Set-CvTab([string]$t) {
     $script:CvTab = $t
     try { Show-CvMotores } catch {}
     if ($t -eq 'dl') { try { $cl = ([Windows.Clipboard]::GetText()).Trim()
-        if ($cl -match '^https?://\S+$' -and $cl -ne $script:DlUltimoLink -and $cl -ne $tbDlUrl.Text.Trim()) { $tDlClip.Text = "Link copiado: $cl"; $btnDlClipBaixar.Tag = $cl; $bdDlClip.Visibility = 'Visible' } else { $bdDlClip.Visibility = 'Collapsed' } } catch {} }
+        if ($cl -match '^(?i)magnet:\?' -and $cl -ne $script:DlUltimoLink) { $mg = Get-TorMagnet $cl; if ($mg) { $tDlClip.Text = "Torrent copiado: $($mg.Nome)"; $btnDlClipBaixar.Tag = $cl; $bdDlClip.Visibility = 'Visible' } }
+        elseif ($cl -match '^https?://\S+$' -and $cl -ne $script:DlUltimoLink -and $cl -ne $tbDlUrl.Text.Trim()) { $tDlClip.Text = "Link copiado: $cl"; $btnDlClipBaixar.Tag = $cl; $bdDlClip.Visibility = 'Visible' } else { $bdDlClip.Visibility = 'Collapsed' } } catch {} }
     $spCvConv.Visibility = if ($t -eq 'conv') { 'Visible' } else { 'Collapsed' }
     $spCvPdf.Visibility  = if ($t -eq 'pdf')  { 'Visible' } else { 'Collapsed' }
     $spCvDl.Visibility   = if ($t -eq 'dl')   { 'Visible' } else { 'Collapsed' }
@@ -849,9 +879,10 @@ function Set-CvTab([string]$t) {
     $tCvSub.Text = switch ($t) {
         'conv' { 'Vídeo, áudio, imagem e documentos. Tudo é processado no seu PC, offline e sem limite de tamanho.' }
         'pdf'  { 'Ferramentas de PDF que funcionam sem internet. Seus arquivos não saem do PC.' }
-        'dl'   { 'Cole o link de um vídeo do YouTube, Instagram, Facebook, TikTok e centenas de outros sites.' }
+        'dl'   { 'Vídeos do YouTube, Instagram, Facebook, TikTok e centenas de outros sites, e torrents.' }
     }
     if ($t -eq 'dl') {
+        try { Open-TorAba } catch {}
         try { $c = ([Windows.Clipboard]::GetText()).Trim() } catch { $c = '' }
         if ($c -match '^https?://\S+$' -and $c -ne $script:DlUltimoLink -and -not $tbDlUrl.Text.Trim() -and $script:CvT.ytdlp) {
             $script:DlUltimoLink = $c; $tbDlUrl.Text = $c; Start-DlAnalise
@@ -1309,6 +1340,7 @@ function Update-DlTurbo {
 }
 function Start-DlAnalise {
     $u = $tbDlUrl.Text.Trim(); $script:DlUltimoLink = $u
+    if (Get-TorMagnet $u) { $tbDlUrl.Text = ''; Set-DlModo 'torrent'; Add-Torrent $u; return }
     if ($u -notmatch '^https?://') { $tDlStatus.Text = 'Cole um link que comece com http:// ou https://'; return }
     if (-not (Need-CvMotor @('ytdlp', 'ffmpeg'))) { return }
     $tDlStatus.Text = 'Analisando o link...'; $btnDlAnalisar.IsEnabled = $false; $bdDlInfo.Visibility = 'Collapsed'
@@ -1388,15 +1420,18 @@ function Update-DlLinksInfo {
 }
 function Set-DlModo([string]$m) {
     $script:DlModo = $m
+    $tor = $m -eq 'torrent'
     $spDlVarios.Visibility = if ($m -eq 'varios') { 'Visible' } else { 'Collapsed' }
-    $dpDlUm.Visibility = if ($m -eq 'varios') { 'Collapsed' } else { 'Visible' }
-    if ($m -eq 'varios') { $bdDlInfo.Visibility = 'Collapsed' } elseif ($script:DlInfo) { $bdDlInfo.Visibility = 'Visible' }
+    $dpDlUm.Visibility = if ($m -eq 'um') { 'Visible' } else { 'Collapsed' }
+    foreach ($x in $spDlTor, $spTor) { $x.Visibility = if ($tor) { 'Visible' } else { 'Collapsed' } }
+    foreach ($x in $exDlAv, $wpDlPre, $tDlStatus, $spDlVideos) { $x.Visibility = if ($tor) { 'Collapsed' } else { 'Visible' } }
+    if ($m -ne 'um') { $bdDlInfo.Visibility = 'Collapsed' } elseif ($script:DlInfo) { $bdDlInfo.Visibility = 'Visible' }
     if ($m -ne 'varios') { $bdDlPlaylist.Visibility = 'Collapsed' } else { Update-DlLinksInfo }
-    foreach ($p in @(@($btnDlModoUm, 'um'), @($btnDlModoVarios, 'varios'))) {
+    foreach ($p in @(@($btnDlModoUm, 'um'), @($btnDlModoVarios, 'varios'), @($btnDlModoTor, 'torrent'))) {
         if ($p[1] -eq $m) { $p[0].Style = $script:CvWin.FindResource('Ghost'); $p[0].FontWeight = 'SemiBold' }
         else { $p[0].Style = $script:CvWin.FindResource('IconBtn'); $p[0].FontFamily = $script:CvWin.FontFamily; $p[0].FontSize = 13; $p[0].Foreground = Brush '#B9B9C2'; $p[0].FontWeight = 'Normal' }
     }
-    $tDlModoDica.Text = if ($m -eq 'varios') { 'Cole um link por linha e baixe tudo de uma vez.' } else { 'Cole o link de um vídeo.' }
+    $tDlModoDica.Text = if ($tor) { 'Cole um link magnético ou escolha um arquivo .torrent.' } elseif ($m -eq 'varios') { 'Cole um link por linha e baixe tudo de uma vez.' } else { 'Cole o link de um vídeo.' }
 }
 function Build-DlFmtTodos {
     $wpDlFmtTodos.Children.Clear()
@@ -1734,7 +1769,7 @@ function Init-Conversor {
     $cbCvCarroRes.SelectedIndex = $cbDlCarroRes.SelectedIndex
     $cbDlCarroRes.Add_SelectionChanged({ $script:CvCfg.DlCarroH = if ($cbDlCarroRes.SelectedIndex -eq 1) { 480 } else { 720 }; Save-CvCfg; if ($cbCvCarroRes.SelectedIndex -ne $cbDlCarroRes.SelectedIndex) { $cbCvCarroRes.SelectedIndex = $cbDlCarroRes.SelectedIndex } })
     $cbCvCarroRes.Add_SelectionChanged({ if ($cbDlCarroRes.SelectedIndex -ne $cbCvCarroRes.SelectedIndex) { $cbDlCarroRes.SelectedIndex = $cbCvCarroRes.SelectedIndex } })
-    $btnDlModoUm.Add_Click({ Set-DlModo 'um' }); $btnDlModoVarios.Add_Click({ Set-DlModo 'varios' })
+    $btnDlModoUm.Add_Click({ Set-DlModo 'um' }); $btnDlModoVarios.Add_Click({ Set-DlModo 'varios' }); $btnDlModoTor.Add_Click({ Set-DlModo 'torrent' })
     $tbDlLinks.Add_TextChanged({ Update-DlLinksInfo })
     $btnDlColarVarios.Add_Click({ try { $t = ([Windows.Clipboard]::GetText()).Trim(); if ($t) { $tbDlLinks.Text = ($tbDlLinks.Text.TrimEnd() + "`r`n" + $t).Trim() } } catch {} })
     $btnDlAbrirLista.Add_Click({ $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Lista de links|*.txt|Todos os arquivos|*.*'
@@ -1804,6 +1839,7 @@ function Init-Conversor {
         if ($fe -is [Windows.Controls.TextBox] -or $fe -is [Windows.Controls.PasswordBox]) { return }
         if (Paste-CvArquivos) { $e.Handled = $true } })
 
+    Init-Torrent
     Set-CvPastaLabels
     Set-CvTab 'conv'
     Update-CvFila

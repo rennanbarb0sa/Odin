@@ -74,6 +74,7 @@ Algumas funções precisam da internet. Como em qualquer site, o serviço acessa
 | `github.com`, `dl.google.com`, `install.speedtest.net` | Baixar os programas auxiliares da tabela abaixo |
 | winget e Windows Update | Instalar e atualizar programas e drivers |
 | Site do vídeo que você colar | Baixar vídeos. Os cookies do navegador só são usados se você ligar essa opção |
+| Outros participantes do torrent, trackers do torrent e `router.bittorrent.com` | Baixar por torrent. Todos os participantes veem o seu endereço IP. Um torrent que ficou pela metade continua quando você abre Downloads |
 | Sites dos fabricantes e Google | Abrem no navegador quando você clica em um link ou em pesquisar |
 
 O ROdin também conversa com aparelhos da **sua rede local** (celular e TV pelo ADB, porta 5555 e a da Depuração por Wi-Fi).
@@ -96,7 +97,7 @@ Não vêm dentro do ROdin: são baixados só quando você precisa. Cada um tem o
 | [FFmpeg](https://ffmpeg.org) ([compilação BtbN](https://github.com/BtbN/FFmpeg-Builds)) | Vídeo, áudio e gravação de tela | GPL |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Baixar vídeos | Unlicense |
 | [Deno](https://github.com/denoland/deno) | Usado pelo yt-dlp | MIT |
-| [aria2](https://github.com/aria2/aria2) | Modo turbo dos downloads | GPL-2.0 |
+| [aria2](https://github.com/aria2/aria2) | Modo turbo dos downloads e torrents (roda sem administrador) | GPL-2.0 |
 | [Android platform-tools (ADB)](https://developer.android.com/tools/releases/platform-tools) | Celular e TV | Termos do Android SDK, do Google |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | Ver a tela do celular | Apache-2.0 |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) | Medir o FPS | MIT |

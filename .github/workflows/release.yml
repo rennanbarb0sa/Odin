@@ -108,6 +108,11 @@ jobs:
         shell: powershell
         run: .\testes\erros.ps1
 
+      - name: Conferir o torrent (motor sem administrador, retomada e escolha de arquivos)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\torrent.ps1
+
       - name: Compilar o ROdin.exe
         if: steps.v.outputs.publicar == 'true'
         shell: pwsh

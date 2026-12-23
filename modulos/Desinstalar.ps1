@@ -22,11 +22,13 @@ foreach ($p in $perfis) {
         $a = Join-Path $p "$s\ROdin.lnk"; if (Test-Path -LiteralPath $a) { $t = $sh.CreateShortcut($a); if ("$($t.TargetPath) $($t.Arguments)" -match 'Odin\.ps1|ROdin\.exe') { Remove-Item -LiteralPath $a -Force; L "atalho: $a" } } }
     if ($Tudo) { $c = Join-Path $p 'AppData\Roaming\Odin'
         foreach ($f in 'conversor.json', 'gravar.json', 'perifericos.json', 'overlay.json', 'overlay-aviso.txt') { Remove-Item -LiteralPath (Join-Path $c $f) -Force }
-        if ((Test-Path -LiteralPath $c) -and -not (Get-ChildItem -LiteralPath $c -Force)) { Remove-Item -LiteralPath $c -Force } }
+        if ((Test-Path -LiteralPath $c) -and -not (Get-ChildItem -LiteralPath $c -Force)) { Remove-Item -LiteralPath $c -Force }
+        $m = Join-Path $p 'AppData\Local\ROdin'; Remove-Item -LiteralPath (Join-Path $m 'torrent\dht.dat') -Force   # apoio do torrent
+        foreach ($c in "$m\torrent", $m) { if ((Test-Path -LiteralPath $c) -and -not (Get-ChildItem -LiteralPath $c -Force)) { Remove-Item -LiteralPath $c -Force } } }
 }
 if ($Tudo -and (Test-Path -LiteralPath $dados)) {
     # só o que o ROdin cria: uma pasta de outra origem ali dentro não é apagada
-    Get-ChildItem -LiteralPath $dados -Force | Where-Object { -not $_.PSIsContainer -or $_.Name -match '^(cs|icones|motores|sessoes|versao-anterior|atualizar|platform-tools|config-antiga-.*)$' } | Remove-Item -Recurse -Force
+    Get-ChildItem -LiteralPath $dados -Force | Where-Object { -not $_.PSIsContainer -or $_.Name -match '^(cs|icones|motores|sessoes|versao-anterior|atualizar|torrents|platform-tools|config-antiga-.*)$' } | Remove-Item -Recurse -Force
     if (Get-ChildItem -LiteralPath $dados -Force) { L "ficou em $dados`: $((Get-ChildItem -LiteralPath $dados -Force | ForEach-Object { $_.Name }) -join ', ')" } else { Remove-Item -LiteralPath $dados -Force; L 'dados apagados' }
 }
 L "fim (tudo=$([bool]$Tudo))"; exit 0

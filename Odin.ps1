@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.27'
+$OdinVersion = '1.2.28'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -280,6 +280,7 @@ Set-Splash 'Carregando os módulos...' 12
 foreach ($velho in @('Conversor.ps1', 'Iniciar Conversor.bat')) { try { $pv = Join-Path $OdinDir $velho; if (Test-Path -LiteralPath $pv) { Remove-Item -LiteralPath $pv -Force -EA Stop } } catch {} }
 . (Join-Path $OdinDir 'modulos\OverlayControle.ps1')
 . (Join-Path $OdinDir 'modulos\OverlayAjustes.ps1')
+. (Join-Path $OdinDir 'modulos\Torrent.ps1')
 . (Join-Path $OdinDir 'modulos\Conversor.ps1')
 . (Join-Path $OdinDir 'modulos\GravarTela.ps1')
 . (Join-Path $OdinDir 'modulos\Perifericos.ps1')
@@ -776,7 +777,7 @@ $script:MotoresOficiais = [ordered]@{
     ffmpeg     = @{ Nome = 'FFmpeg'; Para = 'Vídeo, áudio e gravar tela'; Repo = 'BtbN/FFmpeg-Builds'; Arq = '^ffmpeg-master-latest-win64-gpl-shared\.zip$'; Pasta = 'ffmpeg'; Exe = 'ffmpeg.exe' }
     ytdlp      = @{ Nome = 'yt-dlp'; Para = 'Baixar vídeos'; Repo = 'yt-dlp/yt-dlp'; Arq = '^yt-dlp\.exe$'; Pasta = 'yt-dlp'; Exe = 'yt-dlp.exe'
         Junto = @{ Nome = 'Deno (usado pelo yt-dlp)'; Repo = 'denoland/deno'; Arq = '^deno-x86_64-pc-windows-msvc\.zip$'; Exe = 'deno.exe' } }
-    aria2      = @{ Nome = 'aria2'; Para = 'Modo turbo dos downloads'; Url = 'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip'; Sha = '67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288'; Pasta = 'aria2'; Exe = 'aria2c.exe' }
+    aria2      = @{ Nome = 'aria2'; Para = 'Modo turbo dos downloads e torrents'; Url = 'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip'; Sha = '67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288'; Pasta = 'aria2'; Exe = 'aria2c.exe' }
     adb        = @{ Nome = 'ADB'; Para = 'Celular e TV Android'; Google = 'platform-tools'; Assin = 'Google LLC'; Pasta = 'platform-tools'; Exe = 'adb.exe' }
     scrcpy     = @{ Nome = 'scrcpy'; Para = 'Ver a tela do celular'; Repo = 'Genymobile/scrcpy'; Arq = '^scrcpy-win64-v[\d\.]+\.zip$'; Pasta = 'scrcpy'; Exe = 'scrcpy.exe' }
     presentmon = @{ Nome = 'PresentMon'; Para = 'Medir o FPS'; Repo = 'GameTechDev/PresentMon'; Arq = '^PresentMon-[\d\.]+-x64\.exe$'; Assin = 'Intel Corporation'; Pasta = 'presentmon'; Exe = 'PresentMon*.exe' }
@@ -8110,6 +8111,18 @@ $btnTvDesconectar.Add_Click({
     $Sync.TvSerial = $null; $script:TvInfo = $null; $tTvStatus.Text = 'Desconectada'; $tTvStatus.Foreground = Brush '#9A9AA5'; try { Update-TvDevCard } catch {}; Show-TvUsadas
 })
 $btnTvApk3.Add_Click({ $f = Pick-Apk; if ($f) { Install-Apk 'Tv' $f } })
+function Send-TvArquivos($Arqs) {
+    $outros = @($Arqs); if (-not $outros.Count -or -not (Need-Tv)) { return }
+    Start-Task 'Transmitir para a TV' {
+        foreach ($f in @($Arg.F)) {
+            $n = [IO.Path]::GetFileName($f); $dest = "/sdcard/Download/$n"
+            Log "Enviando $n para a TV..."; A push "$f" "$dest" | Out-Null
+            $mime = switch -Regex ([IO.Path]::GetExtension($f).ToLower()) { '^\.(mp4|mkv|avi|mov|webm|m4v)$' { 'video/*'; break } '^\.(jpg|jpeg|png|gif|webp|bmp)$' { 'image/*'; break } '^\.(mp3|m4a|flac|wav|ogg|aac)$' { 'audio/*'; break } default { '*/*' } }
+            A shell "am start -a android.intent.action.VIEW -d 'file://$($dest -replace "'", '')' -t '$mime'" | Out-Null
+        }
+        Log 'Pronto: o arquivo está na pasta Download da TV. Se não abrir sozinho, abra pelo app de arquivos ou pelo VLC da TV.'
+    } @{ F = $outros } $Sync.TvSerial
+}
 # Transmitir: manda o arquivo para a pasta Download da TV e pede para a TV abrir (APK vai para a instalação)
 $btnTvTransmitir.Add_Click({
     if (-not (Need-Tv)) { return }
@@ -8118,17 +8131,7 @@ $btnTvTransmitir.Add_Click({
     if (-not $dlg.ShowDialog($win)) { return }
     $apks = @($dlg.FileNames | Where-Object { $_ -like '*.apk' }); $outros = @($dlg.FileNames | Where-Object { $_ -notlike '*.apk' })
     if ($apks.Count) { Install-Apk 'Tv' $apks }
-    if ($outros.Count) {
-        Start-Task 'Transmitir para a TV' {
-            foreach ($f in @($Arg.F)) {
-                $n = [IO.Path]::GetFileName($f); $dest = "/sdcard/Download/$n"
-                Log "Enviando $n para a TV..."; A push "$f" "$dest" | Out-Null
-                $mime = switch -Regex ([IO.Path]::GetExtension($f).ToLower()) { '^\.(mp4|mkv|avi|mov|webm|m4v)$' { 'video/*'; break } '^\.(jpg|jpeg|png|gif|webp|bmp)$' { 'image/*'; break } '^\.(mp3|m4a|flac|wav|ogg|aac)$' { 'audio/*'; break } default { '*/*' } }
-                A shell "am start -a android.intent.action.VIEW -d 'file://$($dest -replace "'", '')' -t '$mime'" | Out-Null
-            }
-            Log 'Pronto: o arquivo está na pasta Download da TV. Se não abrir sozinho, abra pelo app de arquivos ou pelo VLC da TV.'
-        } @{ F = $outros } $Sync.TvSerial
-    }
+    if ($outros.Count) { Send-TvArquivos $outros }
 })
 $btnTvEnviarArq.Add_Click({ Invoke-Clique $btnTvTransmitir })
 # Enviar texto/link: link abre no navegador da TV; texto comum é digitado na TV
@@ -13762,6 +13765,7 @@ $win.Add_Closing({
     if ($script:Portatil) { Get-ChildItem -LiteralPath $env:TEMP -Filter 'odin-*' -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }
     if ($script:Partida) { Stop-Partida }; if ($script:Rec) { Stop-Rec }; if ($script:Ov) { $script:Ov.Close() }
     $Sync.Run = $false; $timer.Stop()
+    try { Stop-TorMotor } catch {}
     try { Save-Energia } catch {}
     try { Add-ErrosMudos @(Get-ErrosMudos $Error.ToArray() ''); Save-ErrosMudos } catch {}
     if ($Sync.Adb) { try { & $Sync.Adb kill-server 2>&1 | Out-Null } catch {} }
