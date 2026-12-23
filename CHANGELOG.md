@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.34 (23/12/2026)
+
+- Configurar o MW4 por dentro, na Central de jogos: sombras, texturas, DLSS, Reflex e as outras opções de vídeo, com Desempenho, Equilibrado, Qualidade ou uma por uma
+- Só mostra as escolhas que o próprio jogo diz aceitar, só aplica com o jogo fechado, confere depois de gravar e tem Desfazer
+- Corrigido: as dicas do Call of Duty não achavam as opções quando o jogo guarda em outra pasta
+
 ## 1.2.33 (23/12/2026)
 
 - Configurar o Dota 2 por dentro, na Central de jogos: as opções de vídeo do menu do jogo, com Desempenho, Equilibrado, Qualidade ou uma por uma

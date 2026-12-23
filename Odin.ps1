@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.33'
+$OdinVersion = '1.2.34'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5715,12 +5715,12 @@ function Get-DiscoInfo([string]$path) {
 }
 function Get-CodChecklist {
     $res = @{}
-    $pastas = @("$([Environment]::GetFolderPath('MyDocuments'))\Call of Duty\players", "$env:USERPROFILE\Documents\Call of Duty\players")
-    $f = $null; foreach ($p in $pastas) { if (Test-Path -LiteralPath $p) { $f = Get-ChildItem -LiteralPath $p -Filter 's.1.0.cod*.txt' -EA SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($f) { break } } }
+    $pastas = @("$env:LOCALAPPDATA\Activision\Call of Duty\players", "$([Environment]::GetFolderPath('MyDocuments'))\Call of Duty\players", "$env:USERPROFILE\Documents\Call of Duty\players")
+    $f = $null; foreach ($p in $pastas) { if (Test-Path -LiteralPath $p) { $f = Get-ChildItem -LiteralPath $p -Filter 's.1.0.cod*.txt' -EA SilentlyContinue | Where-Object { $_.Name -match '\.txt$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($f) { break } } }
     if (-not $f) { return $null }
     $txt = Get-Content -LiteralPath $f.FullName -Raw -EA SilentlyContinue
-    $res.Dlss = $txt -match '(?im)^\s*\w*DLSS\w*\s*@?\d*\s*=\s*"?(Quality|Qualidade|2)\b'
-    $res.Reflex = $txt -match '(?im)^\s*\w*Reflex\w*\s*@?\d*\s*=\s*"?(Enabled.?Boost|On.?Boost|Boost|2)\b'
+    $res.Dlss = $txt -match '(?im)^\s*(DLSSPerfMode\w*@\d+[;\d]*\s*=\s*Maximum Quality|\w*DLSS\w*\s*@?\d*\s*=\s*"?(Quality|Qualidade|2))\b'
+    $res.Reflex = $txt -match '(?im)^\s*\w*Reflex\w*\s*@?\d*[;\d]*\s*=\s*"?(Enabled \+ boost|Enabled.?Boost|On.?Boost|Boost|2)\b'
     $res.Tela = $txt -match '(?im)^\s*\w*(DisplayMode|WindowMode|Fullscreen)\w*\s*@?\d*\s*=\s*"?(Fullscreen|Exclusive|0)\b'
     $res.Arquivo = $f.Name; $res
 }

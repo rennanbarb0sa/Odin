@@ -1,6 +1,6 @@
 ﻿# ROdin - configurar o jogo por dentro: lê e muda o arquivo de opções que o próprio menu do jogo grava.
 # Só com o jogo fechado, só as opções conhecidas, com cópia, conferência depois de gravar e Desfazer. Não toca na memória nem nos programas do jogo.
-# Cada jogo tem uma ficha (Get-CgFicha*). Dota 2 na 1.2.33.
+# Cada jogo tem uma ficha (Get-CgFicha*). Dota 2 na 1.2.33, MW4 na 1.2.34.
 
 # >>> config-jogo
 # Os arquivos são lidos e gravados byte a byte (Latin-1), para não mudar acentos, codificação nem fim de linha
@@ -11,6 +11,22 @@ function Set-CgVdf([string]$T, [string]$K, [string]$V) {
     $rx = New-Object regex ('(?m)^(\s*"' + [regex]::Escape($K) + '"[ \t]+")([^"\r\n]*)(")'); if ($rx.Matches($T).Count -ne 1) { throw "não achei a opção $K no arquivo do jogo" }
     $rx.Replace($T, { param($m) $m.Groups[1].Value + $V + $m.Groups[3].Value }, 1)
 }
+# Call of Duty: Chave@0;123;456 = valor // one of a, b   ou   // 30 to 300. O próprio arquivo diz o que aceita, e o ROdin não grava fora disso.
+$script:CgRxCod = '(?m)^({0}(?:;\d+)*[ \t]*=[ \t]*)([^\r\n]*?)([ \t]*(?://[^\r\n]*)?\r?)$'
+function Get-CgCodLinha([string]$T, [string]$K) { $m = [regex]::Matches($T, ($script:CgRxCod -f [regex]::Escape($K))); if ($m.Count -eq 1) { $m[0] } else { $null } }
+function Get-CgCod([string]$T, [string]$K) { $m = Get-CgCodLinha $T $K; if ($m) { $m.Groups[2].Value } else { $null } }
+function Test-CgCodVal([string]$Nota, [string]$V) {
+    if ($Nota -match '//\s*one of (.+?)\s*$') { return @($Matches[1] -split ',\s*') -ccontains $V }
+    if ($Nota -match '//\s*(-?[\d.]+) to (-?[\d.]+)\s*$') { $ic = [Globalization.CultureInfo]::InvariantCulture; $a = [double]::Parse($Matches[1], $ic); $b = [double]::Parse($Matches[2], $ic); $n = 0.0; return ([double]::TryParse($V, 'Float', $ic, [ref]$n) -and $n -ge $a -and $n -le $b) }
+    $null
+}
+function Set-CgCod([string]$T, [string]$K, [string]$V) {
+    $m = Get-CgCodLinha $T $K; if (-not $m) { throw "não achei a opção $K no arquivo do jogo" }
+    $o = Test-CgCodVal $m.Groups[3].Value $V; if ($o -eq $false) { throw "o jogo não aceita '$V' em $K" }; if ($null -eq $o -and $m.Groups[2].Value -match '^(true|false)$' -and $V -notmatch '^(true|false)$') { throw "o jogo não aceita '$V' em $K" }
+    $g = $m.Groups[2]; $T.Substring(0, $g.Index) + $V + $T.Substring($g.Index + $g.Length)
+}
+function Get-CgVal([string]$A, [string]$T, [string]$K) { if ($A -eq 'cod') { Get-CgCod $T $K } else { Get-CgVdf $T $K } }
+function Set-CgVal([string]$A, [string]$T, [string]$K, [string]$V) { if ($A -eq 'cod') { Set-CgCod $T $K $V } else { Set-CgVdf $T $K $V } }
 # autoexec: comandos separados por ; ou por linha; o que vem depois de // é comentário. Vale o último.
 $script:CgRxAuto = '(?i)(?<=^|;)([ \t]*{0}[ \t]+"?)([^\s;"]+)("?)'
 function Get-CgAuto([string]$T, [string]$K) {
@@ -58,17 +74,66 @@ $script:CgDota = @(
     @{ K = 'r_low_latency'; N = 'NVIDIA Reflex'; T = 's'; Ops = @(, @('Ativado', '1')) }
     @{ K = 'fps_max'; A = 'conv'; N = 'Limite de FPS'; T = 's'; Auto = $true; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('240', '240')) }
 )
-# $T = textos dos arquivos: video, conv, auto. Devolve as opções que existem neste PC, com o valor de hoje.
+# Nomes em português do que cada chave faz; as escolhas que aparecem são só as que o arquivo do jogo diz aceitar
+$script:CgMw4 = @(
+    @{ A = 'cod'; K = 'CapFps'; N = 'Usar limite de FPS'; T = 'b' }
+    @{ A = 'cod'; K = 'VRS'; N = 'Sombreamento variável (VRS)'; T = 'b'; D = '1'; E = '1' }
+    @{ A = 'cod'; K = 'WeaponMotionBlur'; N = 'Desfoque de movimento na arma'; T = 'b'; D = '0'; E = '0' }
+    @{ A = 'cod'; K = 'WaterWaveWetness'; N = 'Chão molhado pela água'; T = 'b'; D = '0'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'BulletImpacts'; N = 'Marcas de tiro'; T = 'b'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'PersistentDamageLayer'; N = 'Marcas de dano que ficam'; T = 'b'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'DLSSFrameGeneration'; N = 'Geração de quadros (DLSS)'; T = 'b'; Se = @('GPUName@0', 'NVIDIA') }
+    @{ A = 'cod'; K = 'ShowFPSCounter'; N = 'Contador de FPS do jogo'; T = 'b' }
+    @{ A = 'cod'; K = 'MaxFpsInGame'; N = 'Limite de FPS na partida'; T = 's'; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('165', '165'), @('180', '180'), @('240', '240'), @('300', '300')); Num = $true }
+    @{ A = 'cod'; K = 'DLSSPerfModeMP'; N = 'DLSS'; T = 's'; Ops = @(@('Ultra desempenho', 'Ultra Performance'), @('Desempenho', 'Maximum Performance'), @('Equilibrado', 'Balanced'), @('Qualidade', 'Maximum Quality'), @('DLAA (nativo)', 'Native Resolution')); D = 'Maximum Quality'; E = 'Maximum Quality'; Q = 'Native Resolution'; Se = @('AATechniquePreferredMP@0', '^DLSS$') }
+    @{ A = 'cod'; K = 'NvidiaReflex'; N = 'NVIDIA Reflex'; T = 's'; Ops = @(@('Desligado', 'Disabled'), @('Ligado', 'Enabled'), @('Ligado + Boost', 'Enabled + boost')); D = 'Enabled + boost'; E = 'Enabled'; Q = 'Enabled'; Se = @('GPUName@0', 'NVIDIA') }
+    @{ A = 'cod'; K = 'VSync'; N = 'Sincronização vertical'; T = 's'; Ops = @(@('Desligada', 'disabled'), @('100%', '100%'), @('50%', '50%')); D = 'disabled' }
+    @{ A = 'cod'; K = 'TextureQuality'; N = 'Texturas'; T = 's'; Ops = @(@('Muito baixa', '3'), @('Baixa', '2'), @('Normal', '1'), @('Alta', '0')); E = '1'; Q = '0' }
+    @{ A = 'cod'; K = 'TextureFilter'; N = 'Filtro de textura'; T = 's'; Ops = @(@('2x', 'aniso 2x'), @('4x', 'aniso 4x'), @('8x', 'aniso 8x'), @('16x', 'aniso 16x')); D = 'aniso 8x'; E = 'aniso 16x'; Q = 'aniso 16x' }
+    @{ A = 'cod'; K = 'ShadowQuality'; N = 'Sombras'; T = 's'; Ops = @(@('Muito baixa', 'Very_Low'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Very_High')); D = 'Very_Low'; E = 'Medium'; Q = 'Very_High' }
+    @{ A = 'cod'; K = 'ShadowFilteringQuality'; N = 'Filtro das sombras'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High')); D = 'Low'; E = 'Medium'; Q = 'High' }
+    @{ A = 'cod'; K = 'ScreenSpaceShadowQuality'; N = 'Sombras de contato'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Alta', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
+    @{ A = 'cod'; K = 'AmbientLightingQuality'; N = 'Luz ambiente (oclusão)'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
+    @{ A = 'cod'; K = 'SSRQuality'; N = 'Reflexos'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
+    @{ A = 'cod'; K = 'ModelQuality'; N = 'Detalhes dos objetos'; T = 's'; Ops = @(@('Baixa', 'Low Quality'), @('Média', 'Medium Quality'), @('Alta', 'High Quality')); D = 'Medium Quality'; E = 'Medium Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'TerrainQuality'; N = 'Terreno'; T = 's'; Ops = @(@('Muito baixo', 'Very Low'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Very High')); D = 'Medium'; E = 'Medium'; Q = 'Very High' }
+    @{ A = 'cod'; K = 'ParticleQuality'; N = 'Partículas'; T = 's'; Ops = @(@('Muito baixa', 'very low'), @('Baixa', 'low'), @('Média', 'medium'), @('Alta', 'high')); D = 'very low'; E = 'medium'; Q = 'high' }
+    @{ A = 'cod'; K = 'ShadingQuality'; N = 'Sombreamento'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Alto', 'High')); D = 'Low'; E = 'High'; Q = 'High' }
+    @{ A = 'cod'; K = 'ShaderQuality'; N = 'Shaders'; T = 's'; Ops = @(@('Baixa', 'Low'), @('Média', 'Medium'), @('Padrão (alta)', 'Default')); D = 'Low'; E = 'Medium'; Q = 'Default' }
+    @{ A = 'cod'; K = 'VolumetricQuality'; N = 'Névoa e luz volumétrica'; T = 's'; Ops = @(@('Baixa', 'QUALITY_LOW'), @('Média', 'QUALITY_MEDIUM'), @('Alta', 'QUALITY_HIGH'), @('Ultra', 'QUALITY_VERYHIGH')); D = 'QUALITY_LOW'; E = 'QUALITY_MEDIUM'; Q = 'QUALITY_VERYHIGH' }
+    @{ A = 'cod'; K = 'WeatherGridVolumesQuality'; N = 'Clima'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
+    @{ A = 'cod'; K = 'DeferredPhysics'; N = 'Física dos efeitos'; T = 's'; Ops = @(@('Baixa', 'Low Quality'), @('Média', 'Medium Quality'), @('Alta', 'High Quality')); D = 'Low Quality'; E = 'Medium Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'WaterCausticsMode'; N = 'Reflexo da água no fundo'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low Quality'), @('Alto', 'High Quality')); D = 'Off'; E = 'Low Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'Tessellation'; N = 'Tesselação'; T = 's'; Ops = @(@('Desligada', '0_Off'), @('Só perto', '1_Near'), @('Tudo', '2_All')); D = '0_Off'; E = '1_Near'; Q = '2_All' }
+    @{ A = 'cod'; K = 'MotionBlur'; N = 'Desfoque de movimento'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Só nas cenas', 'Cinematic Only'), @('Ligado', 'On')) }
+    @{ A = 'cod'; K = 'DofEnable'; N = 'Profundidade de campo'; T = 's'; Ops = @(@('Desligada', 'Off'), @('O jogo decide', 'Script'), @('Ligada', 'On')); D = 'Off' }
+)
+# $T = textos dos arquivos: video, conv, auto (Dota 2) ou cod. Devolve as opções que existem neste PC, com o valor de hoje.
 function Get-CgItens($Lista, $T) {
     foreach ($o in $Lista) {
         $a = if ($o.A) { $o.A } else { 'video' }; $k = if ($a -eq 'video') { "setting.$($o.K)" } else { $o.K }
+        if ($a -eq 'cod') { $x = Get-CgItemCod $o $T.cod; if ($x) { $x }; continue }
         $b = if ($T[$a]) { Get-CgVdf $T[$a] $k } else { $null }; $au = if ($o.Auto -and $T.auto) { Get-CgAuto $T.auto $o.K } else { $null }
         if ($null -eq $b) { continue }
-        $h = ConvertTo-CgTela $o $(if ($null -ne $au) { $au } else { $b }); $x = $o.Clone(); $x.Arq = $a; $x.Chave = $k; $x.Bruto = $b; $x.NoAuto = $au; $x.Hoje = $h
+        $h = ConvertTo-CgTela $o $(if ($null -ne $au) { $au } else { $b }); $x = $o.Clone(); $x.Arq = $a; $x.Chave = $k; $x.Bruto = $b; $x.Par = @(, @{ Chave = $k; Bruto = $b }); $x.NoAuto = $au; $x.Hoje = $h
         if ($o.T -eq 's' -and -not @($o.Ops | Where-Object { $_[1] -eq $h }).Count) { $n = 0.0; $r = if ($o.K -eq 'mat_viewportscale' -and [double]::TryParse($h, 'Float', [Globalization.CultureInfo]::InvariantCulture, [ref]$n)) { "$([int](100 * $n))%" } elseif ($o.K -eq 'r_low_latency') { "valor $h" } elseif ($h -match '^\d+$') { $h } else { "valor $h" }; $x.Ops = @($o.Ops) + , @($r, $h); if ($o.K -eq 'fps_max') { $x.Ops = @($x.Ops | Sort-Object { [double]($_[1]) }) } }
         $x
     }
 }
+# No Call of Duty a mesma opção pode ter duas linhas (@0 e @1): lê a primeira e muda as duas
+function Get-CgItemCod($o, [string]$T) {
+    if (-not $T) { return }; if ($o.Se) { if ("$(Get-CgCod $T $o.Se[0])" -notmatch $o.Se[1]) { return } }
+    $par = @(foreach ($n in 0..3) { $l = Get-CgCodLinha $T "$($o.K)@$n"; if ($l) { @{ Chave = "$($o.K)@$n"; Bruto = $l.Groups[2].Value; Nota = $l.Groups[3].Value } } }); if (-not $par.Count) { return }
+    $b = $par[0].Bruto; if ($o.T -eq 'b' -and @($par | Where-Object { $_.Bruto -notmatch '^(true|false)$' }).Count) { return }
+    $h = ConvertTo-CgTela $o $b; $x = $o.Clone(); $x.Arq = 'cod'; $x.Chave = $par[0].Chave; $x.Bruto = $b; $x.Par = $par; $x.NoAuto = $null; $x.Hoje = $h
+    if ($o.T -eq 's') {
+        $x.Ops = @($o.Ops | Where-Object { $v = $_[1]; -not @($par | Where-Object { (Test-CgCodVal $_.Nota $v) -ne $true }).Count })
+        if (-not @($x.Ops | Where-Object { $_[1] -ceq $h }).Count) { $x.Ops = @($x.Ops) + , @($h, $h); if ($o.Num) { $x.Ops = @($x.Ops | Sort-Object { [double]($_[1]) }) } }
+        foreach ($p in 'D', 'E', 'Q') { $v = $x[$p]; if ($null -ne $v -and -not @($x.Ops | Where-Object { $_[1] -ceq $v }).Count) { $x.Remove($p) } }
+    }
+    $x
+}
+function Get-CgM($Mud, $Novo) { @(foreach ($i in $Mud) { $n = "$($Novo[$i.K])"; foreach ($p in $i.Par) { @{ K = $i.K; Arq = $i.Arq; Chave = $p.Chave; Bruto = (ConvertTo-CgBruto $i $n $p.Bruto); Auto = $(if ($null -ne $i.NoAuto) { ConvertTo-CgBruto $i $n $i.NoAuto }) } } }) }
 function Get-CgPre($Itens, [string]$P) { $n = @{}; foreach ($i in $Itens) { $n[$i.K] = if ($P -and $null -ne $i[$P]) { [string]$i[$P] } else { $i.Hoje } }; $n }
 function Get-CgMudancas($Itens, $Novo) { @($Itens | Where-Object { $null -ne $Novo[$_.K] -and "$($Novo[$_.K])" -ne "$($_.Hoje)" }) }
 function Get-CgNome($I, [string]$V) { if ($I.T -eq 'b') { if ($V -eq '1') { 'Ligado' } else { 'Desligado' } } else { $o = @($I.Ops | Where-Object { $_[1] -eq $V })[0]; if ($o) { $o[0] } else { $V } } }
@@ -76,10 +141,10 @@ function Get-CgNome($I, [string]$V) { if ($I.T -eq 'b') { if ($V -eq '1') { 'Lig
 function Edit-CgTextos($T, $M) {
     $n = $T.Clone(); $volta = @()
     foreach ($x in $M) {
-        $a = Get-CgVdf $n[$x.Arq] $x.Chave; if ($null -eq $a) { throw "não achei a opção $($x.Chave)" }
+        $a = Get-CgVal $x.Arq $n[$x.Arq] $x.Chave; if ($null -eq $a) { throw "não achei a opção $($x.Chave)" }
         $au = if ($null -ne $x.Auto -and $n.auto) { Get-CgAuto $n.auto $x.K } else { $null }
         $volta += @{ K = $x.K; Arq = $x.Arq; Chave = $x.Chave; Bruto = $a; Auto = $au }
-        $n[$x.Arq] = Set-CgVdf $n[$x.Arq] $x.Chave $x.Bruto; if ($null -ne $au) { $n.auto = Set-CgAuto $n.auto $x.K $x.Auto }
+        $n[$x.Arq] = Set-CgVal $x.Arq $n[$x.Arq] $x.Chave $x.Bruto; if ($null -ne $au) { $n.auto = Set-CgAuto $n.auto $x.K $x.Auto }
     }
     @{ T = $n; Volta = $volta }
 }
@@ -88,6 +153,12 @@ function Edit-CgTextos($T, $M) {
 # ---------------------------------------------------------------- Fichas dos jogos
 function Get-CgSteam { try { ((Get-ItemProperty 'HKCU:\Software\Valve\Steam' -EA Stop).SteamPath) -replace '/', '\' } catch { $null } }
 function Get-CgFicha($j) {
+    if ("$($j.Nome)" -match 'Call of Duty|Warzone|Modern Warfare' -and "$(Split-Path "$(Get-PerfilExe $j)" -Leaf)" -eq 'cod.exe') {
+        $r = @("$env:LOCALAPPDATA\Activision\Call of Duty", "$([Environment]::GetFolderPath('MyDocuments'))\Call of Duty")
+        $v = @($r | ForEach-Object { Get-Item -LiteralPath "$_\players\s.1.0.cod26.txt" -EA SilentlyContinue } | Sort-Object LastWriteTime -Descending)[0]
+        if (-not $v) { return $null }
+        return @{ Jogo = 'MW4'; Proc = 'cod'; Procs = @('cod', '*-cod', 'bootstrapper'); Lista = $script:CgMw4; Raiz = @{ cod = (Split-Path (Split-Path $v.FullName)) }; Arqs = @{ cod = $v.FullName }; Sub = 'Opções do MW4 (cod.exe), lidas do arquivo do jogo agora. Em amarelo, o que vai mudar.' }
+    }
     if ("$($j.Fonte)" -ne 'Steam' -or "$($j.AppId)" -ne '570') { return $null }
     $sp = Get-CgSteam; if (-not $sp) { return @{ Erro = 'não achei a pasta da Steam' } }
     # com mais de uma conta no PC, vale a que jogou por último
@@ -97,7 +168,7 @@ function Get-CgFicha($j) {
     @{ Jogo = 'Dota 2'; Proc = 'dota2'; Lista = $script:CgDota; Raiz = @{ video = $sp; conv = $sp; auto = "$($j.Dir)" }; Arqs = @{ video = $v.FullName; conv = (Join-Path $c 'machine_convars.vcfg'); auto = (Join-Path $j.Dir 'game\dota\cfg\autoexec.cfg') } }
 }
 function Read-CgFicha($f) { $t = @{}; foreach ($k in $f.Arqs.Keys) { if (Test-Path -LiteralPath $f.Arqs[$k] -PathType Leaf) { $t[$k] = Read-CgArq $f.Arqs[$k] } }; $t }
-function Test-CgAberto($f) { [bool]@(Get-Process -Name $f.Proc -EA SilentlyContinue).Count }
+function Test-CgAberto($f) { [bool]@(Get-Process -Name $(if ($f.Procs) { $f.Procs } else { $f.Proc }) -EA SilentlyContinue).Count }
 # Grava (jogo fechado, arquivo dentro da pasta certa e sem desvio), guarda a cópia e confere lendo de novo. Se algo falhar no meio, devolve tudo.
 function Save-CgFicha($f, $M) {
     if (Test-CgAberto $f) { throw "o $($f.Jogo) está aberto. Feche o jogo e tente de novo" }
@@ -130,7 +201,7 @@ function Show-CgAba($j, $f) {
         [void]$c.S.Children.Add((New-CjT $p[1] 15 $(if ($on) { $AccentHex } else { '#FFFFFF' }) 'SemiBold')); [void]$c.S.Children.Add((New-CjT $p[2] 12.5 '#9A9AA5'))
         $c.B.Add_MouseLeftButtonUp({ param($s) $script:CgE.Pre = $s.Tag[0]; $script:CgE.Novo = Get-CgPre $script:CgE.It $s.Tag[1]; Show-CgAba $script:JogoSel $script:CgE.F }); [void]$ug.Children.Add($c.B) }
     [void]$spJogo.Children.Add($ug)
-    $c = New-CjCartao; $s = New-Object Windows.Controls.StackPanel; [void]$s.Children.Add((New-CjT 'Opções de vídeo do jogo' 16 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT 'Lidas do arquivo do jogo agora. Em amarelo, o que vai mudar.' 13 '#9A9AA5'))
+    $c = New-CjCartao; $s = New-Object Windows.Controls.StackPanel; [void]$s.Children.Add((New-CjT 'Opções de vídeo do jogo' 16 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT $(if ($f.Sub) { $f.Sub } else { 'Lidas do arquivo do jogo agora. Em amarelo, o que vai mudar.' }) 13 '#9A9AA5'))
     $se = if ($mu.Count) { New-CjSelo "$(if ($script:CgE.Pre -eq 'meu') { 'do seu jeito · ' })$($mu.Count) mudança$(if ($mu.Count -gt 1) { 's' })" 'aviso' } else { New-CjSelo 'igual ao jogo' 'neutro' }; $d = New-CjLado $s $se; $d.Margin = '0,0,0,8'; [void]$c.S.Children.Add($d)
     $col = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 700) { 1 } else { 2 }
     foreach ($tp in 'b', 's') {
@@ -158,7 +229,7 @@ function Invoke-CgAplicar {
     $tx = ($mu | ForEach-Object { "• $($_.N): $(Get-CgNome $_ $_.Hoje) → $(Get-CgNome $_ $e.Novo[$_.K])" }) -join "`n"
     $na = @($mu | Where-Object { $null -ne $_.NoAuto } | ForEach-Object { $_.N }); if ($na.Count) { $tx += "`n`nTambém muda no seu autoexec.cfg: $($na -join ', ')." }
     if (-not (Confirm "$tx`n`nO valor de hoje fica na Central Desfazer." "Mudar $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) no $($f.Jogo)?" 'Aplicar')) { return }
-    $m = @($mu | ForEach-Object { $n = "$($e.Novo[$_.K])"; @{ K = $_.K; Arq = $_.Arq; Chave = $_.Chave; Bruto = (ConvertTo-CgBruto $_ $n $_.Bruto); Auto = $(if ($null -ne $_.NoAuto) { ConvertTo-CgBruto $_ $n $_.NoAuto }) } })
+    $m = @(Get-CgM $mu $e.Novo)
     try {
         $v = Save-CgFicha $f $m; $ref = ConvertTo-Json -InputObject @{ Id = $e.Id; V = @($v) } -Depth 5 -Compress
         Add-Mudanca 'Jogos' "$($f.Jogo): $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) de vídeo" "$(($mu | Select-Object -First 3 | ForEach-Object { "$($_.N) $((Get-CgNome $_ $_.Hoje).ToLower())" }) -join ', ')$(if ($mu.Count -gt 3) { '...' })" $(switch ($e.Pre) { 'D' { 'Desempenho' } 'E' { 'Equilibrado' } 'Q' { 'Qualidade' } default { 'do seu jeito' } }) 'cfgjogo' $ref

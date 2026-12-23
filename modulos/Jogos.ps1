@@ -299,7 +299,7 @@ function Show-CjMenu($bt, [string]$id, [bool]$daLista) {
 function Get-CjDicas($j) {
     $ck = if ($j.Nome -match 'Call of Duty|Warzone') { try { Get-CodChecklist } catch { $null } } else { $null }
     $l = @(foreach ($fr in ((Get-Dicas $j.Nome) -split '(?<=\.)\s+' | Where-Object { $_.Trim() })) {
-        $ok = $null; if ($ck) { if ($fr -match 'DLSS') { $ok = [bool]$ck.Dlss } elseif ($fr -match 'Reflex') { $ok = [bool]$ck.Reflex } elseif ($fr -match 'Tela cheia') { $ok = [bool]$ck.Tela } }
+        $ok = $null; if ($ck) { if ($fr -match 'DLSS') { $ok = [bool]$ck.Dlss } elseif ($fr -match 'Reflex') { $ok = [bool]$ck.Reflex } elseif ($fr -match 'Tela cheia') { $ok = if ($ck.Tela) { $true } else { $null } } }
         @{ T = $fr.Trim(); Ok = $ok } })
     @{ L = $l; Arq = $(if ($ck) { $ck.Arquivo } else { '' }) }
 }
