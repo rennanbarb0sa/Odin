@@ -1,4 +1,12 @@
-﻿ROdin 1.2.43 (24/12/2026)
+﻿ROdin 1.2.44 (24/12/2026)
+
+- Painel mais limpo: os avisos ficam numa faixa só no topo, e a temperatura aparece junto do processador e da placa de vídeo
+- Painel: atalhos novos para o Overlay de FPS e o Teste de mapas
+- Limpeza: o que é seguro fica separado do que você precisa conferir, e uma barra mostra como o disco fica depois
+- Limpeza: o que não tem nada para limpar sai da lista, e dá para ver quais instaladores antigos seriam apagados
+- Limpeza: a análise não fica mais parada em "Relatórios de erro" quando a pasta deles não existe
+
+ROdin 1.2.43 (24/12/2026)
 
 - Minhas configurações: salve as configurações do MW4 e do Dota 2 com nome, veja o FPS de cada uma nos mapas e aplique no jogo a que preferir
 - Teste de mapas: crie uma aba para cada mapa e teste quantos quiser. A aba Resumo junta todos

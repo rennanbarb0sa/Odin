@@ -148,6 +148,11 @@ jobs:
         shell: powershell
         run: .\testes\boot.ps1
 
+      - name: Conferir as contas da limpeza
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\limpeza.ps1
+
       - name: Conferir a lista de programas da inicializacao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

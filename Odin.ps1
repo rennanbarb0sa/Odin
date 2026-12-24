@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.43'
+$OdinVersion = '1.2.44'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1616,11 +1616,9 @@ $xamlText = @'
         <!-- ===================== PAINEL ===================== -->
         <ScrollViewer x:Name="pPainel" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <DockPanel Margin="0,0,0,18">
+            <DockPanel Margin="0,0,0,14">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="btnPainelPers" Content="Personalizar" Style="{StaticResource Ghost}"/>
-                <Button x:Name="btnOverlayP" Content="Overlay" Style="{StaticResource Ghost}"/>
-                <Button x:Name="btnAnalisar" Content="Analisar saúde"/>
               </StackPanel>
               <StackPanel>
                 <TextBlock x:Name="tPainelOla" Text="Painel" Style="{StaticResource H1}"/>
@@ -1628,100 +1626,102 @@ $xamlText = @'
               </StackPanel>
             </DockPanel>
             <Border x:Name="bdJogoAtivoP" Visibility="Collapsed" Style="{StaticResource Card}" Background="#146CCB5F" BorderBrush="#596CCB5F" BorderThickness="1"/>
-            <UniformGrid x:Name="ugGauges" Columns="4"/>
-            <Grid>
+            <Border x:Name="bdFaixa" Style="{StaticResource Card}" Padding="18,12">
+              <StackPanel>
+                <DockPanel>
+                  <Viewbox DockPanel.Dock="Left" Width="60" Height="60" Margin="0,0,14,0" VerticalAlignment="Center">
+                    <Grid Width="92" Height="92">
+                      <Ellipse Width="76" Height="76" Stroke="#35353C" StrokeThickness="9"/>
+                      <Path x:Name="pScoreArc" Stroke="#6CCB5F" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                      <TextBlock x:Name="tScore" Text="--" FontSize="28" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Viewbox>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button x:Name="btnFaixaVer" Content="Ver detalhes" Style="{StaticResource Ghost}"/>
+                    <Button x:Name="btnAnalisar" Content="Analisar saúde" Margin="0"/>
+                  </StackPanel>
+                  <StackPanel VerticalAlignment="Center">
+                    <WrapPanel>
+                      <TextBlock x:Name="tFaixa" Text="Conferindo o PC..." FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                      <Border x:Name="bdNota" CornerRadius="10" Padding="10,1" VerticalAlignment="Center" Visibility="Collapsed" Background="#1F2F25"><TextBlock x:Name="tNota" FontSize="12" Foreground="#86EFAC"/></Border>
+                    </WrapPanel>
+                    <TextBlock x:Name="tFaixaSub" Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+                <Grid x:Name="gFaixaDet" Visibility="Collapsed" Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <StackPanel Margin="0,0,14,0">
+                    <TextBlock Text="Precisa de você" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <StackPanel x:Name="spAtencao"/>
+                    <StackPanel x:Name="spLeitorTemp"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                    <TextBlock Text="Análise de saúde" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"><Run x:Name="tScoreLbl" Text="Nota de 0 a 100."/><Run Text=" "/><Run x:Name="tHist" Text="Nenhuma análise ainda."/></TextBlock>
+                    <TextBlock x:Name="tIssues" Text="Clique em Analisar saúde para verificar disco, drivers, segurança e memória." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <StackPanel x:Name="spIssues" Margin="0,6,0,0"/>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <UniformGrid x:Name="ugGauges" Columns="3"/>
+            <Grid x:Name="gPnA">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}">
+              <Border x:Name="bdUso" Style="{StaticResource Card}">
                 <DockPanel>
                   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                      <Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="0,0,6,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="__ACC__"/><Run Text=" Processador"/></TextBlock></Border>
-                      <Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="0,0,6,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#6CCB5F"/><Run Text=" Placa de vídeo"/></TextBlock></Border>
-                      <Border Background="#1E1E22" CornerRadius="10" Padding="9,2"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#FF99A4"/><Run x:Name="rLiveTemp" Text=" Temp. do processador"/></TextBlock></Border>
+                      <Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="__ACC__"/><Run Text=" Processador"/></TextBlock></Border><Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#6CCB5F"/><Run Text=" Placa de vídeo"/></TextBlock></Border><Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#FF99A4"/><Run x:Name="rLiveTemp" Text=" Temp. do processador"/></TextBlock></Border>
                     </StackPanel>
-                    <TextBlock Text="Uso nos últimos 2 minutos" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Uso nos últimos 2 minutos" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
-                  <Canvas x:Name="cvLive" Height="200" ClipToBounds="True"/>
+                  <Canvas x:Name="cvLive" Height="150" ClipToBounds="True"/>
                 </DockPanel>
               </Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}">
+              <Border x:Name="bdAtalhos" Grid.Column="1" Style="{StaticResource Card}">
                 <StackPanel>
-                  <DockPanel Margin="0,0,0,8">
-                    <Border x:Name="bdNota" DockPanel.Dock="Right" CornerRadius="10" Padding="10,2" VerticalAlignment="Center" Visibility="Collapsed" Background="#1F2F25"><TextBlock x:Name="tNota" FontSize="12" Foreground="#86EFAC"/></Border>
-                    <TextBlock Text="Saúde do PC" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
-                  </DockPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Grid Width="92" Height="92" Margin="0,0,16,0" VerticalAlignment="Center">
-                      <Ellipse Width="76" Height="76" Stroke="#35353C" StrokeThickness="9"/>
-                      <Path x:Name="pScoreArc" Stroke="#6CCB5F" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                      <TextBlock x:Name="tScore" Text="--" FontSize="26" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Grid>
-                    <StackPanel VerticalAlignment="Center">
-                      <TextBlock x:Name="tScoreLbl" Text="nota de 0 a 100" Style="{StaticResource Sub}"/>
-                      <TextBlock x:Name="tHist" Text="Nenhuma análise ainda." Style="{StaticResource Sub}" FontSize="12"/>
-                    </StackPanel>
-                  </StackPanel>
-                  <TextBlock x:Name="tIssues" Text="Clique em Analisar saúde para verificar disco, drivers, segurança e memória." Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0"/>
-                  <StackPanel x:Name="spIssues" Margin="0,4,0,0"/>
-                  <DockPanel x:Name="dpSaudeAt" Margin="0,12,0,0" Visibility="Collapsed">
-                    <Border DockPanel.Dock="Right" CornerRadius="10" Padding="10,2" Background="#3A2F1A" VerticalAlignment="Center"><TextBlock x:Name="tSaudeAtQtd" FontSize="12" Foreground="#FCE100"/></Border>
-                    <TextBlock Text="Precisa de atenção" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                  </DockPanel>
-                  <TextBlock x:Name="tSaudeAt" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
-                  <Button x:Name="btnAnalisarCard" Content="Analisar saúde" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                  <TextBlock Text="Atalhos" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+                  <UniformGrid x:Name="ugAtalhos" Columns="2" Margin="0,0,-8,-8"/>
                 </StackPanel>
               </Border>
             </Grid>
-            <UniformGrid Columns="3">
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <TextBlock Style="{StaticResource Sub}"><Run Text="&#xE7F4;" FontFamily="{StaticResource Icons}" Foreground="#06B6D4"/><Run Text="  Monitor"/></TextBlock>
-                <TextBlock x:Name="tMonNome" Text="--" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="tMonInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0"/>
-                <TextBlock x:Name="tMonHz" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap"/>
-                <Button x:Name="btnMonGuia" Content="Guia de configuração" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0"/>
-              </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <TextBlock Style="{StaticResource Sub}"><Run Text="&#xE839;" FontFamily="{StaticResource Icons}" Foreground="#0EA5E9"/><Run Text="  Rede"/></TextBlock>
-                <TextBlock x:Name="tNet" Text="--" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"/>
-                <TextBlock x:Name="tNetInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,4,0,0"/>
-                <TextBlock x:Name="tNetLink" Style="{StaticResource Sub}" FontSize="12" Margin="0,2,0,10" TextTrimming="CharacterEllipsis"/>
-                <Button x:Name="btnNetSpeed" Content="Testar velocidade" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0"/>
-              </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <DockPanel>
-                  <Button x:Name="btnDrivesDet" DockPanel.Dock="Right" Content="Detalhes" Style="{StaticResource Ghost}" FontSize="11" Padding="8,1" Margin="0"/>
-                  <TextBlock Style="{StaticResource Sub}" VerticalAlignment="Center"><Run Text="&#xEDA2;" FontFamily="{StaticResource Icons}" Foreground="#84CC16"/><Run Text="  Unidades"/></TextBlock>
-                </DockPanel>
-                <StackPanel x:Name="spDrives" Margin="0,6,0,0"/>
-              </StackPanel></Border>
-            </UniformGrid>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}">
+            <Grid x:Name="gPnB">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+              <Border x:Name="bdTop" Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel Margin="0,0,0,6">
-                    <TextBlock x:Name="tAtencaoQtd" DockPanel.Dock="Right" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center"/>
-                    <TextBlock Text="Precisa de atenção" Style="{StaticResource H2}" Margin="0"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                      <Button x:Name="btnTopMem" Content="Memória" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
+                      <Button x:Name="btnTopCpu" Content="Processador" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
+                      <Button x:Name="btnTopDisco" Content="Disco" MinHeight="28" Padding="10,2" FontSize="12" Margin="0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="tTopTitulo" Text="O que mais usa memória" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                   </DockPanel>
-                  <StackPanel x:Name="spAtencao"/>
-                  <TextBlock Text="Atalhos" Style="{StaticResource Sub}" FontSize="12" Margin="0,10,0,6"/>
-                  <UniformGrid x:Name="ugAtalhos" Columns="4"/>
+                  <StackPanel x:Name="spTop"/>
                 </StackPanel>
               </Border>
-            <Border Grid.Column="1" Style="{StaticResource Card}">
-              <StackPanel>
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Top">
-                    <Button x:Name="btnTopMem" Content="Memória" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
-                    <Button x:Name="btnTopCpu" Content="CPU" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
-                    <Button x:Name="btnTopDisco" Content="Disco" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0"/>
+              <Border x:Name="bdOutros" Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Discos, rede e monitor" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+                  <StackPanel x:Name="spSecDiscos"><StackPanel x:Name="spDrives"/><StackPanel x:Name="spTempOutros"/></StackPanel>
+                  <StackPanel x:Name="spSecRede" Margin="0,6,0,0">
+                    <DockPanel><TextBlock x:Name="tNet" DockPanel.Dock="Right" Text="--"/><TextBlock Text="Rede" Foreground="#C5C5C5"/></DockPanel>
+                    <TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right"><Run x:Name="tNetInfo"/><Run Text="  "/><Run x:Name="tNetLink"/></TextBlock>
                   </StackPanel>
-                  <TextBlock x:Name="tTopTitulo" Text="Programas usando mais memória agora" Style="{StaticResource H2}" TextWrapping="Wrap"/>
-                </DockPanel>
-                <StackPanel x:Name="spTop"/>
-                <TextBlock x:Name="tSysInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0"/>
-              </StackPanel>
-            </Border>
+                  <StackPanel x:Name="spSecMon" Margin="0,6,0,0">
+                    <DockPanel><TextBlock x:Name="tMonNome" DockPanel.Dock="Right" Text="--"/><TextBlock Text="Monitor" Foreground="#C5C5C5"/></DockPanel>
+                    <TextBlock x:Name="tMonInfo" Style="{StaticResource Sub}" FontSize="12" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="tMonHz" FontSize="12" TextAlignment="Right" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <WrapPanel Margin="0,10,0,-6">
+                    <Button x:Name="btnDrivesDet" Content="Ver discos" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,6"/>
+                    <Button x:Name="btnNetSpeed" Content="Testar internet" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,6"/>
+                    <Button x:Name="btnMonGuia" Content="Guia do monitor" Style="{StaticResource Ghost}" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,6"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -1766,95 +1766,109 @@ $xamlText = @'
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button x:Name="btnAnalisarLimpeza" Content="Analisar de novo" Style="{StaticResource Ghost}"/>
-                  <Button x:Name="btnLimpar" Content="Limpar selecionados" FontSize="15" Padding="22,10"/>
+                  <Button x:Name="btnLimpar" Content="Limpar selecionados" FontSize="15" Padding="20,9" Margin="0"/>
                 </StackPanel>
-                <StackPanel VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" MinWidth="130">
                   <TextBlock Text="Dá para liberar agora" Style="{StaticResource Sub}" FontSize="12"/>
-                  <TextBlock x:Name="tLimpTotal" Text="--" FontSize="32" FontWeight="Bold" Foreground="__ACC__"/>
-                  <TextBlock x:Name="tLimpezaRes" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="tLimpTotal" Text="--" FontSize="30" FontWeight="Bold" Foreground="__ACC__"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Margin="22,0,22,0">
+                  <TextBlock x:Name="tLimpezaRes" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                  <Border Height="12" CornerRadius="6" Background="#2E2E34" ClipToBounds="True"><Grid x:Name="gLimpBar">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="0*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+                    <Border Background="#4F8CFF" CornerRadius="6,0,0,6"/><Border Grid.Column="1" Background="#3DDC84"/>
+                  </Grid></Border>
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="0,5,0,0"><Run Text="●" Foreground="#4F8CFF"/><Run Text=" em uso   "/><Run Text="●" Foreground="#3DDC84"/><Run Text=" o que sai na limpeza"/></TextBlock>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*" MinWidth="280"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}">
+            <Grid x:Name="gLpA">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                 <StackPanel>
-                  <TextBlock Text="O que tem para limpar" Style="{StaticResource H2}"/>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_temp" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11"/></Border>
-                  <CheckBox x:Name="cTemp" Content="Temporários do usuário" IsChecked="True" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_wintemp" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11"/></Border>
-                  <CheckBox x:Name="cWinTemp" Content="Temporários do Windows" IsChecked="True" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_wu" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11"/></Border>
-                  <CheckBox x:Name="cWU" Content="Cache do Windows Update" IsChecked="True" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_thumb" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11"/></Border>
-                  <CheckBox x:Name="cThumb" Content="Cache de miniaturas" IsChecked="True" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_crash" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11"/></Border>
-                  <CheckBox x:Name="cCrash" Content="Relatórios de erro e dumps" IsChecked="True" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_lixeira" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="confira antes" Foreground="#F5B83D" FontSize="11"/></Border>
-                  <CheckBox x:Name="cRecycle" Content="Lixeira" IsChecked="False" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_shader" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="jogos recompilam na 1ª vez" Foreground="#F5B83D" FontSize="11"/></Border>
-                  <CheckBox x:Name="cShader" Content="Cache de shaders (DirectX/NVIDIA/AMD)" IsChecked="False" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_browser" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="feche o Chrome/Edge antes" Foreground="#F5B83D" FontSize="11"/></Border>
-                  <CheckBox x:Name="cBrowser" Content="Cache dos navegadores" IsChecked="False" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_downloads" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="confira a lista" Foreground="#F5B83D" FontSize="11"/></Border>
-                  <CheckBox x:Name="cDown" Content="Instaladores antigos em Downloads (.exe, .msi, .iso com mais de 30 dias)" IsChecked="False" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4,0,4">
-                  <TextBlock x:Name="sz_winold" DockPanel.Dock="Right" Width="90" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
-                  <Border DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="8" Padding="8,1" VerticalAlignment="Center" Margin="8,0,8,0"><TextBlock Text="sem volta para a versão antiga" Foreground="#F5B83D" FontSize="11"/></Border>
-                  <CheckBox x:Name="cWinOld" Content="Windows.old (versão anterior do Windows)" IsChecked="False" VerticalAlignment="Center"/>
-                </DockPanel>
+                  <StackPanel x:Name="spLimpSeg">
+                    <DockPanel Margin="0,0,0,8"><TextBlock x:Name="tLimpSeg" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="#6CCB5F" VerticalAlignment="Center"/><TextBlock Text="Seguro limpar" Style="{StaticResource H2}" Margin="0"/></DockPanel>
+                    <Border x:Name="li_temp" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_temp" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_temp" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do usuário" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras que os programas deixam" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_wintemp" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_wintemp" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_wintemp" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cWinTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do Windows" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras do próprio sistema" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_wu" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_wu" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_wu" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cWU" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache do Windows Update" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Atualizações que já foram instaladas" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_thumb" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_thumb" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_thumb" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cThumb" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Miniaturas" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="O Windows refaz sozinho" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_crash" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_crash" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_crash" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cCrash" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Relatórios de erro" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Registros antigos de falhas" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                  </StackPanel>
+                  <StackPanel x:Name="spLimpConf" Margin="0,14,0,0">
+                    <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="você escolhe" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="Confira antes" Style="{StaticResource H2}" Margin="0"/></DockPanel>
+                    <Border x:Name="li_downloads" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_downloads" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_downloads" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0" Cursor="Hand"><TextBlock Text="ver a lista" Foreground="#F5B83D" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cDown" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Instaladores antigos em Downloads" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Arquivos .exe, .msi e .iso com mais de 30 dias" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_lixeira" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_lixeira" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_lixeira" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="confira" Foreground="#F5B83D" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cRecycle" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Lixeira" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Depois de limpar não dá para recuperar" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_shader" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_shader" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_shader" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="pesa 1 vez" Foreground="#F5B83D" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cShader" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache de shaders" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Os jogos refazem na primeira partida, que pode engasgar" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_browser" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_browser" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_browser" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="feche antes" Foreground="#F5B83D" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cBrowser" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache dos navegadores" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Não apaga senhas nem favoritos" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                    <Border x:Name="li_winold" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
+                      <TextBlock x:Name="sz_winold" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
+                      <Border x:Name="tg_winold" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="sem volta" Foreground="#F5B83D" FontSize="11.5"/></Border>
+                      <CheckBox x:Name="cWinOld" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Versão anterior do Windows" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Depois não dá para voltar para ela" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                    </DockPanel></Border>
+                  </StackPanel>
+                  <TextBlock x:Name="tLimpVazios" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
                 </StackPanel>
               </Border>
               <StackPanel Grid.Column="1">
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
-                    <TextBlock Text="Limpeza profunda do Windows" Style="{StaticResource H2}"/>
-                    <TextBlock Text="Remove versões antigas de atualizações (DISM). Leva de 5 a 15 minutos." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <WrapPanel>
-                      <Button x:Name="btnDismVer" Content="Ver quanto libera" Style="{StaticResource Ghost}"/>
-                      <Button x:Name="btnDismClean" Content="Fazer limpeza profunda" Style="{StaticResource Ghost}"/>
+                    <TextBlock Text="Já liberado com o ROdin" Style="{StaticResource H2}"/>
+                    <TextBlock x:Name="tLimpHistTot" Text="0 KB" FontSize="28" FontWeight="Bold" Foreground="#6CCB5F"/>
+                    <TextBlock x:Name="tLimpHistInfo" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                  <StackPanel>
+                    <TextBlock Text="Limpeza profunda" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Remove versões antigas de atualizações do Windows. Leva de 5 a 15 minutos." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <WrapPanel Margin="0,0,0,-6">
+                      <Button x:Name="btnDismVer" Content="Ver quanto libera" Style="{StaticResource Ghost}" Margin="0,0,8,6"/>
+                      <Button x:Name="btnDismClean" Content="Fazer agora" Style="{StaticResource Ghost}" Margin="0,0,8,6"/>
                     </WrapPanel>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
-                    <TextBlock Text="Automático" Style="{StaticResource H2}"/>
-                    <TextBlock Text="A manutenção semanal limpa os itens seguros sozinha, e o Painel avisa quando o C: passa de 90% cheio." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <Button x:Name="btnLimpAuto" Content="Configurar manutenção semanal" Style="{StaticResource Ghost}" HorizontalAlignment="Left"/>
-                  </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}">
-                  <StackPanel>
-                    <TextBlock Text="Já liberado com o ROdin" Style="{StaticResource H2}"/>
-                    <TextBlock x:Name="tLimpHistTot" Text="0 KB" FontSize="24" FontWeight="Bold" Foreground="#6CCB5F"/>
-                    <TextBlock x:Name="tLimpHistInfo" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                    <DockPanel><Border x:Name="bdLimpAuto" DockPanel.Dock="Right" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Background="#1E1E22"><TextBlock x:Name="tLimpAuto" FontSize="11.5" Foreground="#C5C5C5"/></Border><TextBlock Text="Automática" Style="{StaticResource H2}" Margin="0"/></DockPanel>
+                    <TextBlock x:Name="tLimpAutoInfo" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <Button x:Name="btnLimpAuto" Content="Configurar" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0"/>
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -4358,7 +4372,8 @@ function Update-Painel {
     if (-not $script:RamVel) { try { $mm = @(Get-CimInstance Win32_PhysicalMemory); $script:RamVel = @(($mm | Measure-Object ConfiguredClockSpeed -Minimum).Minimum, ($mm | Measure-Object Speed -Maximum).Maximum) } catch { $script:RamVel = @(0, 0) } }
     $script:G.Ram.Det.Text = "livre $(Fmt ($s.RamTotal - $s.RamUsed))" + $(if ($script:RamVel[0]) { "  ·  $($script:RamVel[0]) MT/s" } else { '' })
     $script:G.Ram.Det.Foreground = if ($script:RamVel[0] -and $script:RamVel[1] -and $script:RamVel[0] -lt $script:RamVel[1] - 50) { Brush '#FCE100' } else { Brush '#C8C8D0' }
-    foreach ($gk in @('Cpu', 'Gpu', 'Ram')) { try { Draw-Spark $script:G[$gk].Spk $script:Spark[$gk] 100 (Get-CorMedidor $gk) } catch {} }
+    foreach ($gk in 'Cpu', 'Gpu') { $tp = $s["${gk}Temp"]; if ($tp) { Set-GaugeTag $gk $(if ($tp -ge 85) { 'quente' } elseif ($tp -ge 75) { 'morno' } else { 'normal' }) (& $lv $tp 75 85) } else { Set-GaugeTag $gk '' '' } }
+    Set-GaugeTag 'Ram' $(if ($rp -ge 90) { 'cheia' } elseif ($rp -ge 75) { 'alta' } else { 'normal' }) (& $lv $rp 75 90)
     if ($script:tick % 20 -eq 0 -or -not $script:AtencaoFeito) { $script:AtencaoFeito = $true; Update-Atencao $s }
     Set-TempRow 'Cpu' $s.CpuTemp 75 85; Set-TempRow 'Gpu' $s.GpuTemp 75 85; Set-TempRow 'Ssd' $s.SsdTemp 60 70
     try { Set-FanRow $s } catch {}
@@ -4366,12 +4381,11 @@ function Update-Painel {
     $script:TempNota.Visibility = if ($null -eq $s.CpuTemp) { 'Visible' } else { 'Collapsed' }
     $tNet.Text = "↓ $(Fmt $s.NetDown)/s   ↑ $(Fmt $s.NetUp)/s"
     $tNetInfo.Text = if ($Sync.SemPing) { 'Ping: desligado' } elseif ($null -ne $s.Ping) { "Ping $($s.Ping) ms" } elseif ($null -eq $s.TopList) { 'Ping: medindo...' } else { 'Ping: sem resposta' }
-    $tNetLink.Text = if ($s.NetLink) { "Conexão: $($s.NetLink)" } else { '' }
+    $tNetLink.Text = if ($s.NetLink) { "·  $($s.NetLink)" } else { '' }
     Update-Drives $s
     $u = $s.Uptime
     $ut = if ($u.TotalDays -ge 1) { '{0} dia(s) e {1} h' -f [int][math]::Floor($u.TotalDays), $u.Hours } elseif ($u.TotalHours -ge 1) { '{0} h {1:00} min' -f $u.Hours, $u.Minutes } else { '{0} min' -f $u.Minutes }
-    $tSysInfo.Text = "Ligado há $ut  ·  $($s.Procs) processos" + $(if ($u.TotalDays -gt 7) { '  ·  reinicie o PC' } else { '' })
-    $tSysInfo.Foreground = if ($u.TotalDays -gt 7) { Brush '#FCE100' } else { Brush '#C5C5C5' }
+    $tPcName.Text = "$env:COMPUTERNAME  ·  ligado há $ut" + $(if ($s.Procs) { "  ·  $($s.Procs) processos" } else { '' })
     Update-Top $s
     if ($script:tick % 30 -eq 0 -or -not $script:Mon) { Update-Monitor }
 }
@@ -4380,34 +4394,25 @@ $script:TopModo = 'mem'
 function Update-Top($s) {
     $spTop.Children.Clear()
     $lst = if ($script:TopModo -eq 'cpu') { @($s.TopCpu) } elseif ($script:TopModo -eq 'disk') { @($s.TopDisco) } else { @($s.TopList) }
-    $tTopTitulo.Text = if ($script:TopModo -eq 'cpu') { 'Programas usando mais CPU agora' } elseif ($script:TopModo -eq 'disk') { 'Programas usando mais o disco agora' } else { 'Programas usando mais memória agora' }
-    $btnTopMem.BorderBrush = if ($script:TopModo -eq 'mem') { Brush $AccentHex } else { Brush '#3A3A42' }
-    $btnTopCpu.BorderBrush = if ($script:TopModo -eq 'cpu') { Brush $AccentHex } else { Brush '#3A3A42' }
-    $btnTopDisco.BorderBrush = if ($script:TopModo -eq 'disk') { Brush $AccentHex } else { Brush '#3A3A42' }
+    $tTopTitulo.Text = if ($script:TopModo -eq 'cpu') { 'O que mais usa o processador' } elseif ($script:TopModo -eq 'disk') { 'O que mais usa o disco' } else { 'O que mais usa memória' }
+    foreach ($x in @(@($btnTopMem, 'mem'), @($btnTopCpu, 'cpu'), @($btnTopDisco, 'disk'))) { if ($script:TopModo -eq $x[1]) { $x[0].ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $x[0].Style = $win.FindResource('Ghost') } }
     if (-not $lst.Count) { if ($script:TopModo -eq 'disk') { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Medindo... (nenhum programa usando o disco agora)'; $t.Foreground = Brush '#9A9AA5'; [void]$spTop.Children.Add($t) }; return }
     $max = if ($script:TopModo -eq 'cpu') { [math]::Max(1, [double]$lst[0].Cpu) } elseif ($script:TopModo -eq 'disk') { [math]::Max(1, [double]$lst[0].Io) } else { [math]::Max(1, [double]$lst[0].Bytes) }
-    $cores = @('#60CDFF', '#8B5CF6', '#F97316', '#14B8A6', '#EC4899', '#EAB308', '#22C55E', '#0EA5E9')
-    $i = 0
     foreach ($p in $lst) {
-        $cor = if ($p.Nome -eq 'ROdin') { '#D946EF' } else { $cores[$i % $cores.Count] }; $i++
-        $g = New-Object Windows.Controls.Grid; $g.Margin = '0,4,0,4'
-        foreach ($w in 34, 0, 80, 60, 70) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = if ($w) { [Windows.GridLength]::new($w) } else { [Windows.GridLength]::new(1, 'Star') }; $g.ColumnDefinitions.Add($c) }
-        $sq = New-Object Windows.Controls.Border; $sq.Width = 26; $sq.Height = 26; $sq.CornerRadius = 8; $sq.HorizontalAlignment = 'Left'; $sq.VerticalAlignment = 'Center'
-        $cc = [Windows.Media.ColorConverter]::ConvertFromString($cor); $sq.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x40, $cc.R, $cc.G, $cc.B))
-        $mid = New-Object Windows.Controls.StackPanel; $mid.VerticalAlignment = 'Center'; $mid.Margin = '6,0,12,0'
-        $n = New-Object Windows.Controls.TextBlock; $n.Text = $p.Nome + $(if ($p.Qtd -gt 1) { "  ($($p.Qtd))" } else { '' }); $n.TextTrimming = 'CharacterEllipsis'
+        $g = New-Object Windows.Controls.Grid; $g.Margin = '0,5,0,5'
+        foreach ($w in @(5, 'Star'), @(6, 'Star'), @(78, 'Pixel'), @(68, 'Pixel'), @(54, 'Pixel')) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = New-Object Windows.GridLength $w[0], $w[1]; $g.ColumnDefinitions.Add($c) }
+        $n = New-Object Windows.Controls.TextBlock; $n.Text = $p.Nome + $(if ($p.Qtd -gt 1) { "  ($($p.Qtd))" } else { '' }); $n.ToolTip = $n.Text; $n.TextTrimming = 'CharacterEllipsis'; $n.VerticalAlignment = 'Center'; $n.Margin = '0,0,12,0'
         $vv = if ($script:TopModo -eq 'cpu') { [double]$p.Cpu } elseif ($script:TopModo -eq 'disk') { [double]$p.Io } else { [double]$p.Bytes }
-        $b = New-Object Windows.Controls.ProgressBar; $b.Maximum = 100; $b.Value = 100 * $vv / $max; $b.Height = 5; $b.Margin = '0,5,0,0'; $b.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString($cor)
-        [void]$mid.Children.Add($n); [void]$mid.Children.Add($b)
-        $vm = New-Object Windows.Controls.TextBlock; $vm.Text = (Fmt $p.Bytes); $vm.Foreground = Brush '#B9B9C2'; $vm.TextAlignment = 'Right'; $vm.VerticalAlignment = 'Center'
-        $vc = New-Object Windows.Controls.TextBlock; $vc.Text = $(if ($script:TopModo -eq 'disk') { "$(Fmt $p.Io)/s" } else { '{0:N0}%' -f $p.Cpu }); $vc.Foreground = Brush '#B9B9C2'; $vc.TextAlignment = 'Right'; $vc.VerticalAlignment = 'Center'
+        $b = New-Object Windows.Controls.ProgressBar; $b.Maximum = 100; $b.Value = 100 * $vv / $max; $b.Height = 6; $b.VerticalAlignment = 'Center'; $b.Foreground = Brush $AccentHex
+        $vm = New-Object Windows.Controls.TextBlock; $vm.Text = (Fmt $p.Bytes); $vm.TextAlignment = 'Right'; $vm.VerticalAlignment = 'Center'; $vm.Foreground = Brush $(if ($script:TopModo -eq 'mem') { '#FFFFFF' } else { '#B9B9C2' })
+        $vc = New-Object Windows.Controls.TextBlock; $vc.Text = $(if ($script:TopModo -eq 'disk') { "$(Fmt $p.Io)/s" } else { '{0:N0}%' -f $p.Cpu }); $vc.TextAlignment = 'Right'; $vc.VerticalAlignment = 'Center'; $vc.Foreground = Brush $(if ($script:TopModo -eq 'mem') { '#B9B9C2' } else { '#FFFFFF' })
         $bf = New-Object Windows.Controls.TextBlock; $bf.VerticalAlignment = 'Center'; $bf.TextAlignment = 'Right'
         if ($p.Nome -ne 'ROdin' -and $p.Proc -notin @('explorer', 'dwm', 'csrss', 'winlogon', 'svchost', 'MsMpEng', 'lsass', 'services')) {
             $bf.Text = 'Fechar'; $bf.Foreground = Brush '#FF99A4'; $bf.Cursor = 'Hand'; $bf.FontSize = 12; $bf.Tag = $p
             $bf.Add_MouseLeftButtonUp({ param($x) $pp = $x.Tag; if (Confirm "Fechar $($pp.Nome)? O que não estiver salvo nele será perdido." -Titulo 'Fechar programa' -Botao 'Fechar') { Get-Process -Name $pp.Proc -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue; Log "Fechado: $($pp.Nome)" } })
         }
-        [Windows.Controls.Grid]::SetColumn($mid, 1); [Windows.Controls.Grid]::SetColumn($vm, 2); [Windows.Controls.Grid]::SetColumn($vc, 3); [Windows.Controls.Grid]::SetColumn($bf, 4)
-        [void]$g.Children.Add($sq); [void]$g.Children.Add($mid); [void]$g.Children.Add($vm); [void]$g.Children.Add($vc); [void]$g.Children.Add($bf); [void]$spTop.Children.Add($g)
+        [Windows.Controls.Grid]::SetColumn($b, 1); [Windows.Controls.Grid]::SetColumn($vm, 2); [Windows.Controls.Grid]::SetColumn($vc, 3); [Windows.Controls.Grid]::SetColumn($bf, 4)
+        [void]$g.Children.Add($n); [void]$g.Children.Add($b); [void]$g.Children.Add($vm); [void]$g.Children.Add($vc); [void]$g.Children.Add($bf); [void]$spTop.Children.Add($g)
     }
 }
 $btnTopMem.Add_Click({ $script:TopModo = 'mem'; $Sync.TopModo = 'mem'; if ($Sync.Stats) { Update-Top $Sync.Stats } })
@@ -4676,25 +4681,21 @@ function Get-UltimoBoot {
 function Update-Atencao($s) {
     $av = New-Object System.Collections.ArrayList
     if ($script:RamVel -and $script:RamVel[0] -and $script:RamVel[1] -and $script:RamVel[0] -lt $script:RamVel[1] - 50) {
-        [void]$av.Add(@{ T = "A RAM está a $($script:RamVel[0]) MT/s, mas aceita $($script:RamVel[1]). Ligue o perfil EXPO/XMP na BIOS: mais FPS de graça."; B = 'Como fazer'; A = { Show-Aviso "1. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n2. Procure EXPO, A-XMP, D.O.C.P ou XMP (na MSI fica na tela inicial, botão A-XMP/EXPO).`n3. Escolha o Perfil 1, salve com F10 e confirme.`n`nSe o PC não ligar depois, ele volta sozinho ao padrão depois de 3 tentativas." 'Ligar o EXPO/XMP' } })
+        [void]$av.Add(@{ T = "A RAM está a $($script:RamVel[0]) MT/s, mas aceita $($script:RamVel[1]). Ligue o perfil EXPO/XMP na BIOS: mais FPS de graça."; S = 'Memória RAM abaixo da velocidade'; B = 'Como fazer'; A = { Show-Aviso "1. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n2. Procure EXPO, A-XMP, D.O.C.P ou XMP (na MSI fica na tela inicial, botão A-XMP/EXPO).`n3. Escolha o Perfil 1, salve com F10 e confirme.`n`nSe o PC não ligar depois, ele volta sozinho ao padrão depois de 3 tentativas." 'Ligar o EXPO/XMP' } })
     }
     $ub = Get-UltimoBoot
     if ($ub -eq [datetime]::MinValue -or ((Get-Date) - $ub).TotalDays -gt 14) {
-        [void]$av.Add(@{ T = $(if ($ub -eq [datetime]::MinValue) { 'O Windows não está medindo o tempo de boot.' } else { "Tempo de boot sem medição desde $($ub.ToString('dd/MM'))." }); B = 'Ver'; A = { Go-Page 'pInicializacao' } })
+        [void]$av.Add(@{ T = $(if ($ub -eq [datetime]::MinValue) { 'O Windows não está medindo o tempo de boot.' } else { "Tempo de boot sem medição desde $($ub.ToString('dd/MM'))." }); S = 'Tempo de boot sem medição'; B = 'Ver'; A = { Go-Page 'pInicializacao' } })
     }
-    if ($s -and $null -eq $s.CpuTemp -and -not $Sync.LhmAtivo) { [void]$av.Add(@{ T = 'A temperatura do processador não aparece: falta o leitor de sensores.'; B = 'Instalar'; A = { Install-Lhm } }) }
-    try { $c = Get-PSDrive C -EA Stop; if ($c.Free / ($c.Used + $c.Free) -lt 0.10) { [void]$av.Add(@{ T = "O disco C: está quase cheio ($(Fmt $c.Free) livres)."; B = 'Limpar'; A = { Go-Page 'pLimpeza' } }) } } catch {}
-    if ($s -and $s.Uptime -and $s.Uptime.TotalDays -gt 7) { [void]$av.Add(@{ T = "O PC está ligado há $([int]$s.Uptime.TotalDays) dias. Reiniciar deixa tudo mais leve."; B = $null; A = $null }) }
-    if ($script:Mon -and $script:Mon.Max -gt $script:Mon.Hz + 1) { [void]$av.Add(@{ T = "O monitor está a $($script:Mon.Hz) Hz, mas aceita $($script:Mon.Max) Hz."; B = 'Corrigir'; A = { Go-Page 'pPerifericos' } }) }
+    try { $c = Get-PSDrive C -EA Stop; if ($c.Free / ($c.Used + $c.Free) -lt 0.10) { [void]$av.Add(@{ T = "O disco C: está quase cheio ($(Fmt $c.Free) livres)."; S = 'Disco C: quase cheio'; B = 'Limpar'; A = { Go-Page 'pLimpeza' } }) } } catch {}
+    if ($s -and $s.Uptime -and $s.Uptime.TotalDays -gt 7) { [void]$av.Add(@{ T = "O PC está ligado há $([int]$s.Uptime.TotalDays) dias. Reiniciar deixa tudo mais leve."; S = "PC ligado há $([int]$s.Uptime.TotalDays) dias"; B = $null; A = $null }) }
+    if ($script:Mon -and $script:Mon.Max -gt $script:Mon.Hz + 1) { [void]$av.Add(@{ T = "O monitor está a $($script:Mon.Hz) Hz, mas aceita $($script:Mon.Max) Hz."; S = 'Monitor abaixo da taxa máxima'; B = 'Corrigir'; A = { Go-Page 'pPerifericos' } }) }
+    # por último: o botão de instalar o leitor fica logo abaixo deste aviso
+    if ($s -and $null -eq $s.CpuTemp -and -not $Sync.LhmAtivo) { [void]$av.Add(@{ T = 'A temperatura do processador não aparece: falta o leitor de sensores.'; S = 'Leitor de temperatura desligado'; B = $null; A = $null }) }
     $script:AvisosPendentes = $av.Count
-    try {
-        $vis = if ($av.Count) { 'Visible' } else { 'Collapsed' }; $dpSaudeAt.Visibility = $vis; $tSaudeAt.Visibility = $vis
-        $tSaudeAtQtd.Text = if ($av.Count -eq 1) { '1 item' } else { "$($av.Count) itens" }
-        $tSaudeAt.Text = (@($av | Select-Object -First 3 | ForEach-Object { $t = "$($_.T)"; if ($t.Length -gt 70) { $t = $t.Substring(0, 67) + '...' }; [string][char]0x2022 + ' ' + $t }) -join "`n")
-    } catch {}
+    $script:FaixaAv = @($av); Update-Faixa
     $spAtencao.Children.Clear()
-    $tAtencaoQtd.Text = if ($av.Count) { "$($av.Count) item(ns)" } else { '' }
-    if (-not $av.Count) { $ok = New-Object Windows.Controls.TextBlock; $ok.Text = '✓  Tudo em dia por aqui.'; $ok.Foreground = Brush '#86EFAC'; [void]$spAtencao.Children.Add($ok); return }
+    if (-not $av.Count) { $ok = New-Object Windows.Controls.TextBlock; $ok.Text = '✓  Nada pendente.'; $ok.Foreground = Brush '#86EFAC'; [void]$spAtencao.Children.Add($ok); return }
     foreach ($a in $av) {
         $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,0,0,6'
         if ($a.B) { $b = New-Object Windows.Controls.Button; $b.Content = $a.B; $b.Style = $win.FindResource('Ghost'); $b.MinHeight = 28; $b.Padding = '10,2'; $b.Margin = '10,0,0,0'; $b.Tag = $a.A; $b.Add_Click({ param($x) & $x.Tag }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b) }
@@ -4702,29 +4703,38 @@ function Update-Atencao($s) {
         [void]$spAtencao.Children.Add($dp)
     }
 }
+function Set-FaixaDet([bool]$Abre) { $gFaixaDet.Visibility = if ($Abre) { 'Visible' } else { 'Collapsed' }; Update-Faixa }
+function Update-Faixa {
+    $av = @($script:FaixaAv | Where-Object { $_ }); $n = $av.Count; $ab = $gFaixaDet.Visibility -eq 'Visible'
+    $tFaixa.Text = if ($n -gt 1) { "$n coisas precisam de você" } elseif ($n) { '1 coisa precisa de você' } elseif ("$($tScore.Text)" -match '^\d+$' -and [int]$tScore.Text -lt 80) { 'Dá para melhorar a saúde do PC' } else { 'Tudo em dia com o seu PC' }
+    $tFaixaSub.Text = if ($n) { (@($av | Select-Object -First 3 | ForEach-Object { $_.S }) -join '  ·  ') + $(if ($n -gt 3) { "  ·  e mais $($n - 3)" } else { '' }) } elseif ($tScore.Text -match '^\d+$') { "Saúde do PC: $($tScore.Text) de 100. $($tHist.Text)" } else { 'Clique em Analisar saúde para conferir disco, drivers, segurança e memória.' }
+    $btnFaixaVer.Content = if ($ab) { 'Fechar' } elseif ($n -gt 1) { "Ver as $n" } else { 'Ver detalhes' }
+    if ($n) { $bdFaixa.BorderBrush = Brush '#5A4A1F' } else { $bdFaixa.ClearValue([Windows.Controls.Border]::BorderBrushProperty) }
+}
+$btnFaixaVer.Add_Click({ Set-FaixaDet ($gFaixaDet.Visibility -ne 'Visible') })
 function Build-Atalhos {
     $ugAtalhos.Children.Clear()
     foreach ($x in @(
         @('E768', 'Modo Partida', { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } }),
+        @('E890', 'Overlay de FPS', { Switch-Overlay }),
+        @('E707', 'Teste de mapas', { Go-Page 'pDesempenho'; Set-DsAba 'mapas' }),
         @('E74D', 'Limpeza rápida', { Start-LimpezaRapida }),
-        @('E9F5', 'Liberar RAM', { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} }),
+        @('E9F5', 'Liberar memória', { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} }),
         @('E7A7', 'Central Desfazer', { Show-CentralDesfazer }))) {
-        $b = New-Object Windows.Controls.Button; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,8,0'; $b.Padding = '6,8'; $b.Tag = $x[2]
-        $sp = New-Object Windows.Controls.StackPanel
-        $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($x[0], 16); $g.FontFamily = $win.FindResource('Icons'); $g.FontSize = 18; $g.Foreground = Brush $AccentHex; $g.HorizontalAlignment = 'Center'
-        $n = New-Object Windows.Controls.TextBlock; $n.Text = $x[1]; $n.FontSize = 12; $n.HorizontalAlignment = 'Center'; $n.Margin = '0,4,0,0'
+        $b = New-Object Windows.Controls.Button; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,8,8'; $b.Padding = '10,8'; $b.HorizontalContentAlignment = 'Left'; $b.Tag = $x[2]
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
+        $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($x[0], 16); $g.FontFamily = $win.FindResource('Icons'); $g.FontSize = 16; $g.Foreground = Brush $AccentHex; $g.VerticalAlignment = 'Center'
+        $n = New-Object Windows.Controls.TextBlock; $n.Text = $x[1]; $n.FontSize = 13; $n.VerticalAlignment = 'Center'; $n.Margin = '9,0,0,0'
         [void]$sp.Children.Add($g); [void]$sp.Children.Add($n); $b.Content = $sp
         $b.Add_Click({ param($s) & $s.Tag }); [void]$ugAtalhos.Children.Add($b)
     }
 }
 Build-Atalhos
 # Personalizar o Painel: escolher quais cartões aparecem
-function Get-CardDe($el) { $n = $el; while ($n) { if ($n -is [Windows.Controls.Border] -and $n.Style -eq $win.FindResource('Card')) { return $n }; $n = [Windows.Media.VisualTreeHelper]::GetParent($n); if (-not $n) { break } }; $null }
 function Get-PainelCartoes {
-    [ordered]@{ 'Medidores (CPU, GPU, RAM e temperatura)' = @($ugGauges); 'Precisa de atenção e atalhos' = @(Get-CardDe $spAtencao); 'Saúde do PC' = @(Get-CardDe $tScore); 'Gráfico de uso' = @(Get-CardDe $cvLive)
-        'Monitor' = @(Get-CardDe $tMonNome); 'Rede' = @(Get-CardDe $tNet); 'Unidades' = @(Get-CardDe $btnDrivesDet); 'Programas usando mais agora' = @(Get-CardDe $spTop) }
+    [ordered]@{ 'Avisos e saúde do PC' = @($bdFaixa); 'Medidores (CPU, GPU, RAM e temperatura)' = @($ugGauges); 'Gráfico de uso' = @($bdUso); 'Atalhos' = @($bdAtalhos); 'Programas usando mais agora' = @($bdTop); 'Unidades' = @($spSecDiscos, $btnDrivesDet); 'Rede' = @($spSecRede, $btnNetSpeed); 'Monitor' = @($spSecMon, $btnMonGuia) }
 }
-function Apply-PainelOcultos { $oc = @($script:Cfg.PainelOcultos); $cs = Get-PainelCartoes; foreach ($k in $cs.Keys) { foreach ($c in $cs[$k]) { if ($c) { $c.Visibility = if ($oc -contains $k) { 'Collapsed' } else { 'Visible' } } } } }
+function Apply-PainelOcultos { $oc = @($script:Cfg.PainelOcultos); $cs = Get-PainelCartoes; foreach ($k in $cs.Keys) { foreach ($c in $cs[$k]) { if ($c) { $c.Visibility = if ($oc -contains $k) { 'Collapsed' } else { 'Visible' } } } }; $bdOutros.Visibility = if (@('Unidades', 'Rede', 'Monitor' | Where-Object { $oc -notcontains $_ }).Count) { 'Visible' } else { 'Collapsed' } }
 $btnPainelPers.Add_Click({
     $cm = New-Object Windows.Controls.ContextMenu; $oc = @($script:Cfg.PainelOcultos)
     foreach ($k in (Get-PainelCartoes).Keys) {
@@ -4750,7 +4760,7 @@ function Show-UltimaNota {
         $u = $h[-1]; $n = [int]$u.Nota
         $tScore.Text = "$n"; $cs = if ($n -ge 80) { '#3DDC84' } elseif ($n -ge 60) { '#F5B83D' } else { '#FF5C5C' }
         $pScoreArc.Stroke = Brush $cs; $pScoreArc.Data = Arc-Geo ($n / 100); Set-NotaEtiqueta $n
-        $tScoreLbl.Text = "última análise $("$($u.Data)".Substring(0, 5))"
+        $tScoreLbl.Text = "Última análise em $("$($u.Data)".Substring(0, 5))."
         return $u
     } catch { return $null }
 }
@@ -4760,10 +4770,10 @@ function Show-Hist {
         $h = @(Get-Content $HistFile -Raw | ConvertFrom-Json | ForEach-Object { $_ }); if (-not $h.Count) { return }
         $ult = $h[-1]; $dia = { param($x) "$($x.Data)".Substring(0, 5) }
         if ($h.Count -ge 2 -and [int]$h[-2].Nota -ne [int]$ult.Nota) {
-            $tHist.Text = '{0} de {1} para {2} em {3}' -f $(if ([int]$ult.Nota -gt [int]$h[-2].Nota) { 'Subiu' } else { 'Caiu' }), $h[-2].Nota, $ult.Nota, (& $dia $ult)
+            $tHist.Text = '{0} de {1} para {2} em {3}.' -f $(if ([int]$ult.Nota -gt [int]$h[-2].Nota) { 'Subiu' } else { 'Caiu' }), $h[-2].Nota, $ult.Nota, (& $dia $ult)
         } else {
             $desde = $ult; for ($k = $h.Count - 2; $k -ge 0; $k--) { if ([int]$h[$k].Nota -eq [int]$ult.Nota) { $desde = $h[$k] } else { break } }
-            $tHist.Text = "Estável desde $(& $dia $desde)"
+            $tHist.Text = "Estável desde $(& $dia $desde)."
         }
     } catch {}
 }
@@ -4847,7 +4857,6 @@ function Show-Issues($itens) {
 }
 
 $btnAnalisar.Add_Click({ $tScore.Text = '...'; Start-Task 'Análise de saúde do PC' $jobScore })
-$btnAnalisarCard.Add_Click({ $btnAnalisar.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) })
 
 # ================================================================= MEU PC
 $jobInfo = {
@@ -5052,10 +5061,13 @@ function Get-CleanCats([switch]$Todas) {
 $jobLimpeza = {
     $total = 0
     $dl = [Environment]::GetFolderPath('UserProfile') + '\Downloads'
+    # >>> arqs
     function Arqs($c) {
         if ($c.Id -eq 'downloads') { return @(Get-ChildItem -LiteralPath $dl -File -Force -EA SilentlyContinue | Where-Object { $_.Extension -match '^\.(exe|msi|iso|msix|appx)$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) }) }
-        $r = @(); foreach ($p in $c.Paths) { $r += @(Get-ChildItem -Path $p -Recurse -Force -File -EA Ignore) }; $r   # pasta negada é normal aqui: não vai para o erros.txt
+        # Resolve antes de entrar: com -Path e -Recurse, uma pasta que não existe faz o PowerShell procurar o nome dela na pasta de cima inteira (minutos no C:\Windows)
+        $r = @(); foreach ($p in $c.Paths) { foreach ($q in @(Resolve-Path -Path $p -EA Ignore)) { $r += @(Get-ChildItem -LiteralPath $q.ProviderPath -Recurse -Force -File -EA Ignore) } }; $r   # pasta negada é normal aqui: não vai para o erros.txt
     }
+    # >>> arqs-fim
     function Size($c) { [double](@(Arqs $c) | Measure-Object Length -Sum).Sum }
     foreach ($c in $Arg.Cats) {
         $antes = Size $c
@@ -5077,15 +5089,37 @@ function Update-LimpTotal {
     $sel = @(Get-CleanCats); $tot = 0; foreach ($c in $sel) { $tot += [double]$script:LimpTam[$c.Id] }
     $tLimpTotal.Text = if ($script:LimpTam.Count) { Fmt $tot } else { '--' }
     $btnLimpar.Content = if ($script:LimpTam.Count -and $tot -gt 0) { "Limpar $(Fmt $tot)" } else { 'Limpar selecionados' }
-    try { $c = Get-PSDrive C -EA Stop; $tLimpezaRes.Text = "C: com $(Fmt $c.Free) livres" + $(if ($tot -gt 0) { " → $(Fmt ($c.Free + $tot)) depois" } else { '' }) } catch {}
+    try {
+        $c = Get-PSDrive C -EA Stop; $tLimpezaRes.Text = "Disco C: com $(Fmt $c.Free) livres" + $(if ($tot -gt 0) { " → $(Fmt ($c.Free + $tot)) depois" } else { '' })
+        $q = Get-LimpBarra $c.Used $c.Free $tot; for ($i = 0; $i -lt 3; $i++) { $gLimpBar.ColumnDefinitions[$i].Width = New-Object Windows.GridLength $q[$i], 'Star' }
+    } catch {}
+    $sg = 0.0; foreach ($k in 'temp', 'wintemp', 'wu', 'thumb', 'crash') { $sg += [double]$script:LimpTam[$k] }; $tLimpSeg.Text = if ($script:LimpTam.Count) { Fmt $sg } else { '' }
+}
+# >>> limpeza
+# partes da barra do disco: em uso depois da limpeza, o que sai e o que já está livre
+function Get-LimpBarra([double]$Uso, [double]$Livre, [double]$Sai) { $t = [math]::Max(1.0, $Uso + $Livre); $s = [math]::Max(0.0, [math]::Min($Uso, $Sai)); $p = if ($s -gt 0) { [math]::Max(0.8, 100.0 * $s / $t) } else { 0 }; @([math]::Max(0.0, 100 * $Uso / $t - $p), $p, (100 * $Livre / $t)) }
+# itens sem nada para limpar saem da lista e viram uma linha só no fim (menos de 1 KB conta como nada)
+function Get-LimpVazios($Tam, $Cats) { @($Cats | Where-Object { $Tam.ContainsKey($_.Id) -and [double]$Tam[$_.Id] -lt 1KB }) }
+# >>> limpeza-fim
+function Show-LimpItens {
+    $cs = @(Get-CleanCats -Todas); $vz = @(Get-LimpVazios $script:LimpTam $cs); foreach ($c in $cs) { $el = $win.FindName("li_$($c.Id)"); if ($el) { $el.Visibility = if (@($vz | Where-Object { $_.Id -eq $c.Id }).Count) { 'Collapsed' } else { 'Visible' } } }
+    $spLimpConf.Visibility = if (@($vz | Where-Object { $_.Id -in 'downloads', 'lixeira', 'shader', 'browser', 'winold' }).Count -eq 5) { 'Collapsed' } else { 'Visible' }
+    $tLimpVazios.Visibility = if ($vz.Count) { 'Visible' } else { 'Collapsed' }; $tLimpVazios.Text = "Sem nada para limpar: $((@($vz | ForEach-Object { $_.Nome }) -join ', '))."
+    $nv = @(Get-Process -Name chrome, msedge, firefox -EA SilentlyContinue).Count -gt 0; $tg_browser.Child.Text = if ($nv) { 'navegador aberto' } else { 'seguro com ele fechado' }
+}
+function Show-LimpAuto {
+    $l = [bool]$script:Cfg.Manut; $tLimpAuto.Text = if ($l) { 'ligada' } else { 'desligada' }; $bdLimpAuto.Background = Brush $(if ($l) { '#1F2F25' } else { '#1E1E22' }); $tLimpAuto.Foreground = Brush $(if ($l) { '#86EFAC' } else { '#C5C5C5' })
+    $d = @{ Sunday = 'Todo domingo'; Monday = 'Toda segunda'; Tuesday = 'Toda terça'; Wednesday = 'Toda quarta'; Thursday = 'Toda quinta'; Friday = 'Toda sexta'; Saturday = 'Todo sábado' }["$($script:Cfg.ManutDia)"]
+    $tLimpAutoInfo.Text = if ($l) { "$d às $($script:Cfg.ManutHora), só os itens seguros." } else { 'Uma vez por semana, só os itens seguros.' }
 }
 function Show-LimpHist {
     $h = @(@($script:Cfg.LimpezaHist) | Where-Object { $_ })
     $tot = ($h | Measure-Object Bytes -Sum).Sum
     $tLimpHistTot.Text = Fmt ([double]$tot)
-    $tLimpHistInfo.Text = if ($h.Count) { "em $($h.Count) limpeza(s) · última em $($h[-1].Data) ($(Fmt ([double]$h[-1].Bytes)))" } else { 'Nenhuma limpeza ainda.' }
+    Show-LimpAuto
+    $tLimpHistInfo.Text = if ($h.Count) { "em $($h.Count) $(if ($h.Count -gt 1) { 'limpezas' } else { 'limpeza' }) · última em $($h[-1].Data) ($(Fmt ([double]$h[-1].Bytes)))" } else { 'Nenhuma limpeza ainda.' }
 }
-$Handlers['LimpezaCat'] = { param($v) $script:LimpTam[$v.Id] = [double]$v.Bytes; $tb = $win.FindName("sz_$($v.Id)"); if ($tb) { $tb.Text = if ($v.Id -eq 'winold' -and $v.Bytes -eq 0) { '—' } else { Fmt $v.Bytes } }; Update-LimpTotal }
+$Handlers['LimpezaCat'] = { param($v) $script:LimpTam[$v.Id] = [double]$v.Bytes; $tb = $win.FindName("sz_$($v.Id)"); if ($tb) { $tb.Text = if ($v.Id -eq 'winold' -and $v.Bytes -eq 0) { '—' } else { Fmt $v.Bytes } }; Update-LimpTotal; if ($script:LimpTam.Count -ge 10) { Show-LimpItens } }
 $Handlers['Limpeza'] = { param($v)
     if ($v.Modo -eq 'limpar') {
         $l = @(@($script:Cfg.LimpezaHist) | Where-Object { $_ }) + [pscustomobject]@{ Data = (Get-Date -Format 'dd/MM'); Bytes = [double]$v.Total }
@@ -5095,6 +5129,10 @@ $Handlers['Limpeza'] = { param($v)
     }
 }
 foreach ($cb in @($cTemp, $cWinTemp, $cWU, $cThumb, $cCrash, $cRecycle, $cShader, $cBrowser, $cDown, $cWinOld)) { $cb.Add_Click({ Update-LimpTotal }) }
+$tg_downloads.Add_MouseLeftButtonUp({ param($o, $e) $e.Handled = $true
+    $dl = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'; $l = @(Get-ChildItem -LiteralPath $dl -File -Force -EA SilentlyContinue | Where-Object { $_.Extension -match '^\.(exe|msi|iso|msix|appx)$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Sort-Object Length -Descending)
+    if (-not $l.Count) { Show-Aviso 'Nenhum instalador com mais de 30 dias em Downloads.' 'Instaladores antigos'; return }
+    if (Confirm ((@($l | Select-Object -First 12 | ForEach-Object { "• $($_.Name), $(Fmt $_.Length)" }) -join "`n") + $(if ($l.Count -gt 12) { "`n... e mais $($l.Count - 12)" } else { '' })) -Titulo "Instaladores antigos ($($l.Count))" -Botao 'Abrir a pasta') { Start-Process explorer.exe "`"$dl`"" } })
 $btnAnalisarLimpeza.Add_Click({ Start-Task 'Análise de limpeza' $jobLimpeza @{ Modo = 'analisar'; Cats = (Get-CleanCats -Todas) } })
 $btnLimpar.Add_Click({
     $sel = @(Get-CleanCats); if (-not $sel.Count) { Log 'Marque o que quer limpar.'; return }
@@ -8205,7 +8243,6 @@ function Update-Overlay($s) {
     }
 }
 $btnOverlay.Add_Click({ Switch-Overlay })
-$btnOverlayP.Add_Click({ Switch-Overlay })
 
 # ================================================================= GRAVAÇÃO DE SESSÕES / GRÁFICO
 $SessDir = Join-Path $DataDir 'sessoes'
@@ -10765,7 +10802,7 @@ function New-Gauge([string]$key, [string]$title) {
     $tr = New-Object Windows.Shapes.Ellipse; $tr.Width = 76; $tr.Height = 76; $tr.Stroke = Brush '#35353C'; $tr.StrokeThickness = 9; $tr.HorizontalAlignment = 'Center'; $tr.VerticalAlignment = 'Center'
     $ar = New-Object Windows.Shapes.Path; $ar.Stroke = Brush '#4F8CFF'; $ar.StrokeThickness = 9; $ar.StrokeStartLineCap = 'Round'; $ar.StrokeEndLineCap = 'Round'; $ar.Data = Arc-Geo 0
     [void]$gr.Children.Add($tr); [void]$gr.Children.Add($ar)
-    $pc = New-Object Windows.Controls.TextBlock; $pc.Text = '--'; $pc.FontSize = 18; $pc.FontWeight = 'Bold'; $pc.HorizontalAlignment = 'Center'; $pc.VerticalAlignment = 'Center'
+    $pc = New-Object Windows.Controls.TextBlock; $pc.Text = '--'; $pc.FontSize = 19; $pc.FontWeight = 'Bold'; $pc.HorizontalAlignment = 'Center'; $pc.VerticalAlignment = 'Center'
     $pc.FontFamily = New-Object Windows.Media.FontFamily('Segoe UI Variable Display, Segoe UI'); [void]$gr.Children.Add($pc)
     $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'; $sp.Margin = '16,0,0,0'; [Windows.Controls.Grid]::SetColumn($sp, 1)
     $hd = New-Object Windows.Controls.TextBlock; $hd.Text = $title; $hd.Style = $win.FindResource('Sub')
@@ -10774,19 +10811,21 @@ function New-Gauge([string]$key, [string]$title) {
     $un = New-Object Windows.Controls.TextBlock; $un.FontSize = 12; $un.Foreground = Brush '#B9B9C2'; $un.TextTrimming = 'CharacterEllipsis'
     [void]$vp.Children.Add($vl)
     $inf = New-Object Windows.Controls.TextBlock; $inf.Style = $win.FindResource('Sub'); $inf.FontSize = 12; $inf.TextTrimming = 'CharacterEllipsis'
-    [void]$sp.Children.Add($hd); [void]$sp.Children.Add($vp); [void]$sp.Children.Add($inf); [void]$sp.Children.Add($un)
+    [void]$sp.Children.Add($hd); [void]$sp.Children.Add($vp); [void]$sp.Children.Add($inf)
+    # temperatura com a etiqueta normal, morno ou quente
+    $lt = New-Object Windows.Controls.StackPanel; $lt.Orientation = 'Horizontal'; $lt.Margin = '0,3,0,0'; $un.VerticalAlignment = 'Center'; $un.Margin = '0,0,8,0'; [void]$lt.Children.Add($un)
+    $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 9; $tg.Padding = '9,1'; $tg.Visibility = 'Collapsed'; $tgT = New-Object Windows.Controls.TextBlock; $tgT.FontSize = 11; $tg.Child = $tgT; [void]$lt.Children.Add($tg); [void]$sp.Children.Add($lt)
     $det = New-Object Windows.Controls.TextBlock; $det.FontSize = 12; $det.Foreground = Brush '#C8C8D0'; $det.Margin = '0,4,0,0'; $det.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($det)
-    $spk = New-Object Windows.Controls.Canvas; $spk.Height = 34; $spk.Margin = '0,6,0,0'; $spk.ClipToBounds = $true; [void]$sp.Children.Add($spk)
+    $spk = New-Object Windows.Controls.Canvas; $spk.Height = 34; $spk.Margin = '0,6,0,0'; $spk.ClipToBounds = $true   # o gráfico grande logo abaixo já mostra a mesma linha
+    1..2 | ForEach-Object { $rw = New-Object Windows.Controls.RowDefinition; $rw.Height = [Windows.GridLength]::Auto; [void]$gd.RowDefinitions.Add($rw) }
     [void]$gd.Children.Add($gr); [void]$gd.Children.Add($sp)
     $card.Child = $gd; [void]$ugGauges.Children.Add($card)
-    $script:G[$key] = @{ Arc = $ar; Val = $vl; Unit = $un; Info = $inf; Det = $det; Spk = $spk; Pct = $pc }
+    $script:G[$key] = @{ Arc = $ar; Val = $vl; Unit = $un; Info = $inf; Det = $det; Spk = $spk; Pct = $pc; Tag = $tg; Txt = $sp; Anel = $gr }
 }
 New-Gauge 'Cpu' 'Processador'; New-Gauge 'Gpu' 'Placa de vídeo'; New-Gauge 'Ram' 'Memória RAM'
 # Temperatura em lista compacta (CPU, GPU e SSD do Windows)
 $script:TempRows = @{}
-$tcCard = New-Object Windows.Controls.Border; $tcCard.Style = $win.FindResource('Card')
 $tcSp = New-Object Windows.Controls.StackPanel
-$tcH = New-Object Windows.Controls.TextBlock; $tcH.Text = 'Temperatura'; $tcH.Style = $win.FindResource('Sub'); $tcH.Margin = '0,0,0,10'; [void]$tcSp.Children.Add($tcH)
 $script:TempTags = @{}
 foreach ($r in @(@('Cpu', 'Processador'), @('Gpu', 'Placa de vídeo'), @('Ssd', 'SSD do Windows'), @('Fan', 'Ventoinhas'))) {
     $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,5,0,5'
@@ -10797,7 +10836,7 @@ foreach ($r in @(@('Cpu', 'Processador'), @('Gpu', 'Placa de vídeo'), @('Ssd', 
     [Windows.Controls.DockPanel]::SetDock($vt, 'Right'); [void]$dp.Children.Add($vt)
     if ($r[0] -eq 'Fan') { $dp.Visibility = 'Collapsed'; $script:FanRow = $dp }
     $lb = New-Object Windows.Controls.TextBlock; $lb.Text = $r[1]; $lb.Foreground = Brush '#C5C5C5'; $lb.VerticalAlignment = 'Center'; [void]$dp.Children.Add($lb)
-    [void]$tcSp.Children.Add($dp); $script:TempRows[$r[0]] = $vt
+    if ($r[0] -in 'Ssd', 'Fan') { $vt.FontSize = 14; $dp.Margin = '0,3,0,3'; [void]$spTempOutros.Children.Add($dp) } else { [void]$tcSp.Children.Add($dp) }; $script:TempRows[$r[0]] = $vt   # processador e placa aparecem no próprio medidor
 }
 $script:TempNota = New-Object Windows.Controls.StackPanel; $script:TempNota.Margin = '0,6,0,0'
 $tnT = New-Object Windows.Controls.TextBlock; $tnT.Style = $win.FindResource('Sub'); $tnT.FontSize = 11; $tnT.TextWrapping = 'Wrap'
@@ -10805,16 +10844,29 @@ $tnT.Text = 'A placa-mãe não informa a temperatura da CPU ao Windows. O ROdin 
 [void]$script:TempNota.Children.Add($tnT)
 $script:BtnLhm = New-Object Windows.Controls.Button; $script:BtnLhm.Content = 'Instalar leitor de temperatura'; $script:BtnLhm.Style = $win.FindResource('Ghost'); $script:BtnLhm.HorizontalAlignment = 'Left'; $script:BtnLhm.Margin = '0,6,0,0'
 $script:BtnLhm.Add_Click({ Install-Lhm }); [void]$script:TempNota.Children.Add($script:BtnLhm)
-[void]$tcSp.Children.Add($script:TempNota)
-$tcCard.Child = $tcSp; [void]$ugGauges.Children.Add($tcCard)
+[void]$spLeitorTemp.Children.Add($script:TempNota)
 function Set-TempRow($k, $v, $w, $c) {
-    $t = $script:TempRows[$k]; $tg = $script:TempTags[$k]
+    $t = $script:TempRows[$k]; $tg = $script:TempTags[$k]; if ($k -eq 'Ssd') { $t.Parent.Visibility = if ($v) { 'Visible' } else { 'Collapsed' } }
     if ($null -eq $v -or "$v" -eq '' -or [double]$v -le 0) { $t.Text = '--'; $t.Foreground = Brush '#9D9D9D'; $tg.Visibility = 'Collapsed'; return }
     $t.Text = "$([int]$v) °C"
     $tg.Visibility = 'Visible'
     if ($v -ge $c) { $t.Foreground = Brush '#FF99A4'; $tg.Child.Text = 'quente'; $tg.Background = Brush '#3B1E22'; $tg.Child.Foreground = Brush '#FF99A4' }
     elseif ($v -ge $w) { $t.Foreground = Brush '#FCE100'; $tg.Child.Text = 'morno'; $tg.Background = Brush '#3A2F1A'; $tg.Child.Foreground = Brush '#FCE100' }
     else { $t.Foreground = Brush '#FFFFFF'; $tg.Child.Text = 'ok'; $tg.Background = Brush '#1F2F25'; $tg.Child.Foreground = Brush '#86EFAC' }
+}
+# Janela estreita: a coluna da direita desce para baixo da esquerda e o texto dos medidores vai para baixo do anel
+function Set-Empilha($Gd, [bool]$Um) {
+    $Gd.ColumnDefinitions[1].Width = if ($Um) { New-Object Windows.GridLength 0 } else { New-Object Windows.GridLength 3, 'Star' }
+    foreach ($c in $Gd.Children) { if ($c.Tag -ne 'esq') { [Windows.Controls.Grid]::SetColumn($c, [int](-not $Um)); [Windows.Controls.Grid]::SetRow($c, [int]$Um) } }
+}
+function Set-PaginaLargura([double]$W) {
+    if ($W -le 0) { return }; $um = $W -lt 860; if ($script:PagEstreita -eq $um) { return }; $script:PagEstreita = $um
+    foreach ($g in $gPnA, $gPnB, $gLpA) { $g.Children[0].Tag = 'esq'; Set-Empilha $g $um }; $ugAtalhos.Columns = if ($um) { 3 } else { 2 }
+    foreach ($k in 'Cpu', 'Gpu', 'Ram') { $x = $script:G[$k]; [Windows.Controls.Grid]::SetColumn($x.Txt, [int](-not $um)); [Windows.Controls.Grid]::SetRow($x.Txt, [int]$um); [Windows.Controls.Grid]::SetColumnSpan($x.Txt, $(if ($um) { 2 } else { 1 })); [Windows.Controls.Grid]::SetColumnSpan($x.Anel, $(if ($um) { 2 } else { 1 })); $x.Anel.HorizontalAlignment = 'Left'; $x.Txt.Margin = if ($um) { '4,8,0,0' } else { '16,0,0,0' } }
+}
+foreach ($pg in $pPainel, $pLimpeza) { $pg.Add_SizeChanged({ param($o, $e) Set-PaginaLargura $e.NewSize.Width }) }
+function Set-GaugeTag($k, [string]$Txt, [string]$Nv) {
+    $g = $script:G[$k].Tag; $g.Visibility = if ($Txt) { 'Visible' } else { 'Collapsed' }; $g.Child.Text = $Txt; $c = switch ($Nv) { 'crit' { @('#3B1E22', '#FF99A4') } 'warn' { @('#3A2F1A', '#FCE100') } default { @('#1F2F25', '#86EFAC') } }; $g.Background = Brush $c[0]; $g.Child.Foreground = Brush $c[1]
 }
 # Ventoinhas: as da placa-mãe (quando o leitor de sensores informa) ou a da placa de vídeo
 function Set-FanRow($s) {
@@ -11015,7 +11067,7 @@ $win.Add_SourceInitialized({
         }
     } catch { $win.Background = Brush $script:TemaBg }
 })
-$tPcName.Text = "$env:COMPUTERNAME  ·  monitorando em tempo real"
+$tPcName.Text = "$env:COMPUTERNAME  ·  monitorando em tempo real"; try { Update-Faixa } catch {}
 # Saudação do Painel (muda com a hora do dia)
 $script:NomeOla = if ("$($script:Cfg.Apelido)".Trim()) { "$($script:Cfg.Apelido)".Trim() } else { Get-NomeWindows }
 function Update-Saudacao {
@@ -12851,13 +12903,13 @@ $HandlersBase = @{
         $tScore.Text = $v.Score; Show-Issues @($v.Itens)
         $cs = if ($v.Score -ge 80) { '#3DDC84' } elseif ($v.Score -ge 60) { '#F5B83D' } else { '#FF5C5C' }
         $tScore.Foreground = Brush '#FFFFFF'; $pScoreArc.Stroke = Brush $cs; $pScoreArc.Data = Arc-Geo ([double]$v.Score / 100); Set-NotaEtiqueta ([int]$v.Score)
-        $tScoreLbl.Text = if ($v.Score -ge 80) { 'Bom' } elseif ($v.Score -ge 60) { 'Atenção' } else { 'Precisa de cuidado' }
+        $tScoreLbl.Text = 'Analisado agora.'
         try {
             $h = @(); if (Test-Path $HistFile) { $h = @(Get-Content $HistFile -Raw | ConvertFrom-Json | ForEach-Object { $_ }) }
             $h += [pscustomobject]@{ Data = (Get-Date -Format 'dd/MM/yyyy HH:mm'); Nota = $v.Score }
             ConvertTo-Json -InputObject @($h | Select-Object -Last 30) | Set-Content $HistFile -Encoding UTF8
         } catch {}
-        Show-Hist }
+        Show-Hist; Set-FaixaDet $true }
     'Info'        = { param($v) $txtInfo.Text = $v }
     'Disks'       = { param($v) $lvDisks.ItemsSource = @($v) }
     'Rede'        = { param($v) $tRedeRes.Text = $v }
