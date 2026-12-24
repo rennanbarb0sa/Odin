@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.42 (24/12/2026)
+
+- Corrigido: a gravação de partida dizia que estava gravando, mas não salvava nada
+- Teste de mapas: mede 3 mapas de 5 minutos com Ctrl + Alt + M, faz um relatório por minuto e diz o que limitou o FPS
+- No fim, uma análise geral mostra o que testar na configuração do jogo. Repetindo os mapas, ele compara antes e depois
+- Central de jogos agora reúne Modo Partida, Overlay e Desempenho em abas
+- Botão para baixar o PresentMon, o medidor de FPS
+
 ## 1.2.41 (23/12/2026)
 
 - Inicialização: cada programa mostra o motivo da sugestão, quem assina, quanto atrasou o boot e quanta memória usa agora

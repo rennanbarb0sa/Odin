@@ -694,6 +694,7 @@ function Atalho-Apertado([string]$nome) {
     if ($null -eq $vks -or $vks.Count -eq 0) { return $false }
     $todas = $true
     foreach ($vk in $vks) { if (-not [OdinWin]::Tecla($vk)) { $todas = $false; break } }
+    if ($todas -and $vks -notcontains 0x11 -and [OdinWin]::Tecla(0x11)) { $todas = $false }   # Ctrl + Alt + M é do Teste de mapas
     $antes = $E.EstadoTecla[$nome]; $E.EstadoTecla[$nome] = $todas
     return ($todas -and -not $antes)
 }

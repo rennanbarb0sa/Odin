@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.41'
+$OdinVersion = '1.2.42'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1454,11 +1454,11 @@ $xamlText = @'
     </Style>
     <!-- Menu lateral -->
     <Style x:Key="NavItem" TargetType="ListBoxItem">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#FFFFFF"/><Setter Property="Background" Value="Transparent"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="bd" Background="Transparent" CornerRadius="10" Margin="8,1" Height="38">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" Margin="8,1" Height="38">
               <Grid>
                 <Border x:Name="pill" Width="3" Height="16" CornerRadius="2" Background="__ACC__" HorizontalAlignment="Left" Visibility="Collapsed"/>
                 <ContentPresenter VerticalAlignment="Center" Margin="12,0,8,0"/>
@@ -1866,7 +1866,7 @@ $xamlText = @'
         <ScrollViewer x:Name="pOtimizar" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
             <DockPanel Margin="0,0,0,14">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                 <Button x:Name="btnOtzJogos" Content="Jogos"/>
                 <Button x:Name="btnOtzSistema" Content="Sistema" Style="{StaticResource Ghost}"/>
               </StackPanel>
@@ -2828,7 +2828,7 @@ $xamlText = @'
         <!-- ===================== MODO PARTIDA ===================== -->
         <ScrollViewer x:Name="pPartida" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <TextBlock Text="Modo Partida" Style="{StaticResource H1}"/>
+            <TextBlock Text="Central de jogos" Style="{StaticResource H1}"/>
             <TextBlock Text="Um clique antes de jogar: fecha o que pesa, deixa o PC no máximo e restaura tudo quando você terminar." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
             <Border Style="{StaticResource Card}">
               <DockPanel>
@@ -2887,7 +2887,7 @@ $xamlText = @'
         <!-- ===================== OVERLAY ===================== -->
         <ScrollViewer x:Name="pOverlay" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <TextBlock Text="Overlay" Style="{StaticResource H1}"/>
+            <TextBlock Text="Central de jogos" Style="{StaticResource H1}"/>
             <TextBlock Text="FPS real, 1% mais baixos e o gráfico do tempo de quadro por cima do jogo, estilo Afterburner. Alt+O mostra ou esconde, Alt+M move, Alt+K deixa compacto." Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,12"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -3117,17 +3117,19 @@ $xamlText = @'
         <!-- ===================== DESEMPENHO ===================== -->
         <ScrollViewer x:Name="pDesempenho" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <TextBlock Text="Desempenho" Style="{StaticResource H1}"/>
+            <TextBlock Text="Central de jogos" Style="{StaticResource H1}"/>
             <TextBlock Text="Grave suas partidas, compare antes e depois e veja a latência até os servidores." Style="{StaticResource Sub}" Margin="0,0,0,12"/>
             <Border HorizontalAlignment="Left" Background="#26262B" BorderBrush="#2E2E34" BorderThickness="1" CornerRadius="12" Padding="4" Margin="0,0,0,12">
               <StackPanel x:Name="spDsAbas" Orientation="Horizontal"/>
             </Border>
+            <StackPanel x:Name="spMapas" Visibility="Collapsed"/>
             <Border x:Name="bdDsPartidas" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                   <WrapPanel DockPanel.Dock="Right">
                     <TextBlock Text="Meta de FPS" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,8"/>
                     <TextBox x:Name="tbMetaFps" Width="56" Margin="0,0,12,8" VerticalContentAlignment="Center"/>
+                    <Button x:Name="btnPmBaixar" Content="Baixar PresentMon" Visibility="Collapsed"/>
                     <Button x:Name="btnRec" Content="●  Gravar agora"/>
                     <Button x:Name="btnRecStop" Content="Parar e salvar" Style="{StaticResource Ghost}"/>
                     <Button x:Name="btnSessaoPasta" Content="Abrir pasta" Style="{StaticResource Ghost}"/>
@@ -5451,6 +5453,23 @@ $btnDesfazerTudo.Add_Click({
 })
 $btnReiniciar.Add_Click({ if (Confirm 'Reiniciar o PC agora? Salve o que estiver aberto antes.') { shutdown.exe /r /t 10 /c "ROdin: reiniciando para concluir os ajustes" } })
 $btnMedir.Add_Click({ Go-Page 'pDesempenho'; Log 'Rode o benchmark agora, aplique os ajustes e rode de novo. O histórico do benchmark mostra a diferença.' })
+# Abas da Central de jogos: a mesma barra em cada uma das páginas que ficam dentro dela
+$script:CjBarras = @{}
+function Update-CjBarra {
+    foreach ($pg in $script:CjBarras.Keys) {
+        $w = $script:CjBarras[$pg]; $w.Children.Clear(); $at = if ($pg -eq 'pOtimizar') { if ($script:OtzTab -eq 'Sistema') { 'sis' } else { 'jogos' } } else { $pg }
+        foreach ($x in @(@('jogos', 'E7FC', 'Meus jogos'), @('pPartida', 'E768', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'), @('sis', 'E770', 'Ajustes do Windows'))) {
+            $b = New-Object Windows.Controls.Button; $b.Tag = $x[0]; $b.Margin = '0'; $b.MinHeight = 36; $b.Padding = '16,6'; $tb = New-Object Windows.Controls.TextBlock; $r0 = New-Object Windows.Documents.Run([string][char][Convert]::ToInt32($x[1], 16)); $r0.FontFamily = $win.FindResource('Icons'); [void]$tb.Inlines.Add($r0); [void]$tb.Inlines.Add((New-Object Windows.Documents.Run("  $($x[2])"))); $b.Content = $tb
+            if ($x[0] -eq $at) { $b.Style = $win.FindResource('Ghost'); $b.FontWeight = 'SemiBold'; $b.Background = Brush $AccentSel; $b.BorderBrush = Brush $AccentHex; $r0.Foreground = Brush $AccentHex } else { $b.Style = $win.FindResource('IconBtn'); $b.FontFamily = $win.FontFamily; $b.FontSize = 14; $b.Foreground = Brush '#B9B9C2' }
+            $b.Add_Click({ param($s) switch ([string]$s.Tag) { 'jogos' { if ($pOtimizar.Visibility -eq 'Visible' -and $script:OtzTab -eq 'Jogos') { Set-CjVista 'lista'; Show-Jogos } else { Go-Page 'pOtimizar'; Set-OtzTab 'Jogos' } } 'sis' { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema' } default { Go-Page ([string]$s.Tag) } } }); [void]$w.Children.Add($b)
+        }
+    }
+}
+foreach ($pg in $pOtimizar, $pPartida, $pOverlay, $pDesempenho) {
+    $bd = New-Object Windows.Controls.Border; $bd.HorizontalAlignment = 'Left'; $bd.Background = Brush '#26262B'; $bd.BorderBrush = Brush '#2E2E34'; $bd.BorderThickness = 1; $bd.CornerRadius = 12; $bd.Padding = 4; $bd.Margin = '0,0,0,14'
+    $w = New-Object Windows.Controls.WrapPanel; $bd.Child = $w; $script:CjBarras[$pg.Name] = $w; $pg.Content.Children.Insert($(if ($pg.Name -eq 'pOtimizar') { 1 } else { 2 }), $bd)
+}
+Update-CjBarra
 function Set-OtzTab([string]$t) {
     $j = $t -eq 'Jogos'
     $spOtzJogos.Visibility = if ($j) { 'Visible' } else { 'Collapsed' }
@@ -5458,7 +5477,7 @@ function Set-OtzTab([string]$t) {
     if ($j) { $btnOtzSistema.Style = $win.FindResource('Ghost'); $btnOtzJogos.ClearValue([Windows.FrameworkElement]::StyleProperty) }
     else { $btnOtzJogos.Style = $win.FindResource('Ghost'); $btnOtzSistema.ClearValue([Windows.FrameworkElement]::StyleProperty) }
     $tOtzSub.Text = if ($j) { 'Escolha um jogo para ver o que está certo, o que pode melhorar e por quê.' } else { 'Cada ajuste mostra o nível de risco e pode ser desfeito. O valor original fica salvo na Central Desfazer.' }
-    $script:OtzTab = $t; if ($j -and -not $script:CjPronta) { Show-Jogos } elseif ($j -and $script:CjVista -eq 'jogo' -and $script:JogoSel) { Show-Jogo $script:JogoSel }
+    $script:OtzTab = $t; Update-CjBarra; if ($j -and -not $script:CjPronta) { Show-Jogos } elseif ($j -and $script:CjVista -eq 'jogo' -and $script:JogoSel) { Show-Jogo $script:JogoSel }
 }
 $btnOtzSistema.Add_Click({ Set-OtzTab 'Sistema' })
 $btnOtzJogos.Add_Click({ if ($script:OtzTab -eq 'Jogos') { Set-CjVista 'lista'; Show-Jogos } else { Set-OtzTab 'Jogos' } })
@@ -8201,40 +8220,42 @@ function Install-PresentMon {
     $tPmStatus.Text = 'Baixando o PresentMon (oficial da Intel, GitHub)...'
     Start-MotorOficial @('presentmon') 'PmPronto' 'ok'
 }
-$Handlers['PmPronto'] = { param($v) Update-PmStatus; if (Find-PresentMon) { Log 'PresentMon pronto: as próximas partidas gravam o FPS.' } }
+$Handlers['PmPronto'] = { param($v) Update-PmStatus; if ($script:DsAba -eq 'mapas') { Show-Mapas }; if (Find-PresentMon) { Log 'PresentMon pronto: as próximas partidas gravam o FPS.' } }
 function Update-PmStatus {
     $pm = Find-PresentMon
     if ($pm) { $tPmStatus.Text = 'Grava sozinho quando o Modo Partida liga. FPS medido pelo PresentMon (Intel).'; $tPmStatus.Foreground = Brush '#9A9AA5'; $tPmStatus.Cursor = $null; $tPmStatus.Tag = $null }
-    else { $tPmStatus.Text = 'Sem o medidor de FPS: clique aqui para baixar o PresentMon (grátis, oficial da Intel).'; $tPmStatus.Foreground = Brush $AccentHex; $tPmStatus.Cursor = [Windows.Input.Cursors]::Hand; $tPmStatus.Tag = 'baixar' }
+    else { $tPmStatus.Text = 'Falta o PresentMon, o medidor de FPS grátis da Intel. Sem ele, a gravação não mostra o FPS.'; $tPmStatus.Foreground = Brush '#F5B83D' }
+    $btnPmBaixar.Visibility = if ($pm) { 'Collapsed' } else { 'Visible' }
 }
-$tPmStatus.Add_MouseLeftButtonUp({ if ($tPmStatus.Tag -eq 'baixar') { Install-PresentMon } })
+$btnPmBaixar.Add_Click({ Install-PresentMon })
 function Get-JogoProcAtual {
-    if ($script:JogoAtivo -and $script:JogoAtivo.Exe) { return [IO.Path]::GetFileName($script:JogoAtivo.Exe) }
+    if ($script:JogoAtivo -and $script:JogoAtivo.Pid) { $p = Get-Process -Id $script:JogoAtivo.Pid -EA SilentlyContinue; if ($p) { return "$($p.ProcessName).exe" } }
     if ($script:Partida -and $script:Partida.Proc) { return "$($script:Partida.Proc).exe" -replace '\.exe\.exe$', '.exe' }
     $null
 }
 function Start-Rec {
-    if ($script:Rec) { return }; $script:Rec = New-Object System.Collections.ArrayList; $script:RecStart = Get-Date; Log 'Gravação de desempenho iniciada.'
+    # lista vazia conta como "falso" no PowerShell: comparar sempre com $null
+    if ($null -ne $script:Rec) { Log 'A gravação já está em andamento.'; return }; $script:Rec = New-Object System.Collections.ArrayList; $script:RecStart = Get-Date; Log 'Gravação de desempenho iniciada.'
+    $tRecStatus.Text = '● Gravando... 0min 00s'; $btnRec.IsEnabled = $false
     $script:RecPm = $null; $pm = Find-PresentMon; $proc = Get-JogoProcAtual
     if ($pm -and $proc) {
-        $csv = Join-Path $SessDir ("sessao-{0:yyyyMMdd-HHmm}.frames.csv" -f $script:RecStart)
+        $csv = Join-Path $SessDir ("sessao-{0:yyyyMMdd-HHmmss}.frames.csv" -f $script:RecStart)
         try {
-            $script:RecPm = Start-Process -FilePath $pm -ArgumentList @('--process_name', $proc, '--output_file', "`"$csv`"", '--stop_existing_session', '--no_console_stats', '--v1_metrics') -WindowStyle Hidden -PassThru
+            $script:RecPm = Start-PmSessao $pm $proc $csv 'OdinPartida'; $script:RecPmExe = $pm
             $script:RecPmCsv = $csv; $script:RecJogo = $proc; Log "Medindo FPS do $proc."
         } catch { Log "Não consegui iniciar o PresentMon: $($_.Exception.Message)" }
-    } elseif (-not $pm) { Log 'Gravando sem FPS: baixe o PresentMon em Desempenho.' }
+    } elseif (-not $pm) { Log 'Gravando sem FPS: baixe o PresentMon em Desempenho.' } else { Log 'Gravando sem FPS: não achei o jogo aberto. Abra o jogo antes de gravar.' }
 }
 
 function Stop-Rec {
-    if (-not $script:Rec) { return }
+    if ($null -eq $script:Rec) { return }; $btnRec.IsEnabled = $true
     $data = $script:Rec; $script:Rec = $null
     if ($data.Count -lt 5) { Log 'Gravação muito curta, não foi salva.'; $tRecStatus.Text = ''; return }
-    $f = Join-Path $SessDir ("sessao-{0:yyyyMMdd-HHmm}.csv" -f $script:RecStart)
+    $f = Join-Path $SessDir ("sessao-{0:yyyyMMdd-HHmmss}.csv" -f $script:RecStart)
     $data | Export-Csv -Path $f -NoTypeInformation -Encoding UTF8
     Log "Sessão salva: $f ($($data.Count) s)"
     if ($script:RecPm) {
-        try { Stop-Process -Id $script:RecPm.Id -Force -EA SilentlyContinue } catch {}
-        Start-Sleep -Milliseconds 600
+        Stop-PmSessao $script:RecPm $script:RecPmExe 'OdinPartida'
         Start-Task 'Calcular FPS da partida' {
             $csv = $Arg.Csv; if (-not (Test-Path -LiteralPath $csv)) { Log 'O PresentMon não gravou quadros (o jogo estava aberto?).'; return }
             $rows = Import-Csv -LiteralPath $csv
@@ -8249,6 +8270,7 @@ function Stop-Rec {
             $trav = @($ft | Where-Object { $_ -gt [math]::Max(50, $med * 2.5) }).Count
             $porSeg = @()
             if ($tc) { $t0 = $null; $acc = @{}; foreach ($r in $rows) { $s = [double]("$($r.$tc)" -replace ',', '.'); if ($tc -eq 'TimeInMs') { $s = $s / 1000 }; if ($null -eq $t0) { $t0 = $s }; $k = [int][math]::Floor($s - $t0); $acc[$k] = 1 + [int]$acc[$k] }; $porSeg = @(0..([math]::Max(0, ($acc.Keys | Measure-Object -Maximum).Maximum)) | ForEach-Object { [int]$acc[$_] }) }
+            if ($porSeg.Count -gt 3) { $porSeg = @($porSeg[0..($porSeg.Count - 2)]) }   # o último segundo vem pela metade
             $res = [pscustomobject]@{ Jogo = $Arg.Jogo; Fps = [math]::Round($avg); Low1 = [math]::Round(1000 / $p99); Travadas = $trav; PorSeg = $porSeg }
             $res | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath ($Arg.Base + '.fps.json') -Encoding UTF8
             Remove-Item -LiteralPath $csv -Force -EA SilentlyContinue
@@ -8268,7 +8290,7 @@ function Load-Sessoes {
         $fps = Get-SessFps $_.FullName
         $n = 0; try { $n = @(Get-Content -LiteralPath $_.FullName -EA Stop).Count - 1 } catch {}
         $sp = New-Object Windows.Controls.StackPanel
-        $a = New-Object Windows.Controls.TextBlock; $a.Text = if ($fps -and $fps.Jogo) { ($fps.Jogo -replace '\.exe$', '') } else { 'Partida' }; $a.FontWeight = 'SemiBold'
+        $a = New-Object Windows.Controls.TextBlock; $a.Text = if ($fps -and $fps.Jogo) { ($fps.Jogo -replace '\.exe$', '') } else { 'Partida' }; $a.FontWeight = 'SemiBold'; $a.Foreground = Brush '#FFFFFF'
         $b = New-Object Windows.Controls.TextBlock; $b.FontSize = 12; $b.Foreground = Brush '#9A9AA5'; $b.Text = "$quando · $([math]::Max(1, [math]::Round($n / 60))) min" + $(if ($fps) { " · $($fps.Fps) FPS" } else { '' })
         [void]$sp.Children.Add($a); [void]$sp.Children.Add($b); $i.Content = $sp
         [void]$cbSessoes.Items.Add($i)
@@ -8283,7 +8305,7 @@ function New-Kpi([string]$rot, [string]$val, [string]$cor = '') {
     [void]$sp.Children.Add($a); [void]$sp.Children.Add($b); $bd.Child = $sp; $bd
 }
 $Handlers['FpsPronto'] = { param($v) Load-Sessoes; if ($cbSessoes.Items.Count) { $cbSessoes.SelectedIndex = 0 } }
-function Num($v) { if ("$v" -eq '') { $null } else { [double]$v } }
+function Num($v) { if ("$v" -eq '') { $null } else { [double]("$v" -replace ',', '.') } }
 $script:SessOcultas = @()
 foreach ($lg in @($lgSessFps, $lgSessCpu, $lgSessGpu, $lgSessGpuTemp, $lgSessCpuTemp, $lgSessPing)) {
     $lg.Add_MouseLeftButtonUp({ param($s) $k = [string]$s.Tag
@@ -8366,20 +8388,24 @@ function Show-Comparacao($fa, $fb) {
     [void]$ugSessKpi.Children.Add((New-Kpi 'Ping médio' "$([int]$a.PingAvg) vs $([int]$b.PingAvg) ms"))
     $tSessaoRes.Text = '💡 Comparando a partida mais nova (primeiro número) com a mais antiga. O gráfico mostra a mais nova.'; $bdSessNota.Visibility = 'Visible'
 }
-$btnRec.Add_Click({ Start-Rec })
+$btnRec.Add_Click({
+    if (-not (Find-PresentMon)) { if (Confirm 'Falta o PresentMon, o medidor de FPS grátis da Intel. Sem ele, a gravação guarda temperatura e uso, mas não o FPS. Baixar agora?' 'Medidor de FPS' 'Baixar') { Install-PresentMon; return } }
+    Start-Rec })
 $btnRecStop.Add_Click({ Stop-Rec })
 $cbSessoes.Add_SelectionChanged({
     $sel = @($cbSessoes.SelectedItems)
     if ($sel.Count -ge 2) { $o = @($sel | Sort-Object { $cbSessoes.Items.IndexOf($_) }); Show-Comparacao $o[0].Tag $o[1].Tag }
     elseif ($cbSessoes.SelectedItem) { Show-Sessao $cbSessoes.SelectedItem.Tag } })
 # Sub-abas do Desempenho
+. (Join-Path $OdinDir 'modulos\Mapas.ps1')
 function Set-DsAba([string]$a) {
     $script:DsAba = $a
     $bdDsPartidas.Visibility = if ($a -eq 'partidas') { 'Visible' } else { 'Collapsed' }
+    $spMapas.Visibility = if ($a -eq 'mapas') { 'Visible' } else { 'Collapsed' }; if ($a -eq 'mapas') { Show-Mapas }
     $bdDsBench.Visibility = if ($a -eq 'bench') { 'Visible' } else { 'Collapsed' }
     $bdDsLat.Visibility = if ($a -eq 'lat') { 'Visible' } else { 'Collapsed' }
     $spDsAbas.Children.Clear()
-    foreach ($x in @(@('partidas', 'E7FC', 'Partidas'), @('bench', 'E9D9', 'Benchmark'), @('lat', 'E701', 'Latência'))) {
+    foreach ($x in @(@('partidas', 'E7FC', 'Partidas'), @('mapas', 'E707', 'Teste de mapas'), @('bench', 'E9D9', 'Benchmark'), @('lat', 'E701', 'Latência'))) {
         $b = New-Object Windows.Controls.Button; $b.Tag = $x[0]; $b.Margin = '0'; $b.MinHeight = 36; $b.Padding = '16,6'
         $tb = New-Object Windows.Controls.TextBlock; $r0 = New-Object Windows.Documents.Run([string][char][Convert]::ToInt32($x[1], 16)); $r0.FontFamily = $win.FindResource('Icons'); [void]$tb.Inlines.Add($r0); [void]$tb.Inlines.Add((New-Object Windows.Documents.Run("  $($x[2])"))); $b.Content = $tb
         if ($x[0] -eq $a) { $b.Style = $win.FindResource('Ghost'); $b.FontWeight = 'SemiBold'; $b.Background = Brush $AccentSel; $b.BorderBrush = Brush $AccentHex; $r0.Foreground = Brush $AccentHex }
@@ -8554,7 +8580,7 @@ function Start-Partida {
         if ($script:Partida.Servicos) { Log 'Windows Update pausado durante o jogo.' }
     }
     if ($oOverlay.IsChecked) { Start-OdinOverlay; $script:Partida.Overlay = $true }
-    if ($oRec.IsChecked -and -not $script:Rec) { Start-Rec; $script:Partida.Rec = $true }
+    if ($oRec.IsChecked -and $null -eq $script:Rec) { Start-Rec; $script:Partida.Rec = $true }
     Start-Task 'Preparar partida' {
         $closed = @()
         foreach ($n in $Arg.Fechar) {
@@ -9161,7 +9187,7 @@ function Update-Extras {
     if ($pPainel.Visibility -eq 'Visible') { Draw-Live }
     Update-Overlay $s
     Check-Alerts $s
-    if ($script:Rec) {
+    if ($null -ne $script:Rec) {
         [void]$script:Rec.Add([pscustomobject]@{ Seg = [int]((Get-Date) - $script:RecStart).TotalSeconds; Cpu = $s.Cpu; Gpu = $s.Gpu; GpuTemp = $s.GpuTemp; CpuTemp = $s.CpuTemp; Ram = [int]$rp; Ping = $s.Ping })
         $el = (Get-Date) - $script:RecStart
         $tRecStatus.Text = "● Gravando... {0}min {1:00}s" -f [int][math]::Floor($el.TotalMinutes), $el.Seconds
@@ -10392,8 +10418,8 @@ Update-AvSino $false
 
 # ================================================================= LAYOUT WINDOWS 11
 $NavDef = @(
-    @('INÍCIO', @(@('pPainel', 'E80F', 'Painel'), @('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))),
-    @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E7FC', 'Central de jogos'), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
+    @('INÍCIO', @(,@('pPainel', 'E80F', 'Painel'))),
+    @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E7FC', 'Central de jogos', 'dentro', @(@('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
     @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
     @('PROGRAMAS', @(@('pProgramas', 'E719', 'Programas'), @('pDesinstalar', 'E71D', 'Desinstalador'))),
     @('MANUTENÇÃO', @(@('pBackup', 'E74E', 'Backup e formatação'), @('pReparo', 'E90F', 'Reparo e segurança'), @('pRede', 'E701', 'Rede e internet'), @('pDrivers', 'E896', 'Drivers'), @('pPerifericos', 'E765', 'Periféricos'))),
@@ -10403,6 +10429,7 @@ $NavDef = @(
 # todas as páginas, com as de dentro das pastas (para a busca, o "onde estou" e a bandeja)
 $script:NavPaginas = @(foreach ($g in $NavDef) { foreach ($it in $g[1]) {
             , @($it[0], $it[1], $it[2], $g[0])
+            if ($it[3] -eq 'dentro') { foreach ($f in $it[4]) { , @($f[0], $f[1], $f[2], $it[2]) } }
             if ($it.Count -ge 4 -and $it[3] -is [array]) { foreach ($f in $it[3]) { if ($f[3] -ne 'breve') { , @($f[0], $f[1], $f[2], $it[2]) } } }
         } })
 $NavColors = @{ pPainel = '#3B82F6'; pPartida = '#A855F7'; pOverlay = '#06B6D4'; pDesempenho = '#F97316'; pMeuPC = '#06B6D4'; pLinha = '#8B5CF6'; pLuz = '#EAB308'; pLimpeza = '#10B981'; pOtimizar = '#F59E0B'
@@ -10413,7 +10440,7 @@ $script:NavHeaders = New-Object System.Collections.ArrayList
 $script:NavFirst = $null
 $script:NavGlyphs = @{}
 $script:NavBadges = @{}
-$script:NavFilhos = New-Object System.Collections.ArrayList
+$script:NavFilhos = New-Object System.Collections.ArrayList; $script:NavDentro = New-Object System.Collections.ArrayList; $script:NavPai = @{}
 $script:NavPastaAberta = -not [bool]$script:Cfg.NavPastaFechada
 function New-NavItem($it, [bool]$filho) {
     $li = New-Object Windows.Controls.ListBoxItem; $li.Style = $win.FindResource('NavItem'); $li.Tag = $it[0]; $li.ToolTip = $it[2]
@@ -10444,6 +10471,8 @@ function New-NavItem($it, [bool]$filho) {
     }
     if (-not $script:NavFirst) { $script:NavFirst = $li }
     if ($it.Count -ge 4 -and $it[3] -is [array]) { foreach ($f in $it[3]) { New-NavItem $f $true } }
+    # páginas que ficam dentro de outra: não aparecem no menu, só na busca e nas abas da página
+    if ($it[3] -eq 'dentro') { foreach ($f in $it[4]) { New-NavItem $f $false; $x = $Nav.Items[$Nav.Items.Count - 1]; $x.Visibility = 'Collapsed'; [void]$script:NavDentro.Add($x); $script:NavPai[$f[0]] = $it[0] } }
 }
 function Set-NavPasta([bool]$aberta) {
     $script:NavPastaAberta = $aberta
@@ -10458,6 +10487,7 @@ foreach ($g in $NavDef) {
     foreach ($it in $g[1]) { New-NavItem $it $false }
 }
 function Update-NavGlow([string]$tag) {
+    $pai = $script:NavPai[$tag]; foreach ($li in $Nav.Items) { if ($li.Tag -and $script:NavPai.Values -contains $li.Tag) { if ($pai -eq $li.Tag) { $li.Background = Brush $AccentSel } else { $li.Background = [Windows.Media.Brushes]::Transparent } } }; if ($pai) { $tag = $pai }
     foreach ($k in @($script:NavGlyphs.Keys)) { $script:NavGlyphs[$k].Foreground = if ($k -eq $tag) { Brush $AccentHex } else { Brush '#C5C5C5' } }
     foreach ($t in $script:NavTexts) { $t.FontWeight = if ($t.Tag -eq $tag) { 'SemiBold' } else { 'Normal' } }
 }
@@ -10512,7 +10542,7 @@ function Filter-Nav([string]$q) {
         if ($ok) { $temNoGrupo = $true }
     }
     if ($hdr) { $hdr.Visibility = if ($temNoGrupo -or -not $q) { 'Visible' } else { 'Collapsed' } }
-    if (-not $q) { Set-NavPasta $script:NavPastaAberta }
+    if (-not $q) { Set-NavPasta $script:NavPastaAberta; foreach ($x in $script:NavDentro) { $x.Visibility = 'Collapsed' } }
 }
 $tbNavBusca.Add_TextChanged({ Filter-Nav $tbNavBusca.Text })
 $tbNavBusca.Add_KeyDown({ param($s, $e)
@@ -10543,7 +10573,7 @@ $script:PaletaFuncoes = @(
     @('Mouse, teclado e headset', 'pPerifericos', 'mouse teclado headset microfone som controle webcam polling'),
     @('Celular Android', 'pAndroid', 'celular android adb whatsapp fotos'), @('Smart TV', 'pTv', 'tv android tv controle remoto'),
     @('Pendrive ROdin', 'pPendrive', 'pendrive portatil'), @('Tema, cor e aparência', 'pConfig', 'tema cor destaque aparencia claro escuro'),
-    @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pPartida', 'overlay fps')
+    @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
 )
 $script:PaletaAcoes = @(
     @{ N = 'Iniciar ou encerrar o Modo Partida'; K = 'modo partida jogar'; A = { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } } }
@@ -12309,6 +12339,9 @@ using System; using System.Runtime.InteropServices; using System.Collections.Gen
 public static class RodinHot {
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+    public static int Frente() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return (int)p; }
     static Queue<int> q = new Queue<int>();
     public static IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg == 0x312) { lock (q) q.Enqueue(w.ToInt32()); handled = true; } return IntPtr.Zero; }
     public static int Take() { lock (q) { return q.Count > 0 ? q.Dequeue() : 0; } }
@@ -12324,6 +12357,7 @@ function Register-Atalhos {
             $script:HotTimer.Add_Tick({ $id = [RodinHot]::Take(); while ($id) {
                 if ($id -eq 701) { $win.Show(); if ($win.WindowState -eq 'Minimized') { $win.WindowState = 'Normal' }; $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false }
                 elseif ($id -eq 702) { if ($script:Partida) { Stop-Partida } else { Start-Partida } }
+                elseif ($id -eq 703) { try { Invoke-MpAtalho } catch { Write-ErroTela 'Teste de mapas' $_ } }
                 $id = [RodinHot]::Take() } }); $script:HotTimer.Start() }
         [void][RodinHot]::UnregisterHotKey($script:HotHwnd, 701); [void][RodinHot]::UnregisterHotKey($script:HotHwnd, 702)
         if ($chkHotAbrir.IsChecked) { if (-not [RodinHot]::RegisterHotKey($script:HotHwnd, 701, 0x4003, 0x52)) { Log 'Ctrl+Alt+R já está em uso por outro programa.' } }
@@ -13488,7 +13522,7 @@ $win.Add_Closing({
     }
     try { [OdinNative.Speed]::Stop() } catch {}
     if ($script:Portatil) { Get-ChildItem -LiteralPath $env:TEMP -Filter 'odin-*' -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }
-    if ($script:Partida) { Stop-Partida }; if ($script:Rec) { Stop-Rec }; if ($script:Ov) { $script:Ov.Close() }
+    if ($script:Partida) { Stop-Partida }; if ($null -ne $script:Rec) { Stop-Rec }; if ($script:Mp.Fase -eq 'medindo') { Stop-PmSessao $script:Mp.Pm $script:Mp.PmExe 'OdinMapa' }; if ($script:Ov) { $script:Ov.Close() }
     $Sync.Run = $false; $timer.Stop()
     try { Stop-TorMotor } catch {}
     try { Save-Energia } catch {}
