@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.44'
+$OdinVersion = '1.2.45'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1731,18 +1731,18 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <DockPanel Margin="0,0,0,14">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnFichaCopiar" Content="Copiar especificações" Style="{StaticResource Ghost}"/>
+                <Button x:Name="btnFichaCopiar" Content="Copiar" Style="{StaticResource Ghost}"/>
                 <Button x:Name="btnRelatorio" Content="Salvar relatório" Style="{StaticResource Ghost}"/>
                 <Button x:Name="btnInfo" Content="Ler de novo" Style="{StaticResource Ghost}"/>
               </StackPanel>
               <StackPanel>
                 <TextBlock Text="Ficha do PC" Style="{StaticResource H1}"/>
-                <TextBlock Text="Tudo o que tem dentro do seu computador, lido sozinho ao abrir." Style="{StaticResource Sub}"/>
+                <TextBlock Text="O que tem dentro do seu computador, e o que dá para melhorar." Style="{StaticResource Sub}"/>
               </StackPanel>
             </DockPanel>
             <Border Style="{StaticResource Card}">
               <DockPanel>
-                <TextBlock x:Name="tFichaSeg" DockPanel.Dock="Right" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center" TextAlignment="Right"/>
+                <WrapPanel x:Name="wpFichaSeg" DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" MaxWidth="520"/>
                 <Border Width="52" Height="52" CornerRadius="13" Background="#2660CDFF" Margin="0,0,14,0"><TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Icons}" FontSize="24" Foreground="__ACC__" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock x:Name="tFichaPc" Text="Lendo..." FontSize="19" FontWeight="Bold"/>
@@ -1751,7 +1751,12 @@ $xamlText = @'
               </DockPanel>
             </Border>
             <UniformGrid x:Name="ugFicha" Columns="3"/>
-            <StackPanel x:Name="spFichaAvisos"/>
+            <Border x:Name="bdFichaMelhor" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="O que vale melhorar" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+                <StackPanel x:Name="spFichaAvisos"/>
+              </StackPanel>
+            </Border>
             <TextBox x:Name="txtInfo" Visibility="Collapsed"/>
             <ListView x:Name="lvDisks" Visibility="Collapsed"/>
           </StackPanel>
@@ -3035,25 +3040,31 @@ $xamlText = @'
         <!-- ===================== LINHA DO TEMPO ===================== -->
         <ScrollViewer x:Name="pLinha" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24,16,12">
-            <DockPanel Margin="0,0,12,12">
-              <Grid DockPanel.Dock="Right" Width="300" VerticalAlignment="Bottom">
-                <TextBox x:Name="tbTlBusca" VerticalContentAlignment="Center" Padding="8,6"/>
-                <TextBlock x:Name="tTlBuscaDica" Text="Procurar (programa, driver, erro...)" IsHitTestVisible="False" Foreground="#9D9D9D" Margin="11,0,0,0" VerticalAlignment="Center"/>
-              </Grid>
-              <StackPanel>
-                <TextBlock Text="Linha do tempo do PC" Style="{StaticResource H1}"/>
-                <TextBlock Text="O que aconteceu no seu PC e quando. Ajuda a descobrir o que causou um problema." Style="{StaticResource Sub}"/>
-              </StackPanel>
-            </DockPanel>
-            <DockPanel Margin="0,0,12,10">
-              <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                <ComboBox x:Name="cbTlPeriodo" Width="150" Margin="0,0,8,0" VerticalContentAlignment="Center">
+            <TextBlock Text="Linha do tempo" Style="{StaticResource H1}"/>
+            <TextBlock Text="O que aconteceu no seu PC e quando. Ajuda a achar o que causou um problema." Style="{StaticResource Sub}" Margin="0,0,0,14"/>
+            <Border x:Name="bdTlInsight" Style="{StaticResource Card}">
+              <DockPanel>
+                <StackPanel x:Name="spTlNum" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="tTlInsightTit" Text="Lendo os registros do Windows..." Style="{StaticResource H2}" Margin="0,0,0,2"/>
+                  <TextBlock x:Name="tTlInsight" Style="{StaticResource Sub}" TextWrapping="Wrap"/>
+                  <WrapPanel x:Name="wpTlInsight" Margin="0,8,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <DockPanel Margin="0,0,12,4">
+              <StackPanel x:Name="spTlDir" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,8">
+                <Grid Width="120" Margin="0,0,8,0">
+                  <TextBox x:Name="tbTlBusca" VerticalContentAlignment="Center" Padding="8,6"/>
+                  <TextBlock x:Name="tTlBuscaDica" Text="Procurar..." IsHitTestVisible="False" Foreground="#9D9D9D" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+                <ComboBox x:Name="cbTlPeriodo" Width="135" Margin="0,0,8,0" VerticalContentAlignment="Center">
                   <ComboBoxItem>Últimos 7 dias</ComboBoxItem>
                   <ComboBoxItem IsSelected="True">Últimos 30 dias</ComboBoxItem>
                   <ComboBoxItem>Últimos 90 dias</ComboBoxItem>
                 </ComboBox>
                 <Button x:Name="btnTlAtualizar" Content="Atualizar" Style="{StaticResource Ghost}" Margin="0"/>
-              </WrapPanel>
+              </StackPanel>
               <WrapPanel x:Name="wpTlFiltros"/>
             </DockPanel>
             <Border x:Name="bdTlFoco" Visibility="Collapsed" Background="#1460CDFF" BorderBrush="#4D60CDFF" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,12,10">
@@ -3062,8 +3073,9 @@ $xamlText = @'
                 <TextBlock x:Name="tTlFoco" VerticalAlignment="Center" TextWrapping="Wrap"/>
               </DockPanel>
             </Border>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="380"/></Grid.ColumnDefinitions>
+            <Grid x:Name="gTlA">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="8*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}" Padding="20,6,20,12" VerticalAlignment="Top">
                 <StackPanel>
                   <TextBlock x:Name="tTlStatus" Text="Lendo os registros do Windows..." Style="{StaticResource Sub}" Margin="0,12,0,6"/>
@@ -3074,22 +3086,16 @@ $xamlText = @'
               <StackPanel Grid.Column="1">
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
-                    <TextBlock x:Name="tTlResTit" Text="Últimos 30 dias" Style="{StaticResource H2}"/>
-                    <Grid x:Name="gdTlResumo"/>
-                  </StackPanel>
-                </Border>
-                <Border x:Name="bdTlInsight" Style="{StaticResource Card}" BorderBrush="#5A4A1F" Visibility="Collapsed">
-                  <StackPanel>
-                    <TextBlock x:Name="tTlInsightTit" Text="O ROdin percebeu" Style="{StaticResource H2}" Foreground="#FCE100"/>
-                    <TextBlock x:Name="tTlInsight" TextWrapping="Wrap"/>
-                    <WrapPanel x:Name="wpTlInsight" Margin="0,10,0,0"/>
+                    <TextBlock Text="Ligado por dia" Style="{StaticResource H2}"/>
+                    <Canvas x:Name="cvTlDias" Height="80" ClipToBounds="True" Background="Transparent"/>
+                    <TextBlock x:Name="tTlDias" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
-                    <TextBlock Text="Ligado por dia" Style="{StaticResource H2}"/>
-                    <Canvas x:Name="cvTlDias" Height="80" ClipToBounds="True" Background="Transparent"/>
-                    <TextBlock x:Name="tTlDias" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0"/>
+                    <TextBlock Text="O que mudou antes de um problema?" Style="{StaticResource H2}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                    <TextBlock Text="Escolha o dia em que começou e veja só o que foi instalado ou atualizado na semana antes." Style="{StaticResource Sub}" FontSize="12.5" Margin="0,0,0,10"/>
+                    <ComboBox x:Name="cbTlDia"/>
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -4354,6 +4360,7 @@ Start-Task 'Monitoramento em tempo real' $sampler
 function Update-Painel {
     try { Update-Saudacao } catch {}
     $s = $Sync.Stats
+    if ($s -and $pMeuPC.Visibility -eq 'Visible') { Update-FichaAgora $s }
     if (-not $s -or $pPainel.Visibility -ne 'Visible') { return }
     $rp = [int](100 * [double]$s.RamUsed / [math]::Max(1.0, [double]$s.RamTotal))
     $lv = { param($v, $w, $c) if ($v -ge $c) { 'crit' } elseif ($v -ge $w) { 'warn' } else { 'ok' } }
@@ -4951,9 +4958,12 @@ $jobFicha = {
     try { $lic = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND Name LIKE 'Windows%'" -EA Stop | Select-Object -First 1; $f.Ativado = ($lic.LicenseStatus -eq 1) } catch { $f.Ativado = $null }
     try { $tp = Get-Tpm -EA Stop; $f.Tpm = [bool]$tp.TpmPresent } catch { $f.Tpm = $null }
     try { $f.SecureBoot = [bool](Confirm-SecureBootUEFI -EA Stop) } catch { $f.SecureBoot = $null }
-    $fim = @{ '23H2' = '11/2025'; '24H2' = '10/2026'; '25H2' = '10/2027'; '22H2' = '10/2024' }; $f.Suporte = $fim["$($cv.DisplayVersion)"]
+    $f.WinVer = "$($cv.DisplayVersion)"; $f.BuildN = [int]$cv.CurrentBuild; $f.Caption = "$($os.Caption)"
+    try { $f.TpmVer = ("$((Get-CimInstance -Namespace root/cimv2/Security/MicrosoftTpm -ClassName Win32_Tpm -EA Stop).SpecVersion)" -split ',')[0].Trim() } catch {}
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     $f.Cpu = ($cpu.Name -replace '\(R\)|\(TM\)|CPU|\s+\d+-Core Processor', '' -replace '\s+', ' ').Trim(); $f.CpuInfo = "$($cpu.NumberOfCores) núcleos · $($cpu.NumberOfLogicalProcessors) threads · até $([math]::Round($cpu.MaxClockSpeed / 1000, 1)) GHz"
+    $f.Nuc = [int]$cpu.NumberOfCores; $f.Thr = [int]$cpu.NumberOfLogicalProcessors; $f.Ghz = [math]::Round($cpu.MaxClockSpeed / 1000, 1)
+    if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64') { $smi = "$env:SystemRoot\System32\nvidia-smi.exe"; if (Test-Path -LiteralPath $smi) { try { $f.Bar1 = (& $smi -q -d MEMORY 2>$null) -join "`n" } catch {} } }
     $g = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Meta' } | Select-Object -First 1
     $f.Gpu = "$($g.Name)"; $vr = 0
     Get-ChildItem 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -EA SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath -EA SilentlyContinue; if ($p.'HardwareInformation.qwMemorySize' -and $p.DriverDesc -eq $g.Name) { $vr = [double]$p.'HardwareInformation.qwMemorySize' } }
@@ -4968,58 +4978,105 @@ $jobFicha = {
     $mx = if ($arr.MaxCapacityEx) { [double]$arr.MaxCapacityEx * 1KB } elseif ($arr.MaxCapacity) { [double]$arr.MaxCapacity * 1KB } else { 0 }; $f.RamMax = $(if ($mx) { "$([math]::Round($mx / 1GB)) GB" } else { '' })
     $f.RamVel = [int]($mem | Measure-Object ConfiguredClockSpeed -Minimum).Minimum; $f.RamNom = [int]($mem | Measure-Object Speed -Maximum).Maximum
     $f.Discos = @(Get-PhysicalDisk -EA SilentlyContinue | ForEach-Object { @{ Nome = "$($_.FriendlyName)"; Tam = [double]$_.Size; Tipo = $(if ("$($_.BusType)" -eq 'NVMe') { 'NVMe' } elseif ("$($_.MediaType)" -eq 'HDD') { 'HD' } else { "$($_.BusType) SSD" }); Saude = "$($_.HealthStatus)" } })
+    # letra de cada unidade com o tipo e a saúde do disco onde ela está
+    $mapa = @{}; try { foreach ($pd in @(Get-PhysicalDisk -EA Stop)) { foreach ($pt in @(Get-Partition -DiskNumber $pd.DeviceId -EA SilentlyContinue | Where-Object { $_.DriveLetter -match '[A-Z]' })) { $mapa["$($pt.DriveLetter):"] = @{ Tipo = $(if ("$($pd.BusType)" -in 'NVMe', 'USB') { "$($pd.BusType)" } elseif ("$($pd.MediaType)" -eq 'HDD') { 'HD' } else { 'SSD' }); Saude = "$($pd.HealthStatus)" } } } } catch {}
+    $f.Vols = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -EA SilentlyContinue | Where-Object { $_.Size } | ForEach-Object { @{ L = $_.DeviceID; Nome = "$($_.VolumeName)"; Tam = [double]$_.Size; Livre = [double]$_.FreeSpace; Tipo = "$($mapa[$_.DeviceID].Tipo)"; Saude = "$($mapa[$_.DeviceID].Saude)" } })
     $na = Get-NetAdapter -Physical -EA SilentlyContinue | Where-Object Status -eq 'Up' | Select-Object -First 1
     $f.Rede = $(if ($na) { "$(if ($na.MediaType -match '802.11|Wireless' -or $na.Name -match 'Wi-?Fi') { 'Wi-Fi' } else { 'Cabo' }) · $($na.LinkSpeed)" } else { 'sem conexão' }); $f.RedeNome = "$($na.InterfaceDescription)"
     $bat = Get-CimInstance Win32_Battery -EA SilentlyContinue | Select-Object -First 1
     if ($bat) { try { $dc = (Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -EA Stop | Select-Object -First 1).DesignedCapacity; $fc = (Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -EA Stop | Select-Object -First 1).FullChargedCapacity; if ($dc -and $fc) { $f.Bateria = [math]::Round(100 * $fc / $dc) } } catch {} }
     Send 'Ficha' $f
 }
-function New-FichaCard([string]$ic, [string]$tit, [string]$val, [string]$sub, $linhas, [string]$link, [string]$alvo) {
+# >>> ficha
+# Até quando esta versão do Windows recebe atualizações (datas da Microsoft). Versão que não está na lista: não afirma nada
+function Get-WinSuporte([string]$Ver, [int]$Build, [string]$Nome, [datetime]$Hoje) {
+    if ($Nome -match 'LTSC|LTSB|Server' -or -not $Ver) { return $null }
+    $emp = $Nome -match 'Enterprise|Education|Educação|Empresa'
+    $d = if ($Build -lt 22000) { if ($Ver -eq '22H2') { '2025-10-14' } } else { switch ($Ver) { '22H2' { if ($emp) { '2025-10-14' } else { '2024-10-08' } } '23H2' { if ($emp) { '2026-11-10' } else { '2025-11-11' } } '24H2' { if ($emp) { '2027-10-12' } else { '2026-10-13' } } '25H2' { if ($emp) { '2028-10-10' } else { '2027-10-12' } } } }
+    if (-not $d) { return $null }
+    $dt = [datetime]::ParseExact($d, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture); @{ Ate = $dt; Ok = ($Hoje.Date -le $dt) }
+}
+# Resizable BAR pela placa NVIDIA: desligado, a janela BAR1 tem 256 MB; ligado, tem o tamanho da memória da placa
+function Get-Rebar([string]$T) { if ($T -match 'BAR1 Memory Usage\s+Total\s+:\s+(\d+) MiB') { [int]$matches[1] -gt 256 } else { $null } }
+# O que vale melhorar: só o que foi lido de verdade neste PC. S = 'fazer' (vale fazer) ou 'opc' (opcional)
+function Get-FichaMelhorias($F, $Sup, $Rebar, $Mon) {
+    foreach ($d in @($F.Discos | Where-Object { $_ -and $_.Saude -and $_.Saude -notin 'Healthy', 'Unknown' })) { @{ Id = 'disco'; S = 'fazer'; T = "O Windows avisa problema no disco $($d.Nome). Faça um backup logo." } }
+    $c = $F.Vols | Where-Object { $_.L -eq 'C:' } | Select-Object -First 1
+    if ($c -and $c.Tam) { $lv = 100 * $c.Livre / $c.Tam; $us = [int][math]::Round(100 - $lv); if ($lv -lt 15) { @{ Id = 'limpeza'; S = $(if ($lv -lt 10) { 'fazer' } else { 'opc' }); T = "Disco C: com $us% de uso. Com menos de 10% livre, o Windows fica lento." } } }
+    if ($Sup -and -not $Sup.Ok) { @{ Id = 'windows'; S = 'fazer'; T = "Esta versão do Windows ($($F.WinVer)) parou de receber atualizações de segurança em $($Sup.Ate.ToString('MM/yyyy')). Instale a versão mais nova." } }
+    if ($F.RamVel -and $F.RamNom -and $F.RamVel -lt $F.RamNom - 50) { @{ Id = 'ram'; S = 'fazer'; T = "A RAM está a $($F.RamVel) MT/s, mas aceita $($F.RamNom). Ligar o perfil EXPO/XMP na BIOS dá mais FPS de graça." } }
+    if ($Mon -and $Mon.Max -gt $Mon.Hz + 1) { @{ Id = 'monitor'; S = 'fazer'; T = "O monitor está a $($Mon.Hz) Hz, mas aceita $($Mon.Max) Hz." } }
+    if ($F.Ativado -eq $false) { @{ Id = 'ativar'; S = 'fazer'; T = 'O Windows não está ativado.' } }
+    if (@($F.Pentes | Where-Object { $_ }).Count -eq 1) { @{ Id = 'pente'; S = 'opc'; T = 'Só um pente de RAM. Com dois iguais (dual channel) você ganha FPS.' } }
+    if ($Rebar -eq $false) { @{ Id = 'rebar'; S = 'opc'; T = 'O Resizable BAR está desligado. Ligar na BIOS dá mais FPS em alguns jogos.' } }
+    if ($F.SecureBoot -eq $false) { @{ Id = 'secure'; S = 'opc'; T = 'A Inicialização segura está desligada. Alguns jogos com proteção contra trapaça só abrem com ela ligada.' } }
+    if ($F.BiosAnos -gt 2 -and $F.BiosData) { @{ Id = 'bios'; S = 'opc'; T = "BIOS de $(([datetime]$F.BiosData).ToString('yyyy')). Vale ver no site da fabricante se há uma mais nova." } }
+}
+# >>> ficha-fim
+$script:FichaAgora = @{}
+function New-FichaCard([string]$ic, [string]$tit, [string]$val, $linhas, [string]$link, [string]$alvo) {
     $bd = New-Object Windows.Controls.Border; $bd.Style = $win.FindResource('Card'); $bd.Margin = '0,0,12,12'
-    $sp = New-Object Windows.Controls.StackPanel
-    $h = New-Object Windows.Controls.TextBlock; $r0 = New-Object Windows.Documents.Run([string][char][Convert]::ToInt32($ic, 16)); $r0.FontFamily = $win.FindResource('Icons'); $r0.Foreground = Brush $AccentHex; [void]$h.Inlines.Add($r0)
-    $r1 = New-Object Windows.Documents.Run("   $tit"); $r1.Foreground = Brush '#9A9AA5'; $r1.FontSize = 12; $r1.FontWeight = 'SemiBold'; [void]$h.Inlines.Add($r1); [void]$sp.Children.Add($h)
-    $v = New-Object Windows.Controls.TextBlock; $v.Text = $val; $v.FontSize = 17; $v.FontWeight = 'SemiBold'; $v.Margin = '0,6,0,0'; $v.TextWrapping = 'Wrap'; [void]$sp.Children.Add($v)
-    if ($sub) { $s2 = New-Object Windows.Controls.TextBlock; $s2.Text = $sub; $s2.Foreground = Brush '#9A9AA5'; $s2.FontSize = 12; $s2.TextWrapping = 'Wrap'; [void]$sp.Children.Add($s2) }
-    foreach ($l in @($linhas)) { if (-not $l) { continue }
+    $sp = New-Object Windows.Controls.StackPanel; $h = New-Object Windows.Controls.DockPanel; $h.Margin = '0,0,0,8'
+    $q = New-Object Windows.Controls.Border; $q.Width = 36; $q.Height = 36; $q.CornerRadius = 10; $q.Background = Brush $AccentSel; $q.Margin = '0,0,12,0'; $q.VerticalAlignment = 'Top'
+    $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($ic, 16); $g.FontFamily = $win.FindResource('Icons'); $g.FontSize = 17; $g.Foreground = Brush $AccentHex; $g.HorizontalAlignment = 'Center'; $g.VerticalAlignment = 'Center'; $q.Child = $g; [void]$h.Children.Add($q)
+    $sv = New-Object Windows.Controls.StackPanel; $a = New-Object Windows.Controls.TextBlock; $a.Text = $tit; $a.Foreground = Brush '#9A9AA5'; $a.FontSize = 12.5; [void]$sv.Children.Add($a)
+    $v = New-Object Windows.Controls.TextBlock; $v.Text = $val; $v.FontSize = 16; $v.FontWeight = 'SemiBold'; $v.TextWrapping = 'Wrap'; [void]$sv.Children.Add($v); [void]$h.Children.Add($sv); [void]$sp.Children.Add($h)
+    foreach ($l in $linhas) { if ($null -eq $l) { continue }
         if ($l -is [Windows.UIElement]) { [void]$sp.Children.Add($l); continue }
-        $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,4,0,0'
-        $b = New-Object Windows.Controls.TextBlock; $b.Text = $l[1]; $b.FontSize = 12.5; if ($l[2]) { $b.Foreground = Brush $l[2] }; [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b)
-        $a = New-Object Windows.Controls.TextBlock; $a.Text = $l[0]; $a.FontSize = 12.5; $a.Foreground = Brush '#9A9AA5'; [void]$dp.Children.Add($a); [void]$sp.Children.Add($dp) }
-    if ($link) { $lk = New-Object Windows.Controls.TextBlock; $lk.Text = "$link ›"; $lk.Foreground = Brush $AccentHex; $lk.FontSize = 12; $lk.Margin = '0,6,0,0'; $lk.Cursor = 'Hand'; $lk.Tag = $alvo; $lk.Add_MouseLeftButtonUp({ param($s) Go-Page $s.Tag }); [void]$sp.Children.Add($lk) }
-    $bd.Child = $sp; $bd
+        $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,3,0,3'
+        $a = New-Object Windows.Controls.TextBlock; $a.Text = $l[0]; $a.FontSize = 13; $a.Foreground = Brush '#9A9AA5'; $a.Margin = '0,0,12,0'; $a.VerticalAlignment = 'Top'; [void]$dp.Children.Add($a)
+        $b = New-Object Windows.Controls.TextBlock; $b.Text = $l[1]; $b.FontSize = 13; $b.TextAlignment = 'Right'; $b.TextWrapping = 'Wrap'; if ($l[2]) { $b.Foreground = Brush $l[2] }; if ($l[3]) { $script:FichaAgora[$l[3]] = $b }; [void]$dp.Children.Add($b); [void]$sp.Children.Add($dp) }
+    if ($link) { $lk = New-Object Windows.Controls.TextBlock; $lk.Text = "$link ›"; $lk.Foreground = Brush $AccentHex; $lk.FontSize = 13; $lk.Margin = '0,6,0,0'; $lk.Cursor = 'Hand'; $lk.Tag = $alvo; $lk.Add_MouseLeftButtonUp({ param($s) Go-Page $s.Tag }); [void]$sp.Children.Add($lk) }
+    $bd.Child = $sp; [void]$ugFicha.Children.Add($bd)
+}
+# uso e temperatura de agora nos cartões do processador e da placa (atualiza com a página aberta)
+function Update-FichaAgora($s) {
+    foreach ($k in 'Cpu', 'Gpu') { $b = $script:FichaAgora[$k]; if (-not $b) { continue }; $b.Text = (@($(if ($null -ne $s.$k) { "$($s.$k)% de uso" }), $(if ($s["${k}Temp"]) { "$($s["${k}Temp"]) °C" })) | Where-Object { $_ }) -join '  ·  '; if (-not $b.Text) { $b.Text = '--' } }
+}
+$script:FichaAcoes = @{
+    disco = @('Abrir Discos', { Go-Page 'pDiscos' }); limpeza = @('Abrir Limpeza', { Go-Page 'pLimpeza' }); windows = @('Windows Update', { Start-Process 'ms-settings:windowsupdate' }); monitor = @('Corrigir', { Go-Page 'pPerifericos' }); ativar = @('Ativar', { Start-Process 'ms-settings:activation' })
+    ram = @('Como fazer', { Show-Aviso "1. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n2. Procure EXPO, A-XMP, D.O.C.P ou XMP.`n3. Escolha o Perfil 1, salve com F10 e confirme.`n`nSe o PC não ligar depois, ele volta sozinho ao padrão depois de 3 tentativas." 'Ligar o EXPO/XMP' })
+    rebar = @('Como fazer', { Show-Aviso "1. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n2. Ligue 'Above 4G Decoding' e 'Re-Size BAR Support' (em algumas placas os dois ficam juntos).`n3. Salve com F10 e confirme.`n`nPrecisa do Windows instalado em modo UEFI. Depois, clique em Ler de novo nesta página para conferir." 'Ligar o Resizable BAR' })
+    secure = @('Como fazer', { Show-Aviso "1. Se o disco usa BitLocker, guarde a chave de recuperação antes.`n2. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n3. Procure Secure Boot (na aba Boot ou Security) e ligue.`n4. Salve com F10 e confirme.`n`nPrecisa do Windows instalado em modo UEFI: se o CSM (Legacy) estiver ligado, não mude sem ajuda, porque o Windows pode parar de abrir." 'Ligar a Inicialização segura' })
+    bios = @('Procurar', { Start-Process "https://www.google.com/search?q=$([uri]::EscapeDataString("$($script:Ficha.Placa) BIOS download"))" })
 }
 $Handlers['Ficha'] = { param($f)
-    $script:Ficha = $f
+    $script:Ficha = $f; $sup = Get-WinSuporte $f.WinVer $f.BuildN $f.Caption (Get-Date); $rb = Get-Rebar $f.Bar1
     $tFichaPc.Text = $f.Pc
-    $tFichaWin.Text = "$($f.Tipo) · $($f.Win) (build $($f.Build)) · $(if ($f.Ativado -eq $true) { 'ativado' } elseif ($f.Ativado -eq $false) { 'NÃO ativado' } else { 'ativação ?' }) · instalado em $($f.Instalado)"
-    $tFichaSeg.Text = "TPM 2.0 $(if ($f.Tpm) { '✓' } else { '✗' })  ·  Inicialização segura $(if ($f.SecureBoot) { '✓' } else { '✗' })" + $(if ($f.Suporte) { "`nRecebe atualizações até $($f.Suporte)" } else { '' })
-    $ugFicha.Children.Clear(); $s = $Sync.Stats
-    $lnCpu = New-Object System.Collections.ArrayList; if ($s -and $s.CpuTemp) { [void]$lnCpu.Add(@('Temperatura agora', "$($s.CpuTemp) °C")) }
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'E950' 'PROCESSADOR' $f.Cpu $f.CpuInfo $lnCpu $null $null)) } catch { Write-ErroTela 'Ficha' $_ }
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'E7F8' 'PLACA DE VÍDEO' ($f.Gpu -replace 'NVIDIA GeForce ', 'NVIDIA ') $f.GpuInfo @(, @('Driver', "$($f.GpuDriver) · $($f.GpuDriverData)")) 'Ver na aba Drivers' 'pDrivers')) } catch { Write-ErroTela 'Ficha' $_ }
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'E964' 'PLACA-MÃE' $f.Placa '' @(, @('BIOS', "$($f.Bios) · $(if ($f.BiosData) { ([datetime]$f.BiosData).ToString('MM/yyyy') })", $(if ($f.BiosAnos -gt 2) { '#F5B83D' } else { '' }))) $null $null)) } catch { Write-ErroTela 'Ficha' $_ }
-    $sl = New-Object Windows.Controls.Primitives.UniformGrid; $sl.Columns = [math]::Max(1, [math]::Max($f.Slots, @($f.Pentes).Count)); $sl.Margin = '0,8,0,0'
-    for ($i = 0; $i -lt $sl.Columns; $i++) { $pe = @($f.Pentes)[$i]; $c = New-Object Windows.Controls.Border; $c.Height = 26; $c.CornerRadius = 5; $c.Margin = '0,0,4,0'
+    $tFichaWin.Text = "$($f.Tipo) · $($f.Win)$(if ($f.Ativado -eq $true) { ', ativado' } elseif ($f.Ativado -eq $false) { ', não ativado' }) · build $($f.Build) · instalado em $($f.Instalado)"
+    $wpFichaSeg.Children.Clear(); $sel = New-Object System.Collections.ArrayList
+    if ($null -ne $f.Tpm) { [void]$sel.Add($(if ($f.Tpm) { New-CjSelo "TPM $(if ($f.TpmVer) { "$($f.TpmVer) " })ligado" 'ok' } else { New-CjSelo 'sem TPM' 'aviso' })) }
+    if ($null -ne $f.SecureBoot) { [void]$sel.Add($(if ($f.SecureBoot) { New-CjSelo 'Inicialização segura ligada' 'ok' } else { New-CjSelo 'Inicialização segura desligada' 'aviso' })) }
+    if ($sup) { [void]$sel.Add($(if ($sup.Ok) { New-CjSelo "Recebe atualizações até $($sup.Ate.ToString('MM/yyyy'))" 'ok' } else { New-CjSelo "Sem atualizações desde $($sup.Ate.ToString('MM/yyyy'))" 'aviso' })) }
+    foreach ($x in $sel) { $x.Margin = '8,3,0,3'; [void]$wpFichaSeg.Children.Add($x) }
+    $ugFicha.Children.Clear(); $script:FichaAgora = @{}; $ok = '#86EFAC'; $at = '#F5B83D'
+    $L = { param([object[]]$Itens) $r = New-Object System.Collections.ArrayList; foreach ($i in $Itens) { if ($null -ne $i) { [void]$r.Add($i) } }; , $r }
+    try { New-FichaCard 'E950' 'Processador' $f.Cpu (& $L @(@('Núcleos', "$($f.Nuc), com $($f.Thr) threads"), @('Velocidade de base', ('{0:N1} GHz' -f $f.Ghz)), @('Agora', '--', '', 'Cpu'))) $null $null } catch { Write-ErroTela 'Ficha' $_ }
+    try { New-FichaCard 'E7F8' 'Placa de vídeo' ($f.Gpu -replace 'NVIDIA ', '') (& $L @($(if ($f.GpuInfo) { , @('Memória', ($f.GpuInfo -replace ' de VRAM', '')) }), @('Driver', "$($f.GpuDriver)$(if ($f.GpuDriverData) { ", de $($f.GpuDriverData)" })"), @('Agora', '--', '', 'Gpu'))) 'Ver em Drivers' 'pDrivers' } catch { Write-ErroTela 'Ficha' $_ }
+    $pen = @($f.Pentes | Where-Object { $_ }); $sl = New-Object Windows.Controls.Primitives.UniformGrid; $sl.Rows = 1; $sl.Columns = [math]::Max(1, [math]::Max([int]$f.Slots, $pen.Count)); $sl.Margin = '0,2,-4,6'
+    for ($i = 0; $i -lt $sl.Columns; $i++) { $pe = $pen[$i]; $c = New-Object Windows.Controls.Border; $c.Height = 24; $c.CornerRadius = 5; $c.Margin = '0,0,4,0'
         $tx = New-Object Windows.Controls.TextBlock; $tx.FontSize = 11; $tx.HorizontalAlignment = 'Center'; $tx.VerticalAlignment = 'Center'
-        if ($pe) { $c.Background = Brush $AccentSel; $tx.Text = "$($pe.Gb) GB"; $tx.Foreground = Brush $AccentHex } else { $c.BorderBrush = Brush '#4A4A52'; $c.BorderThickness = 1; $tx.Text = 'livre'; $tx.Foreground = Brush '#77777F' }
+        if ($pe) { $c.Background = Brush $AccentSel; $tx.Text = "$($pe.Gb) GB"; $tx.Foreground = Brush $AccentHex } else { $c.BorderBrush = Brush '#4A4A52'; $c.BorderThickness = 1; $tx.Text = 'livre'; $tx.Foreground = Brush '#9A9AA5' }
         $c.Child = $tx; [void]$sl.Children.Add($c) }
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'E7F1' 'MEMÓRIA RAM' $f.Ram "$(@($f.Pentes).Count) de $($f.Slots) encaixes usados$(if ($f.RamMax) { " · aceita até $($f.RamMax)" })" @($sl, @('Velocidade', "$($f.RamVel) de $($f.RamNom) MT/s", $(if ($f.RamVel -and $f.RamVel -lt $f.RamNom - 50) { '#F5B83D' } else { '#86EFAC' }))) $null $null)) } catch { Write-ErroTela 'Ficha' $_ }
-    $dsk = @($f.Discos); $tot = ($dsk | ForEach-Object { [double]$_.Tam } | Measure-Object -Sum).Sum
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'EDA2' 'ARMAZENAMENTO' "$($dsk.Count) disco(s) · $(Fmt $tot)" (($dsk | ForEach-Object { "$($_.Tipo) $(Fmt $_.Tam)" }) -join ' · ') @(, @('Saúde', $(if (@($dsk | Where-Object { $_.Saude -ne 'Healthy' }).Count) { 'atenção' } else { 'boa' }), $(if (@($dsk | Where-Object { $_.Saude -ne 'Healthy' }).Count) { '#F5B83D' } else { '#86EFAC' }))) 'Detalhes na aba Discos' 'pDiscos')) } catch { Write-ErroTela 'Ficha' $_ }
-    $mon = if ($script:Mon) { "$($script:MonNome) · $($script:Mon.W)×$($script:Mon.H) · $($script:Mon.Hz) Hz" } else { $script:MonNome }
-    try { [void]$ugFicha.Children.Add((New-FichaCard 'E701' 'REDE E TELA' $f.Rede $f.RedeNome @(, @('Monitor', $mon)) 'Ajustar na aba Periféricos' 'pPerifericos')) } catch { Write-ErroTela 'Ficha' $_ }
-    try { if ($f.Bateria) { [void]$ugFicha.Children.Add((New-FichaCard 'E83F' 'BATERIA' "Saúde $($f.Bateria)%" 'capacidade de hoje comparada com a de fábrica' $null $null $null)) } } catch { Write-ErroTela 'Ficha' $_ }
-    $spFichaAvisos.Children.Clear(); $av = @()
-    if ($f.RamVel -and $f.RamNom -and $f.RamVel -lt $f.RamNom - 50) { $av += @{ T = "A RAM está a $($f.RamVel) MT/s, mas aceita $($f.RamNom). Ligue o perfil EXPO/XMP na BIOS: mais FPS de graça."; A = { Show-Aviso "1. Reinicie o PC e aperte Delete (ou F2) para entrar na BIOS.`n2. Procure EXPO, A-XMP, D.O.C.P ou XMP.`n3. Escolha o Perfil 1, salve com F10 e confirme.`n`nSe o PC não ligar depois, ele volta sozinho ao padrão depois de 3 tentativas." 'Ligar o EXPO/XMP' } } }
-    if ($f.BiosAnos -gt 2) { $av += @{ T = "A BIOS é de $(if ($f.BiosData) { ([datetime]$f.BiosData).ToString('yyyy') }). Versões novas corrigem falhas e melhoram a estabilidade."; A = { Start-Process "https://www.google.com/search?q=$([uri]::EscapeDataString("$($script:Ficha.Placa) BIOS download"))" } } }
-    if (@($f.Pentes).Count -eq 1) { $av += @{ T = 'Só um pente de RAM: com dois iguais você ganha dual channel e mais FPS.'; A = $null } }
-    if ($f.Ativado -eq $false) { $av += @{ T = 'O Windows não está ativado.'; A = { Start-Process 'ms-settings:activation' } } }
+    try { New-FichaCard 'E964' 'Memória RAM' $f.Ram (& $L @($sl, @('Encaixes', "$($pen.Count) de $($f.Slots) usados"), $(if ($f.RamVel) { , @('Velocidade', "$($f.RamVel) de $($f.RamNom) MT/s", $(if ($f.RamVel -lt $f.RamNom - 50) { $at } else { $ok })) }), $(if ($f.RamMax) { , @('A placa aceita', "até $($f.RamMax)") }))) $null $null } catch { Write-ErroTela 'Ficha' $_ }
+    $dsk = @($f.Discos | Where-Object { $_ }); $tot = ($dsk | ForEach-Object { [double]$_.Tam } | Measure-Object -Sum).Sum; $vol = @($f.Vols | Where-Object { $_ })
+    $ld = New-Object System.Collections.ArrayList
+    foreach ($v in @($vol | Select-Object -First 4)) { $sd = switch ($v.Saude) { 'Healthy' { 'saúde boa' } '' { '' } 'Unknown' { '' } default { 'atenção' } }; [void]$ld.Add(@("$($v.L) $($v.Nome)".Trim(), ((@($v.Tipo, $sd) | Where-Object { $_ }) -join ', '), $(if ($sd -eq 'atenção') { $at }))) }
+    if ($vol.Count -gt 4) { [void]$ld.Add(@("e mais $($vol.Count - 4)", '')) }
+    [void]$ld.Add(@('Livre', "$(Fmt ([double]($vol | ForEach-Object { [double]$_.Livre } | Measure-Object -Sum).Sum)) no total"))
+    try { New-FichaCard 'EDA2' 'Armazenamento' "$($dsk.Count) $(if ($dsk.Count -eq 1) { 'disco' } else { 'discos' }), $(Fmt $tot)" $ld 'Ver em Discos' 'pDiscos' } catch { Write-ErroTela 'Ficha' $_ }
+    try { New-FichaCard 'E7F1' 'Placa-mãe' $f.Placa (& $L @(@('BIOS', "$($f.Bios)$(if ($f.BiosData) { ", de $(([datetime]$f.BiosData).ToString('MM/yyyy'))" })"), $(if ($null -ne $rb) { , @('Resizable BAR', $(if ($rb) { 'ligado' } else { 'desligado' }), $(if ($rb) { $ok } else { $at })) }))) $null $null } catch { Write-ErroTela 'Ficha' $_ }
+    $m = $script:Mon
+    try { New-FichaCard 'E701' 'Rede e tela' ($f.Rede -replace ' · ', ', ') (& $L @(@('Adaptador', $f.RedeNome), @('Monitor', "$($script:MonNome)$(if ($m) { ", $($m.W)×$($m.H)" })"), $(if ($m) { , @('Taxa', "$($m.Hz) Hz$(if ($m.Max -gt $m.Hz + 1) { ", aceita $($m.Max)" } else { ', no máximo' })", $(if ($m.Max -gt $m.Hz + 1) { $at } else { $ok })) }))) 'Ver em Periféricos' 'pPerifericos' } catch { Write-ErroTela 'Ficha' $_ }
+    try { if ($f.Bateria) { New-FichaCard 'E83F' 'Bateria' "Saúde $($f.Bateria)%" (& $L @(, @('Comparada com', 'a capacidade de fábrica'))) $null $null } } catch { Write-ErroTela 'Ficha' $_ }
+    if ($Sync.Stats) { Update-FichaAgora $Sync.Stats }
+    $spFichaAvisos.Children.Clear(); $bdFichaMelhor.Visibility = 'Visible'; $av = @(Get-FichaMelhorias $f $sup $rb $m)
+    if (-not $av.Count) { $tx = New-Object Windows.Controls.TextBlock; $tx.Text = '✓  Nada para melhorar por aqui.'; $tx.Foreground = Brush $ok; [void]$spFichaAvisos.Children.Add($tx) }
     foreach ($a in $av) {
-        $bd = New-Object Windows.Controls.Border; $bd.Background = Brush '#2E2A1A'; $bd.BorderBrush = Brush '#5A4A1F'; $bd.BorderThickness = 1; $bd.CornerRadius = 10; $bd.Padding = '12,8'; $bd.Margin = '0,0,12,8'
-        $dp = New-Object Windows.Controls.DockPanel
-        if ($a.A) { $b = New-Object Windows.Controls.Button; $b.Content = 'Como fazer'; $b.Style = $win.FindResource('Ghost'); $b.Margin = '10,0,0,0'; $b.Tag = $a.A; $b.Add_Click({ param($x) & $x.Tag }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b) }
-        $tx = New-Object Windows.Controls.TextBlock; $tx.Text = "⚠  $($a.T)"; $tx.TextWrapping = 'Wrap'; $tx.VerticalAlignment = 'Center'; [void]$dp.Children.Add($tx)
+        $bd = New-Object Windows.Controls.Border; $bd.BorderBrush = Brush '#2A2A30'; $bd.BorderThickness = '0,1,0,0'; $bd.Padding = '0,9,0,9'; $dp = New-Object Windows.Controls.DockPanel; $ac = $script:FichaAcoes[$a.Id]
+        if ($ac) { $b = New-Object Windows.Controls.Button; $b.Content = $ac[0]; $b.Style = $win.FindResource('Ghost'); $b.Margin = '10,0,0,0'; $b.MinWidth = 118; $b.Tag = $ac[1]; $b.Add_Click({ param($x) & $x.Tag }); [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$dp.Children.Add($b) }
+        $se = if ($a.S -eq 'fazer') { New-CjSelo 'vale fazer' 'aviso' } else { New-CjSelo 'opcional' 'info' }; $se.VerticalAlignment = 'Center'; $se.Margin = '12,0,0,0'; [Windows.Controls.DockPanel]::SetDock($se, 'Right'); [void]$dp.Children.Add($se)
+        $tx = New-Object Windows.Controls.TextBlock; $tx.Text = $a.T; $tx.TextWrapping = 'Wrap'; $tx.VerticalAlignment = 'Center'; [void]$dp.Children.Add($tx)
         $bd.Child = $dp; [void]$spFichaAvisos.Children.Add($bd)
     }
 }
@@ -9705,11 +9762,39 @@ $jobLinha = {
     Send 'Linha' @{ Ev = @($ev); Uso = $uso; Dias = $dias; Ini = $ini; BootMed = $(if ($bmed.Count) { [int][math]::Round(($bmed | Measure-Object Seg -Average).Average) } else { $null }); Lido = (Get-Date) }
 }
 
-$script:TlFiltro = 'tudo'; $script:TlFoco = $null; $script:TlLimite = 200; $script:TlDados = $null
+$script:TlFiltro = 'tudo'; $script:TlFoco = $null; $script:TlFocoDe = $null; $script:TlAbertos = @{}; $script:TlLimite = 200; $script:TlDados = $null
+# >>> tl
+# Na visão geral, os programas instalados no mesmo dia viram uma linha só, e as várias atualizações diárias do antivírus também
+function Get-TlChave($E) { if ($E.Tipo -eq 'prog') { "prog$($E.T.ToString('yyyyMMdd'))" } elseif ($E.Tipo -eq 'upd' -and $E.Tit -eq 'Atualização do antivírus') { "av$($E.T.ToString('yyyyMMdd'))" } else { '' } }
+# altura da barra de um dia: o dia mais longo enche o gráfico (com pelo menos 4 h de escala)
+function Get-TlBarra([double]$V, [double]$Topo, [double]$Alt) { [math]::Max(2.0, $Alt * [math]::Min(1.0, $V / [math]::Max(14400.0, $Topo))) }
+function Get-TlAgrupado($Lst, $Abertos, [bool]$Prog = $true) {
+    if (-not $Prog) { $so = @{}; foreach ($e in $Lst) { if ($e.Tipo -eq 'prog') { $so[$e] = 1 } } } else { $so = @{} }
+    $q = @{}; foreach ($e in $Lst) { $k = if ($so[$e]) { '' } else { Get-TlChave $e }; if ($k) { if (-not $q[$k]) { $q[$k] = New-Object System.Collections.ArrayList }; [void]$q[$k].Add($e) } }
+    $feito = @{}
+    foreach ($e in $Lst) {
+        $k = if ($so[$e]) { '' } else { Get-TlChave $e }; if (-not $k -or $q[$k].Count -lt 2) { $e; continue }; if ($feito[$k]) { continue }; $feito[$k] = 1; $n = $q[$k].Count
+        if ($k -like 'prog*') { $nm = @($q[$k] | ForEach-Object { "$($_.X.Nome)" }); $tit = "$n programas instalados"; $det = (@($nm | Select-Object -First 2) -join ', ') + $(if ($n -gt 2) { " e mais $($n - 2)" } else { '' }) } else { $tit = "$n atualizações do antivírus"; $det = 'o Windows baixa sozinho, várias vezes por dia' }
+        [pscustomobject]@{ T = $e.T; Tipo = 'grupo'; Cat = $e.Cat; Tit = $tit; Det = $det; X = @{ K = $k; Aberto = [bool]$Abertos[$k] }; SemHora = $true }
+        if ($Abertos[$k]) { foreach ($i in $q[$k]) { $i } }
+    }
+}
+# >>> tl-fim
+function Set-TlFocoDia($Dia) {
+    if ($null -eq $Dia) { $script:TlFoco = $null; $script:TlFocoDe = $null } else { $script:TlFoco = $Dia.Date.AddDays(1).AddSeconds(-1); $script:TlFocoDe = $Dia.Date.AddDays(-7) }
+    $script:TlFiltro = 'tudo'; $script:TlLimite = 200; Show-Linha
+}
+function Show-TlDiaLista {
+    $script:TlDiaPron = $false; $cbTlDia.Items.Clear(); $z = New-Object Windows.Controls.ComboBoxItem; $z.Content = 'Escolher o dia'; [void]$cbTlDia.Items.Add($z)
+    for ($i = 0; $i -lt [int]$script:TlDados.Dias; $i++) { $d = (Get-Date).Date.AddDays(-$i); $it = New-Object Windows.Controls.ComboBoxItem; $it.Tag = $d; $it.Content = $(if ($i -eq 0) { 'Hoje, ' } elseif ($i -eq 1) { 'Ontem, ' }) + $script:PtBR.DateTimeFormat.GetDayName($d.DayOfWeek).Split('-')[0] + " $($d.ToString('dd/MM'))"; [void]$cbTlDia.Items.Add($it) }
+    $cbTlDia.SelectedIndex = 0; $script:TlDiaPron = $true
+}
+$cbTlDia.Add_SelectionChanged({ if ($script:TlDiaPron -and $cbTlDia.SelectedItem -and $cbTlDia.SelectedItem.Tag) { Set-TlFocoDia $cbTlDia.SelectedItem.Tag } })
+function Reset-TlDia { $script:TlDiaPron = $false; if ($cbTlDia.Items.Count) { $cbTlDia.SelectedIndex = 0 }; $script:TlDiaPron = $true }
 function Start-Linha {
     $dias = switch ($cbTlPeriodo.SelectedIndex) { 0 { 7 } 2 { 90 } default { 30 } }
     $tTlStatus.Text = 'Lendo os registros do Windows...'; $tTlStatus.Visibility = 'Visible'; $spTl.Children.Clear(); $btnTlMais.Visibility = 'Collapsed'
-    $script:TlDados = @{ Carregando = $true }
+    $script:TlDados = @{ Carregando = $true }; $spTlNum.Children.Clear(); $wpTlInsight.Children.Clear(); $tTlInsight.Text = ''; $tTlInsightTit.Text = 'Lendo os registros do Windows...'; $tTlInsightTit.Foreground = Brush '#FFFFFF'; $bdTlInsight.ClearValue([Windows.Controls.Border]::BorderBrushProperty)
     Start-Task 'Linha do tempo do PC' $jobLinha @{ Dias = $dias; Rodin = $script:TlArqRodin }
 }
 $Handlers['Linha'] = { param($v)
@@ -9728,7 +9813,7 @@ $Handlers['Linha'] = { param($v)
     }
     $script:TlDados = @{ Ev = @($lst | Sort-Object T -Descending); Uso = $v.Uso; Dias = $v.Dias; Ini = $v.Ini; BootMed = $v.BootMed; Lido = $v.Lido }
     $script:TlLimite = 200
-    Show-Linha; Show-TlResumo; Show-TlInsight; Draw-TlDias
+    $script:TlFoco = $null; $script:TlFocoDe = $null; Show-TlDiaLista; Show-Linha; Show-TlResumo; Show-TlInsight; Draw-TlDias
 }
 function Get-TlVisual($e) {
     # ícone, cor, etiqueta e botões de cada tipo
@@ -9743,6 +9828,7 @@ function Get-TlVisual($e) {
         'upd'      { @{ G = 'E895'; C = '#B57BFF'; Tag = "$($e.X.Kb)"; TC = 'inf'; Bt = ,@('Ver no Windows Update', 'wu') } }
         'updfalha' { @{ G = 'E895'; C = '#FF99A4'; Tag = 'falhou'; TC = 'bad'; Bt = ,@('Ver no Windows Update', 'wu') } }
         'prog'     { @{ G = 'E7B8'; C = '#F5B83D'; Bt = ,@('Desinstalar', 'desinst') } }
+        'grupo'    { @{ G = $(if ($e.Cat -eq 'prog') { 'E7B8' } else { 'E895' }); C = $(if ($e.Cat -eq 'prog') { '#F5B83D' } else { '#B57BFF' }); Bt = , @($(if ($e.X.Aberto) { 'Esconder' } else { 'Mostrar' }), 'grupo') } }
         'progrem'  { @{ G = 'E7B8'; C = '#9D9D9D' } }
         'rodin'    { @{ G = ''; C = '#60CDFF' } }
         default    { @{ G = 'E946'; C = '#9D9D9D' } }
@@ -9759,7 +9845,7 @@ function Get-TlLista {
     $q = $tbTlBusca.Text.Trim().ToLower()
     @($d.Ev | Where-Object {
         ($script:TlFiltro -eq 'tudo' -or $_.Cat -eq $script:TlFiltro) -and
-        (-not $script:TlFoco -or ($_.T -ge $script:TlFoco.AddHours(-48) -and $_.T -le $script:TlFoco)) -and
+        (-not $script:TlFoco -or ($_.T -ge $(if ($script:TlFocoDe) { $script:TlFocoDe } else { $script:TlFoco.AddHours(-48) }) -and $_.T -le $script:TlFoco -and (-not $script:TlFocoDe -or $_.Cat -in 'prog', 'drv', 'rodin'))) -and
         (-not $q -or "$($_.Tit) $($_.Det) $($_.X.Kb) $($_.X.Ver)".ToLower().Contains($q))
     })
 }
@@ -9767,8 +9853,8 @@ function Show-TlFiltros {
     $wpTlFiltros.Children.Clear()
     $d = $script:TlDados; $evs = if ($d -and $d.Ev) { @($d.Ev) } else { @() }
     $np = @($evs | Where-Object { $_.Cat -eq 'prob' }).Count
-    foreach ($f in @(@('tudo', 'Tudo', ''), @('liga', 'Ligou e desligou', 'E7E8'), @('prob', "Problemas ($np)", 'E7BA'), @('prog', 'Programas', 'E7B8'), @('drv', 'Drivers e Windows Update', 'E90F'), @('rodin', 'Feito pelo ROdin', ''))) {
-        $b = New-Object Windows.Controls.Button; $b.Tag = $f[0]; $b.Margin = '0,0,6,0'
+    foreach ($f in @(@('tudo', 'Tudo', ''), @('liga', 'Ligou e desligou', 'E7E8'), @('prob', "Problemas ($np)", 'E7BA'), @('prog', 'Programas', 'E7B8'), @('drv', 'Drivers e Windows', 'E90F'), @('rodin', 'ROdin', ''))) {
+        $b = New-Object Windows.Controls.Button; $b.Tag = $f[0]; $b.Margin = '0,0,6,8'; $b.Padding = '12,6'
         $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
         if ($f[2]) { $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($f[2], 16); $g.FontFamily = $win.FindResource('Icons'); $g.Margin = '0,0,7,0'; $g.VerticalAlignment = 'Center'; [void]$sp.Children.Add($g) }
         $t = New-Object Windows.Controls.TextBlock; $t.Text = $f[1]; $t.VerticalAlignment = 'Center'; [void]$sp.Children.Add($t); $b.Content = $sp
@@ -9787,10 +9873,10 @@ function Show-Linha {
     $spTl.Children.Clear()
     $d = $script:TlDados
     if (-not $d -or $d.Carregando) { return }
-    $lst = Get-TlLista
+    $lst = @(Get-TlLista); if ($script:TlFiltro -eq 'tudo' -and -not $tbTlBusca.Text.Trim()) { $lst = @(Get-TlAgrupado $lst $script:TlAbertos (-not $script:TlFoco)) }
     $bdTlFoco.Visibility = if ($script:TlFoco) { 'Visible' } else { 'Collapsed' }
-    if ($script:TlFoco) { $tTlFoco.Text = "Mostrando as 48 horas antes de $($script:TlFoco.ToString('dd/MM')) às $($script:TlFoco.ToString('HH:mm')): o que mudou no PC antes do problema." }
-    if (-not $lst.Count) { $tTlStatus.Text = $(if ($tbTlBusca.Text.Trim() -or $script:TlFiltro -ne 'tudo' -or $script:TlFoco) { 'Nada encontrado com esse filtro.' } else { 'Nenhum registro neste período.' }); $tTlStatus.Visibility = 'Visible'; $btnTlMais.Visibility = 'Collapsed'; return }
+    if ($script:TlFocoDe) { $tTlFoco.Text = "O que foi instalado ou atualizado de $($script:TlFocoDe.ToString('dd/MM')) a $($script:TlFoco.ToString('dd/MM'))." } elseif ($script:TlFoco) { $tTlFoco.Text = "Mostrando as 48 horas antes de $($script:TlFoco.ToString('dd/MM')) às $($script:TlFoco.ToString('HH:mm')): o que mudou no PC antes do problema." }
+    if (-not $lst.Count) { $tTlStatus.Text = $(if ($tbTlBusca.Text.Trim() -or $script:TlFiltro -ne 'tudo' -or $script:TlFoco) { $(if ($script:TlFocoDe) { 'Nada foi instalado ou atualizado nesses dias.' } else { 'Nada encontrado com esse filtro.' }) } else { 'Nenhum registro neste período.' }); $tTlStatus.Visibility = 'Visible'; $btnTlMais.Visibility = 'Collapsed'; return }
     $tTlStatus.Visibility = 'Collapsed'
     $icones = $win.FindResource('Icons')
     $diaAnt = $null; $i = 0
@@ -9807,7 +9893,7 @@ function Show-Linha {
         if ($e.Cat -eq 'prob' -and $e.Tipo -ne 'tdr') { $row.Background = Brush '#3B1E22'; $row.CornerRadius = 10; $row.Padding = '8,9,8,9'; $row.Margin = '-8,2,-8,2'; $row.BorderThickness = 0 }
         $g = New-Object Windows.Controls.Grid
         foreach ($w in @(56, 46, 0, -1)) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = if ($w -gt 0) { [Windows.GridLength]::new($w) } elseif ($w -eq 0) { [Windows.GridLength]::new(1, 'Star') } else { [Windows.GridLength]::Auto }; $g.ColumnDefinitions.Add($c) }
-        $th = New-Object Windows.Controls.TextBlock; $th.Text = $(if ($e.SemHora) { '—' } else { $e.T.ToString('HH:mm') }); $th.Foreground = Brush '#9D9D9D'; $th.FontSize = 12.5; $th.Margin = '0,8,0,0'
+        $th = New-Object Windows.Controls.TextBlock; $th.Text = $(if ($e.Tipo -eq 'grupo') { '' } elseif ($e.SemHora) { '—' } else { $e.T.ToString('HH:mm') }); $th.Foreground = Brush '#9D9D9D'; $th.FontSize = 12.5; $th.Margin = '0,8,0,0'
         if ($e.SemHora) { $th.ToolTip = 'O Windows só guarda o dia da instalação' }
         $ic = New-Object Windows.Controls.Border; $ic.Width = 34; $ic.Height = 34; $ic.CornerRadius = 10; $ic.VerticalAlignment = 'Top'; $ic.HorizontalAlignment = 'Left'
         $cc = [Windows.Media.Color](Brush $vis.C).Color; $ic.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x30, $cc.R, $cc.G, $cc.B))
@@ -9864,7 +9950,8 @@ function Get-BsodDica([int64]$c) {
 }
 function Invoke-TlAcao($e, [string]$a) {
     switch ($a) {
-        'antes' { $script:TlFoco = $e.T; $script:TlFiltro = 'tudo'; Show-Linha; try { $pLinha.ScrollToTop() } catch {} }
+        'grupo' { $k = $e.X.K; if ($script:TlAbertos[$k]) { $script:TlAbertos.Remove($k) } else { $script:TlAbertos[$k] = 1 }; Show-Linha }
+        'antes' { Reset-TlDia; $script:TlFocoDe = $null; $script:TlFoco = $e.T; $script:TlFiltro = 'tudo'; Show-Linha; try { $pLinha.ScrollToTop() } catch {} }
         'porque' {
             $m = if ($e.X.Botao) { "O botão de ligar foi segurado até o PC desligar.`n`nSe foi você porque o PC travou, veja o que mudou antes (driver, programa, atualização)." }
                  elseif ($e.X.Dormindo) { "O PC caiu enquanto estava suspenso (dormindo).`n`nCostuma ser falta de energia ou um driver que não acordou direito. Atualize o driver de chipset e o da placa de vídeo." }
@@ -9886,43 +9973,25 @@ function Invoke-TlAcao($e, [string]$a) {
     }
 }
 function Show-TlResumo {
-    $gdTlResumo.Children.Clear(); $gdTlResumo.RowDefinitions.Clear(); $gdTlResumo.ColumnDefinitions.Clear()
-    $d = $script:TlDados; if (-not $d -or -not $d.Ev) { return }
-    $tTlResTit.Text = "Últimos $($d.Dias) dias"
-    foreach ($w in @(0, -1)) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = if ($w -eq 0) { [Windows.GridLength]::new(1, 'Star') } else { [Windows.GridLength]::Auto }; $gdTlResumo.ColumnDefinitions.Add($c) }
-    $ev = @($d.Ev)
-    $itens = @(
-        @('E7E8', 'Vezes que ligou', "$(@($ev | Where-Object { $_.Tipo -eq 'liga' }).Count)", $false),
-        @('E916', 'Boot médio', $(if ($d.BootMed) { "$($d.BootMed) s" } else { '—' }), $false),
-        @('E7BA', 'Desligou sem avisar', "$(@($ev | Where-Object { $_.Tipo -eq 'crash' }).Count)", $true),
-        @('E783', 'Telas azuis', "$(@($ev | Where-Object { $_.Tipo -eq 'bsod' }).Count)", $true),
-        @('E7F4', 'Placa de vídeo travou', "$(@($ev | Where-Object { $_.Tipo -eq 'tdr' }).Count)", $true),
-        @('E7B8', 'Programas instalados', "$(@($ev | Where-Object { $_.Tipo -eq 'prog' }).Count)", $false),
-        @('E90F', 'Drivers e atualizações', "$(@($ev | Where-Object { $_.Tipo -in 'drv', 'upd' }).Count)", $false))
-    $r = 0
-    foreach ($it in $itens) {
-        if ($it[1] -eq 'Placa de vídeo travou' -and $it[2] -eq '0') { continue }
-        $gdTlResumo.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
-        $ruim = $it[3] -and $it[2] -ne '0'
-        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.Margin = '0,4,0,4'
-        $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($it[0], 16); $g.FontFamily = $win.FindResource('Icons'); $g.Width = 24; $g.VerticalAlignment = 'Center'; $g.Foreground = Brush $(if ($ruim) { '#FF99A4' } else { '#9D9D9D' })
-        $t = New-Object Windows.Controls.TextBlock; $t.Text = $it[1]; $t.VerticalAlignment = 'Center'; if ($ruim) { $t.Foreground = Brush '#FF99A4' }
-        [void]$sp.Children.Add($g); [void]$sp.Children.Add($t)
-        $v = New-Object Windows.Controls.TextBlock; $v.Text = $it[2]; $v.FontWeight = 'Bold'; $v.VerticalAlignment = 'Center'; if ($ruim) { $v.Foreground = Brush '#FF99A4' }
-        [Windows.Controls.Grid]::SetRow($sp, $r); [Windows.Controls.Grid]::SetRow($v, $r); [Windows.Controls.Grid]::SetColumn($v, 1)
-        [void]$gdTlResumo.Children.Add($sp); [void]$gdTlResumo.Children.Add($v); $r++
+    $spTlNum.Children.Clear(); $d = $script:TlDados; if (-not $d -or $null -eq $d.Ev) { return }
+    $c = @{}; foreach ($e in @($d.Ev)) { $c["$($e.Tipo)"] = 1 + [int]$c["$($e.Tipo)"] }; $up = [int]$c.drv + [int]$c.upd
+    foreach ($x in @(@($c.crash, 'sem avisar', 1), @($c.bsod, 'tela azul', 1), @($c.tdr, 'vídeo travou', 1), @([int]$c.liga, 'vezes ligado', 0), @($(if ($d.BootMed) { "$($d.BootMed) s" }), 'boot médio', 0), @([int]$c.prog, 'programas novos', 0), @($up, 'atualizações', 0))) {
+        if ($null -eq $x[0]) { continue }
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Margin = '18,0,0,0'
+        $v = New-Object Windows.Controls.TextBlock; $v.Text = "$($x[0])"; $v.FontSize = 17; $v.FontWeight = 'Bold'; $v.HorizontalAlignment = 'Center'; if ($x[2]) { $v.Foreground = Brush '#FF99A4' }
+        $r = New-Object Windows.Controls.TextBlock; $r.Text = $x[1]; $r.FontSize = 12; $r.Foreground = Brush '#9D9D9D'; $r.HorizontalAlignment = 'Center'
+        [void]$sp.Children.Add($v); [void]$sp.Children.Add($r); [void]$spTlNum.Children.Add($sp)
     }
 }
 function Show-TlInsight {
-    $bdTlInsight.Visibility = 'Collapsed'; $wpTlInsight.Children.Clear()
-    $d = $script:TlDados; if (-not $d -or -not $d.Ev) { return }
+    $wpTlInsight.Children.Clear()
+    $d = $script:TlDados; if (-not $d -or $null -eq $d.Ev) { return }
     $probs = @($d.Ev | Where-Object { $_.Cat -eq 'prob' } | Sort-Object T)
     $ign = @($script:Cfg.TlIgnorar)
     $add = { param($txt, $acao, [bool]$pri) $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '0,0,8,0'; if (-not $pri) { $b.Style = $win.FindResource('Ghost') }; $b.Tag = $acao; $b.Add_Click({ param($x) & $x.Tag }); [void]$wpTlInsight.Children.Add($b) }
     if (-not $probs.Count) {
-        $tTlInsightTit.Text = 'Tudo tranquilo'; $tTlInsightTit.Foreground = Brush '#86EFAC'; $bdTlInsight.BorderBrush = Brush '#2E4A36'
-        $tTlInsight.Text = "Nenhum desligamento inesperado, tela azul ou travamento da placa de vídeo nos últimos $($d.Dias) dias."
-        $bdTlInsight.Visibility = 'Visible'; return
+        $tTlInsightTit.Text = "Tudo tranquilo nos últimos $($d.Dias) dias"; $tTlInsightTit.Foreground = Brush '#86EFAC'; $bdTlInsight.BorderBrush = Brush '#2E4A36'
+        $tTlInsight.Text = 'Nenhuma tela azul, desligamento inesperado ou travamento da placa de vídeo.'; return
     }
     $tTlInsightTit.Text = 'O ROdin percebeu'; $tTlInsightTit.Foreground = Brush '#FCE100'; $bdTlInsight.BorderBrush = Brush '#5A4A1F'
     $p1 = $probs[0]
@@ -9950,7 +10019,6 @@ function Show-TlInsight {
         $tTlInsight.Text = "$($partes -join ', ') nos últimos $($d.Dias) dias. Clique em cada um para ver a explicação, ou veja o que mudou antes."
         & $add 'Ver os problemas' { $script:TlFiltro = 'prob'; Show-Linha } $true
     }
-    $bdTlInsight.Visibility = 'Visible'
 }
 function Draw-TlDias {
     $cvTlDias.Children.Clear()
@@ -9958,11 +10026,11 @@ function Draw-TlDias {
     $n = [math]::Min([int]$d.Dias, 30); $hj = (Get-Date).Date
     $W = $cvTlDias.ActualWidth; if ($W -lt 50) { $W = 320 }; $H = 80
     $passo = $W / $n; $lb = [math]::Max(3, $passo * 0.66)
-    $tot = 0.0; $nd = 0; $maxV = 0.0; $maxD = $null
+    $tot = 0.0; $nd = 0; $maxV = 0.0; $maxD = $null; $topo = 0.0; for ($i = 0; $i -lt $n; $i++) { $topo = [math]::Max($topo, [double]$d.Uso[$hj.AddDays(-$i).ToString('yyyy-MM-dd')]) }
     for ($i = 0; $i -lt $n; $i++) {
         $dia = $hj.AddDays(-($n - 1 - $i)); $v = [double]$d.Uso[$dia.ToString('yyyy-MM-dd')]
         if ($v -gt 0) { $tot += $v; $nd++; if ($v -gt $maxV) { $maxV = $v; $maxD = $dia } }
-        $hh = [math]::Max(2, ($H - 4) * [math]::Min(1, $v / 86400) * 1.0)
+        $hh = Get-TlBarra $v $topo ($H - 4)
         if ($v -le 0) { $hh = 2 }
         $r = New-Object Windows.Shapes.Rectangle; $r.Width = $lb; $r.Height = $hh; $r.RadiusX = 2; $r.RadiusY = 2
         $r.Fill = Brush '#60CDFF'; if ($dia -eq $hj) { $r.Opacity = 0.55 }; if ($v -le 0) { $r.Fill = Brush '#3A3A42' }
@@ -9974,7 +10042,7 @@ function Draw-TlDias {
 $cvTlDias.Add_SizeChanged({ try { Draw-TlDias } catch {} })
 $tbTlBusca.Add_TextChanged({ $tTlBuscaDica.Visibility = if ($tbTlBusca.Text) { 'Collapsed' } else { 'Visible' }; $script:TlLimite = 200; if ($script:TlDados -and -not $script:TlDados.Carregando) { Show-Linha } })
 $btnTlMais.Add_Click({ $script:TlLimite += 200; Show-Linha })
-$btnTlFocoSair.Add_Click({ $script:TlFoco = $null; Show-Linha })
+$btnTlFocoSair.Add_Click({ Reset-TlDia; Set-TlFocoDia $null })
 $btnTlAtualizar.Add_Click({ Start-Linha })
 $cbTlPeriodo.Add_SelectionChanged({ if ($script:TlDados) { Start-Linha } })
 
@@ -10861,10 +10929,11 @@ function Set-Empilha($Gd, [bool]$Um) {
 }
 function Set-PaginaLargura([double]$W) {
     if ($W -le 0) { return }; $um = $W -lt 860; if ($script:PagEstreita -eq $um) { return }; $script:PagEstreita = $um
-    foreach ($g in $gPnA, $gPnB, $gLpA) { $g.Children[0].Tag = 'esq'; Set-Empilha $g $um }; $ugAtalhos.Columns = if ($um) { 3 } else { 2 }
+    $ugFicha.Columns = if ($um) { 2 } else { 3 }; [Windows.Controls.DockPanel]::SetDock($spTlDir, $(if ($um) { 'Top' } else { 'Right' })); $spTlDir.Margin = if ($um) { '0,0,0,8' } else { '8,0,0,8' }; $spTlDir.HorizontalAlignment = 'Left'; [Windows.Controls.DockPanel]::SetDock($spTlNum, $(if ($um) { 'Bottom' } else { 'Right' })); $spTlNum.Margin = if ($um) { '-18,10,0,0' } else { '16,0,0,0' }; $wpFichaSeg.MaxWidth = if ($um) { 250 } else { 520 }
+    foreach ($g in $gPnA, $gPnB, $gLpA, $gTlA) { $g.Children[0].Tag = 'esq'; Set-Empilha $g $um }; $ugAtalhos.Columns = if ($um) { 3 } else { 2 }
     foreach ($k in 'Cpu', 'Gpu', 'Ram') { $x = $script:G[$k]; [Windows.Controls.Grid]::SetColumn($x.Txt, [int](-not $um)); [Windows.Controls.Grid]::SetRow($x.Txt, [int]$um); [Windows.Controls.Grid]::SetColumnSpan($x.Txt, $(if ($um) { 2 } else { 1 })); [Windows.Controls.Grid]::SetColumnSpan($x.Anel, $(if ($um) { 2 } else { 1 })); $x.Anel.HorizontalAlignment = 'Left'; $x.Txt.Margin = if ($um) { '4,8,0,0' } else { '16,0,0,0' } }
 }
-foreach ($pg in $pPainel, $pLimpeza) { $pg.Add_SizeChanged({ param($o, $e) Set-PaginaLargura $e.NewSize.Width }) }
+foreach ($pg in $pPainel, $pLimpeza, $pMeuPC, $pLinha) { $pg.Add_SizeChanged({ param($o, $e) Set-PaginaLargura $e.NewSize.Width }) }
 function Set-GaugeTag($k, [string]$Txt, [string]$Nv) {
     $g = $script:G[$k].Tag; $g.Visibility = if ($Txt) { 'Visible' } else { 'Collapsed' }; $g.Child.Text = $Txt; $c = switch ($Nv) { 'crit' { @('#3B1E22', '#FF99A4') } 'warn' { @('#3A2F1A', '#FCE100') } default { @('#1F2F25', '#86EFAC') } }; $g.Background = Brush $c[0]; $g.Child.Foreground = Brush $c[1]
 }

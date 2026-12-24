@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.45 (24/12/2026)
+
+- Ficha do PC: "O que vale melhorar" junta tudo num lugar só, dizendo o que vale fazer e o que é opcional
+- Ficha do PC: uso e temperatura de agora, saúde de cada unidade e Resizable BAR (placas NVIDIA)
+- Ficha do PC: agora avisa quando a sua versão do Windows já parou de receber atualizações
+- Linha do tempo: resumo no topo, e os programas instalados no mesmo dia viram uma linha só
+- Linha do tempo: escolha o dia em que um problema começou e veja o que foi instalado ou atualizado na semana antes
+- Linha do tempo: as barras de "Ligado por dia" agora mostram a altura certa
+
 ## 1.2.44 (24/12/2026)
 
 - Painel mais limpo: os avisos ficam numa faixa só no topo, e a temperatura aparece junto do processador e da placa de vídeo

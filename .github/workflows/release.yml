@@ -148,6 +148,11 @@ jobs:
         shell: powershell
         run: .\testes\boot.ps1
 
+      - name: Conferir a ficha do PC e a linha do tempo
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\ficha.ps1
+
       - name: Conferir as contas da limpeza
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
