@@ -148,6 +148,11 @@ jobs:
         shell: powershell
         run: .\testes\boot.ps1
 
+      - name: Conferir a analise do celular e da TV (adb de mentira)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\analise.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

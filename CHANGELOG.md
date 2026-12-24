@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.2.39 (23/12/2026)
+
+- Análise completa do celular e da TV com um clique: bateria, memória, espaço, apps, configurações e rede
+- Diz o que mais atrapalha e lista as correções para marcar ou desmarcar. Só vem marcado o que é seguro
+- Pede confirmação, corrige, lê o aparelho de novo e mostra o que mudou de verdade. Tem Desfazer
+- Relatório da análise em arquivo de texto
+
 ## 1.2.38 (23/12/2026)
 
 - Inicialização: o tempo de boot agora vem separado em Windows e seus programas, com o histórico dividido do mesmo jeito

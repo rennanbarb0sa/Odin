@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.38'
+$OdinVersion = '1.2.39'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2568,6 +2568,7 @@ $xamlText = @'
             </Border>
             <WrapPanel x:Name="wpMobAbas" Margin="0,0,0,12"/>
             <UniformGrid x:Name="ugMobVisao" Columns="4" Margin="0,0,0,0"/>
+            <StackPanel x:Name="spAnMob"/>
             <Border x:Name="bdMobAvisos" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
@@ -3638,6 +3639,7 @@ $xamlText = @'
                 </StackPanel>
               </Border>
             </Grid>
+            <StackPanel x:Name="spAnTv"/>
             <Grid x:Name="gdTvDiag">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}">
@@ -4153,8 +4155,8 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date }; if (-not $script:OtzTab) { Set-OtzTab 'Jogos' } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
-        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' }; try { Start-CelAuto } catch {} }
-        'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', $gdTvDiag), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
+        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos, $spAnMob)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' }; try { Start-CelAuto } catch {} }
+        'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', @($spAnTv, $gdTvDiag)), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
         'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvAuto -ne $false -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
         'pDrivers'       { if ($null -eq $lvDrvHist.ItemsSource) { Show-DrvHist } }
         'pReparo'        { if (-not $ugSeguranca.Children.Count -and -not $script:PreReparo) { Start-Task 'Segurança do PC' $jobSeguranca; Start-Task 'Listar pontos de restauração' $jobPontos }; $script:PreReparo = $true }
@@ -5378,6 +5380,7 @@ function Undo-Mudanca($m) {
         'app' { Start-Process "ms-windows-store://search/?query=$([uri]::EscapeDataString(($m.Nome -replace ' removido$', '')))"; Log "Abrindo a Microsoft Store para reinstalar: $($m.Nome -replace ' removido$', '')"; return }
         'cfgjogo' { if (-not (Undo-CfgJogo ([string]$m.Ref))) { return } }
         'nvidia' { if (-not (Undo-Nvidia ([string]$m.Ref))) { return } }
+        'aparelho' { if (-not (Undo-Aparelho ([string]$m.Ref))) { return } }
         'cmd' { & cmd.exe /c ([string]$m.Ref) | Out-Null; Log "Desfeito: $($m.Nome)" }
         default { Log "Não sei desfazer isto sozinho: $($m.Nome)"; return }
     }
@@ -12935,6 +12938,7 @@ $tSobre.Text = "ROdin $OdinVersion  ·  central do PC, celular e TV`nPasta do pr
 if ($script:Cfg.TvIp) { $txtTvIp.Text = $script:Cfg.TvIp }
 Show-TvUsadas; Show-CelSalvos
 . (Join-Path $OdinDir 'modulos\AvisoAtualizacao.ps1')
+. (Join-Path $OdinDir 'modulos\Analise.ps1')
 if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false }
 
 # ================================================================= Resultados das tarefas
