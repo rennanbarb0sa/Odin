@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.2.40 (23/12/2026)
+
+- Está descarregando rápido: novo botão no celular que investiga o gasto da bateria desde a última carga
+- Mostra se a bateria cai mais com a tela ligada ou apagada, os apps que mais gastaram e as causas mais prováveis: 120 Hz, brilho, tela sempre ativa, sinal fraco, apps em segundo plano
+- Testar antes: muda uma coisa só, espera um dia de uso e compara antes e depois. Dá para voltar com um clique
+
 ## 1.2.39 (23/12/2026)
 
 - Análise completa do celular e da TV com um clique: bateria, memória, espaço, apps, configurações e rede

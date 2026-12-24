@@ -72,7 +72,7 @@ function Get-AnAcoes($It) {
     if ($It.Tp -in 'cache', 'mem') { @{ Rot = $It.Tp; Med = $It.Tp; Faz = $(if ($It.Tp -eq 'cache') { 'pm trim-caches 999999999999' } else { 'am kill-all' }) } }
 }
 # só comandos conhecidos voltam do Desfazer
-function Test-AnVolta([string]$C) { $C -match '^(settings put (system|global) [a-z_]+ [\w.,:-]+|settings delete (system|global) [a-z_]+|cmd appops set --user 0 [\w.]+ RUN_ANY_IN_BACKGROUND allow|pm enable --user 0 [\w.]+)$' }
+function Test-AnVolta([string]$C) { $C -match '^(settings put (system|global) [a-z_]+ [\w.,:-]+|settings delete (system|global) [a-z_]+|settings put secure (refresh_rate_mode|doze_always_on) \d|cmd appops set --user 0 [\w.]+ RUN_ANY_IN_BACKGROUND allow|pm enable --user 0 [\w.]+)$' }
 # >>> analise-fim
 
 $jobAnalise = {
@@ -107,6 +107,7 @@ $jobAnCorrigir = {
     }
     Send 'AnFeito' @{ K = $Arg.K; Res = $res; Volta = $volta; Sn = $Arg.Sn; Mod = $Arg.Mod; N = @($res | Where-Object { $_.Ok }).Count }
 }
+$script:AnNome = { param($p) $c = @{ 'com.facebook.katana' = 'Facebook'; 'com.whatsapp' = 'WhatsApp'; 'com.whatsapp.w4b' = 'WhatsApp Business'; 'com.facebook.orca' = 'Messenger'; 'com.zhiliaoapp.musically' = 'TikTok'; 'com.google.android.youtube' = 'YouTube' }[$p]; if ($c) { $c } else { Get-NomePacote $p } }
 $script:An = @{ And = @{ Fase = 'nada' }; Tv = @{ Fase = 'nada' } }
 $script:AnFun = [regex]::Match([IO.File]::ReadAllText((Join-Path $OdinDir 'modulos\Analise.ps1')), '(?s)# >>> analise\r?\n(.*?)# >>> analise-fim').Groups[1].Value
 function Get-AnPainel([string]$K) { if ($K -eq 'Tv') { $spAnTv } else { $spAnMob } }
@@ -120,11 +121,11 @@ $Handlers['AnPronto'] = { param($v)
     if ($v.Erro) { $script:An[$v.K] = @{ Fase = 'erro'; Erro = $v.Erro }; Show-Analise $v.K; return }
     if ($v.K -eq 'And' -and $v.Av -and -not $script:MobAvisos) { $script:MobAvisos = $v.Av }
     $f = $null; $u = $script:MobVisaoUlt; if ($v.K -eq 'And' -and $u) { $f = @{ N = $(if (-not $u.TemBk) { [int]$u.Fotos } else { [int]$u.SemBk }) } }
-    $it = @(Get-AnItens $v.D $f (Get-Date) { param($p) $c = @{ 'com.facebook.katana' = 'Facebook'; 'com.facebook.orca' = 'Messenger'; 'com.zhiliaoapp.musically' = 'TikTok'; 'com.google.android.youtube' = 'YouTube' }[$p]; if ($c) { $c } else { Get-NomePacote $p } }); foreach ($i in $it) { $i.On = [bool]$i.Marca }
+    $it = @(Get-AnItens $v.D $f (Get-Date) $script:AnNome); foreach ($i in $it) { $i.On = [bool]$i.Marca }
     $script:An[$v.K] = @{ Fase = 'pronto'; Ser = $v.Ser; D = $v.D; It = $it; Ult = (Get-Date) }; Show-Analise $v.K }
 $Handlers['AnFeito'] = { param($v)
     if (@($v.Volta).Count) { Add-Mudanca $(if ($v.K -eq 'Tv') { 'TV' } else { 'Celular' }) "$($v.Mod): $(@($v.Volta).Count) ajuste$(if (@($v.Volta).Count -gt 1) { 's' }) da análise" 'como estava antes' 'corrigido' 'aparelho' (ConvertTo-Json -InputObject @{ Sn = $v.Sn; K = $v.K; Mod = $v.Mod; V = @($v.Volta) } -Compress) }
-    Log "$($v.Mod): $($v.N) de $(@($v.Res).Count) correções conferidas."; $a = $script:An[$v.K]; $a.Fase = 'feito'; $a.Res = $v.Res; $a.TemVolta = @($v.Volta).Count -gt 0; if ($v.K -eq 'And') { $script:MobAvisos = $null }; Show-Analise $v.K }
+    if ($script:BatPend) { Save-BatTeste $v }; Log "$($v.Mod): $($v.N) de $(@($v.Res).Count) correções conferidas."; $a = $script:An[$v.K]; $a.Fase = 'feito'; $a.Res = $v.Res; $a.TemVolta = @($v.Volta).Count -gt 0; if ($v.K -eq 'And') { $script:MobAvisos = $null }; Show-Analise $v.K }
 function Undo-Aparelho([string]$Ref) {
     $o = $Ref | ConvertFrom-Json; $ser = $null; foreach ($s in @($Sync.Serial, $Sync.TvSerial)) { if ($s -and "$(& $Sync.Adb -s $s shell getprop ro.serialno 2>&1)".Trim() -eq $o.Sn) { $ser = $s; break } }
     if (-not $ser) { Show-Aviso "Conecte o $($o.Mod) ao ROdin e tente de novo. O Desfazer muda o próprio aparelho." 'Desfazer'; return $false }
@@ -136,7 +137,7 @@ function Invoke-AnCorrigir([string]$K) {
     $a = $script:An[$K]; $l = @($a.It | Where-Object { $_.On -and $_.G -ne 'parte' }); $ac = @($l | ForEach-Object { Get-AnAcoes $_ }); if (-not $ac.Count) { return }
     if ((Get-Ser $K) -ne $a.Ser) { Show-Aviso 'O aparelho conectado mudou depois da análise. Analise de novo.' 'Corrigir'; return }
     $fr = @{ fundo = 'Limitar em segundo plano'; cache = "Limpar o cache dos apps ($(Format-AnTam ([double]$a.D.Cache)))"; semuso = 'Desativar'; mem = 'Fechar os apps em segundo plano agora'; tela = "Tela apaga em 1 minuto (hoje: $(Format-AnSeg ([double]('0' + ($a.D.Cfg['system screen_off_timeout'] -replace '\D', '')))))"; adapt = 'Ligar a bateria adaptável'; busca = 'Desligar a busca de Wi-Fi e Bluetooth quando eles estão desligados'; acesa = 'Tela apaga também enquanto carrega'; anim = 'Animações em 0,5x (hoje: normal)' }
-    $tx = ($l | ForEach-Object { "• $($fr[$_.Id])$(if ($_.Apps) { ": $((@($_.Apps | Where-Object { $_.On }) | ForEach-Object { $_.Nome }) -join ', ')" })" }) -join "`n"
+    $tx = ($l | ForEach-Object { "• $(if ($_.C) { $_.C } else { $fr[$_.Id] })$(if ($_.Apps) { ": $((@($_.Apps | Where-Object { $_.On }) | ForEach-Object { $_.Nome }) -join ', ')" })" }) -join "`n"
     if (-not (Confirm "$tx`n`nO que dá para desfazer fica na Central Desfazer. Não desconecte o aparelho até terminar." "Corrigir $($l.Count) $(if ($l.Count -gt 1) { 'itens' } else { 'item' }) no $($a.D.Mod)?" 'Corrigir')) { return }
     $a.Fase = 'corrigindo'; Show-Analise $K; Start-Task 'Corrigir o aparelho' $jobAnCorrigir @{ K = $K; Fun = $script:AnFun; Ac = $ac; Sn = $a.D.Sn; Mod = $a.D.Mod } $a.Ser
 }
@@ -159,16 +160,18 @@ function Show-Analise([string]$K) {
     $linha = { param($e, $pad) $b = New-Object Windows.Controls.Border; $b.BorderBrush = Brush '#2A2A30'; $b.BorderThickness = '0,1,0,0'; $b.Padding = $pad; $b.Child = $e; $b }
     $c = New-CjCartao; $s = New-Object Windows.Controls.StackPanel; $s.VerticalAlignment = 'Center'; $s.Margin = '0,0,14,0'
     [void]$s.Children.Add((New-CjT $(if ($a.D) { "Análise: $($a.D.Mod)" } elseif ($tv) { 'Análise completa da TV' } else { 'Análise completa do celular' }) 18 '#FFFFFF' 'SemiBold'))
-    [void]$s.Children.Add((New-CjT $(switch ($a.Fase) { 'lendo' { 'Só leitura. Nada muda no aparelho nesta etapa. Pode levar de 1 a 2 minutos.' } 'corrigindo' { 'Corrigindo e conferindo. Não desconecte o aparelho.' } 'nada' { "Um clique: lê $(if ($tv) { 'memória, espaço, apps, configurações e rede' } else { 'bateria, memória, espaço, apps, configurações e rede' }), diz o que atrapalha e deixa você escolher o que corrigir." } 'erro' { "Não deu: $($a.Erro)." } default { "Analisado às $($a.Ult.ToString('HH:mm'))." } }) 13 $(if ($a.Fase -eq 'erro') { '#F5B83D' } else { '#9A9AA5' })))
-    $b = New-CjBtn $(if ($a.Fase -in 'nada', 'erro') { 'Analisar tudo' } elseif ($a.Fase -eq 'lendo') { 'Analisando...' } else { 'Analisar de novo' }) $(if ($a.Fase -in 'pronto', 'feito') { 'Ghost' } else { '' }) $K { param($o) Start-Analise $o.Tag }; $b.IsEnabled = $a.Fase -notin 'lendo', 'corrigindo'; $b.Padding = '20,9'; $b.VerticalAlignment = 'Center'; [void]$c.S.Children.Add((New-CjLado $s $b))
+    [void]$s.Children.Add((New-CjT $(switch ($a.Fase) { 'lendo' { if ($a.Modo -eq 'bat') { 'Só leitura. Nada muda no celular nesta etapa.' } else { 'Só leitura. Nada muda no aparelho nesta etapa. Pode levar de 1 a 2 minutos.' } } 'corrigindo' { 'Corrigindo e conferindo. Não desconecte o aparelho.' } 'nada' { "Um clique: lê $(if ($tv) { 'memória, espaço, apps, configurações e rede' } else { 'bateria, memória, espaço, apps, configurações e rede' }), diz o que atrapalha e deixa você escolher o que corrigir." } 'erro' { "Não deu: $($a.Erro)." } default { "Analisado às $($a.Ult.ToString('HH:mm'))." } }) 13 $(if ($a.Fase -eq 'erro') { '#F5B83D' } else { '#9A9AA5' })))
+    $b = New-CjBtn $(if ($a.Fase -in 'nada', 'erro') { 'Analisar tudo' } elseif ($a.Fase -eq 'lendo') { 'Analisando...' } else { 'Analisar de novo' }) $(if ($a.Fase -in 'pronto', 'feito') { 'Ghost' } else { '' }) $K { param($o) Start-Analise $o.Tag }; $b.IsEnabled = $a.Fase -notin 'lendo', 'corrigindo'; $b.Padding = '20,9'; $b.VerticalAlignment = 'Center'
+    if (-not $tv) { $bs = New-Object Windows.Controls.StackPanel; $bs.Orientation = 'Horizontal'; $bs.VerticalAlignment = 'Center'; $b2 = New-CjBtn $(if ($a.Modo -eq 'bat' -and $a.Fase -eq 'lendo') { 'Investigando...' } else { 'Está descarregando rápido' }) 'Ghost' $null { Start-Bateria }; $b2.IsEnabled = $b.IsEnabled; $b2.Padding = '16,9'; $b2.Margin = '0,0,8,0'; if ($a.Modo -eq 'bat' -and $a.Fase -ne 'erro') { $b.Content = 'Analisar tudo' }; [void]$bs.Children.Add($b2); [void]$bs.Children.Add($b); [void]$c.S.Children.Add((New-CjLado $s $bs)) } else { [void]$c.S.Children.Add((New-CjLado $s $b)) }
     if ($a.Fase -eq 'lendo') {
-        $et = @($(if (-not $tv) { 'Bateria' }), 'Memória', 'Armazenamento', 'Apps', 'Configurações', 'Rede') | Where-Object { $_ }; $g = New-Object Windows.Controls.Primitives.UniformGrid; $g.Rows = 1; $g.Margin = '0,14,0,0'
+        $et = @($(if ($a.Modo -eq 'bat') { 'Gasto', 'Apps', 'Sinal', 'Configurações' } else { $(if (-not $tv) { 'Bateria' }), 'Memória', 'Armazenamento', 'Apps', 'Configurações', 'Rede' })) | Where-Object { $_ }; $g = New-Object Windows.Controls.Primitives.UniformGrid; $g.Rows = 1; $g.Margin = '0,14,0,0'
         for ($i = 0; $i -lt @($et).Count; $i++) { $x = New-Object Windows.Controls.StackPanel; $x.Margin = '0,0,8,0'; $r = New-Object Windows.Controls.Border; $r.Height = 6; $r.CornerRadius = 3; $r.Background = Brush $(if ($i -lt $a.N) { '#3DDC84' } elseif ($i -eq $a.N) { $AccentHex } else { '#2A2A30' }); [void]$x.Children.Add($r); $t = New-CjT "$(if ($i -lt $a.N) { '✓ ' })$(@($et)[$i])$(if ($i -eq $a.N) { '...' })" 12.5 $(if ($i -eq $a.N) { '#FFFFFF' } else { '#9A9AA5' }); $t.Margin = '0,6,0,0'; $t.TextTrimming = 'CharacterEllipsis'; $t.TextWrapping = 'NoWrap'; [void]$x.Children.Add($t); [void]$g.Children.Add($x) }; [void]$c.S.Children.Add($g) }
     [void]$p.Children.Add($c.B)
     if ($a.Fase -eq 'feito') {
         $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Resultado' 17 '#FFFFFF' 'SemiBold')); foreach ($r in $a.Res) { $d = New-Object Windows.Controls.DockPanel; $d.Margin = '0,9,0,0'; $e = New-CjSelo $(if ($r.Ok) { 'conferido' } else { 'não mudou' }) $(if ($r.Ok) { 'ok' } else { 'aviso' }); $e.Margin = '0,0,12,0'; $e.MinWidth = 86; $e.Child.HorizontalAlignment = 'Center'; [void]$d.Children.Add($e); $t = New-CjT $r.T 14; $t.VerticalAlignment = 'Center'; [void]$d.Children.Add($t); [void]$c.S.Children.Add($d) }
-        $t = New-CjT "$(if ($a.TemVolta) { 'Para voltar atrás, use a Central Desfazer com o aparelho conectado. ' })$(if (-not $tv) { 'Economia de bateria só aparece depois de um dia de uso.' })" 12.5 '#9A9AA5'; $t.Margin = '0,12,0,0'; [void]$c.S.Children.Add($t); [void]$p.Children.Add($c.B); return }
+        $t = New-CjT "$(if (-not $tv -and (Get-BatTeste $a.D.Sn)) { 'Teste em andamento: carregue até 100%, use um dia normal e clique em Está descarregando rápido antes de carregar. ' })$(if ($a.TemVolta) { 'Para voltar atrás, use a Central Desfazer com o aparelho conectado. ' })$(if (-not $tv) { 'Economia de bateria só aparece depois de um dia de uso.' })" 12.5 '#9A9AA5'; $t.Margin = '0,12,0,0'; [void]$c.S.Children.Add($t); [void]$p.Children.Add($c.B); return }
     if ($a.Fase -ne 'pronto') { return }
+    if ($a.Modo -eq 'bat') { Show-Bateria $p $a $est; return }
     $qs = @(Get-AnQuadros $a.D); $g = New-Object Windows.Controls.Primitives.UniformGrid; $g.Columns = if ($est) { 3 } else { $qs.Count }
     foreach ($q in $qs) { $c = New-CjCartao; $c.B.Padding = '14,11'; [void]$c.S.Children.Add((New-CjT $q.T 12.5 '#9A9AA5')); $t = New-CjT $q.V 15.5 '#FFFFFF' 'SemiBold'; $t.Margin = '0,2,0,6'; [void]$c.S.Children.Add($t); if ($q.S) { [void]$c.S.Children.Add((New-CjSelo $q.S $q.C)) }; [void]$g.Children.Add($c.B) }; [void]$p.Children.Add($g)
     $c = New-CjCartao; $s = New-Object Windows.Controls.StackPanel; [void]$s.Children.Add((New-CjT (Get-AnTitulo $a.D $a.It) 17 '#FFFFFF' 'SemiBold')); $cor = @($a.It | Where-Object { $_.G -ne 'parte' }); if ($cor.Count) { [void]$s.Children.Add((New-CjT 'Marque o que quer corrigir. Já vem marcado só o que é seguro.' 13 '#9A9AA5')) }
@@ -190,5 +193,6 @@ function Show-Analise([string]$K) {
     if ($cor.Count) { $b = New-CjBtn $(if ($m.Count) { "Corrigir $($m.Count) $(if ($m.Count -gt 1) { 'itens' } else { 'item' })" } else { 'Corrigir' }) '' $K { param($o) Invoke-AnCorrigir $o.Tag }; $b.IsEnabled = $m.Count -gt 0; [void]$bs.Children.Add($b) }
     $t = New-CjT $(if ($m.Count) { "$($m.Count) marcado$(if ($m.Count -gt 1) { 's' })$(if ('cache' -in @($m | ForEach-Object { $_.Id })) { " · libera cerca de $(Format-AnTam $a.D.Cache)" })" } elseif ($cor.Count) { 'Nada marcado.' } else { 'Pode guardar o relatório para comparar depois.' }) 13 '#9A9AA5'; $t.VerticalAlignment = 'Center'; $t.Margin = '0,0,12,0'; [void]$c.S.Children.Add((& $linha (New-CjLado $t $bs) '0,14,0,0')); [void]$p.Children.Add($c.B)
 }
+. (Join-Path $OdinDir 'modulos\Bateria.ps1')
 foreach ($k in 'And', 'Tv') { (Get-AnPainel $k).Tag = $k; (Get-AnPainel $k).Add_SizeChanged({ param($o, $e) if (($e.PreviousSize.Width -lt 820) -ne ($e.NewSize.Width -lt 820) -and $script:An[$o.Tag].Fase -eq 'pronto') { $script:AnK = $o.Tag; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Analise $script:AnK }) } }) }
 Show-Analise 'And'; Show-Analise 'Tv'
