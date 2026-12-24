@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.40'
+$OdinVersion = '1.2.41'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1969,26 +1969,20 @@ $xamlText = @'
             <Border Style="{StaticResource Card}"><StackPanel x:Name="spBtAtrasos"/></Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
+                <TextBlock Text="Programas que abrem com o Windows" Style="{StaticResource H2}" Margin="0"/>
+                <TextBlock Text="Clique em um programa para ver de onde ele abre e quem assina." Style="{StaticResource Sub}" FontSize="13" Margin="0,2,0,10"/>
                 <DockPanel Margin="0,0,0,8">
-                  <Button x:Name="btnStartupRefresh" DockPanel.Dock="Right" Content="Atualizar" Style="{StaticResource Ghost}" Margin="0"/>
-                  <TextBlock Text="Programas que abrem com o Windows" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                  <Button x:Name="btnStartupRefresh" DockPanel.Dock="Right" Content="Atualizar" Style="{StaticResource Ghost}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  <WrapPanel>
+                    <Grid Width="250" Margin="0,2,10,2"><TextBox x:Name="tbInBusca" Padding="12,7" FontSize="13.5"/><TextBlock x:Name="tInBuscaDica" Text="Procurar..." Style="{StaticResource Sub}" FontSize="13.5" Margin="15,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+                    <StackPanel x:Name="spStartupFiltro" Orientation="Horizontal" VerticalAlignment="Center"/>
+                  </WrapPanel>
                 </DockPanel>
-                <Border HorizontalAlignment="Left" Background="#1E1E22" CornerRadius="10" Padding="3" Margin="0,0,0,10">
-                  <StackPanel x:Name="spStartupFiltro" Orientation="Horizontal"/>
-                </Border>
-                <ListView x:Name="lvStartup" Height="440" SelectionMode="Single">
-                  <ListView.ItemContainerStyle><Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}"><Setter Property="ToolTip" Value="{Binding Comando}"/></Style></ListView.ItemContainerStyle>
-                  <ListView.View><GridView>
-                    <GridViewColumn Header="" Width="38"><GridViewColumn.CellTemplate><DataTemplate><Image Source="{Binding Icone}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                    <GridViewColumn Header="Programa" Width="340"><GridViewColumn.CellTemplate><DataTemplate><StackPanel Margin="0,2"><TextBlock Text="{Binding Nome}" FontWeight="SemiBold"/><TextBlock Text="{Binding Desc}" FontSize="11" Foreground="#9D9D9D"/></StackPanel></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                    <GridViewColumn Header="Sugestão" Width="130"><GridViewColumn.CellTemplate><DataTemplate><Border CornerRadius="6" Padding="8,1" Background="{Binding SugFundo}" HorizontalAlignment="Left"><TextBlock Text="{Binding Sug}" FontSize="11" Foreground="{Binding SugCor}"/></Border></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                    <GridViewColumn Header="Atraso no boot" Width="110"><GridViewColumn.CellTemplate><DataTemplate><Border CornerRadius="8" Padding="8,1" Background="{Binding ImpFundo}" HorizontalAlignment="Left" ToolTip="{Binding ImpDica}"><TextBlock Text="{Binding Impacto}" Foreground="{Binding ImpCor}" FontSize="12" FontWeight="SemiBold"/></Border></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                    <GridViewColumn Header="Quando abrir" Width="180"><GridViewColumn.CellTemplate><DataTemplate><ComboBox Width="160" SelectedIndex="{Binding Quando, Mode=OneWay}" Tag="{Binding}" IsEnabled="{Binding PodeAlternar}"><ComboBoxItem>Junto com o Windows</ComboBoxItem><ComboBoxItem>30 s depois</ComboBoxItem><ComboBoxItem>1 minuto depois</ComboBoxItem><ComboBoxItem>3 minutos depois</ComboBoxItem><ComboBoxItem>Não abrir</ComboBoxItem></ComboBox></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                    <GridViewColumn Header="Editor" Width="150" DisplayMemberBinding="{Binding Editor}"/>
-                    <GridViewColumn Header="Ativo" Width="70"><GridViewColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Ativo, Mode=OneWay}" IsEnabled="{Binding PodeAlternar}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
-                  </GridView></ListView.View>
-                </ListView>
-                <TextBlock Style="{StaticResource Sub}" FontSize="11" Margin="0,6,0,0" Text="Passe o mouse para ver o comando completo. Clique com o botão direito para abrir o local do arquivo ou remover a entrada."/>
+                <StackPanel x:Name="spInLista"/>
+                <DockPanel Margin="0,12,0,0">
+                  <Button x:Name="btnInStore" DockPanel.Dock="Right" Content="Ver no Windows" Style="{StaticResource Ghost}" Margin="12,0,0,0"/>
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Text="Apps instalados pela Microsoft Store não aparecem nesta lista. Eles ficam em Aplicativos, Inicialização, nas configurações do Windows."/>
+                </DockPanel>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -5375,7 +5369,8 @@ function Add-Mudanca([string]$Area, [string]$Nome, [string]$De, [string]$Para, [
 function Remove-Mudanca([string]$id) { $script:Cfg.Mudancas = @(@($script:Cfg.Mudancas) | Where-Object { $_ -and $_.Id -ne $id }); Save-Cfg }
 function Undo-Mudanca($m) {
     switch ($m.Tipo) {
-        'startup' { $r = $m.Ref; Set-StartupItem ([pscustomobject]@{ Appr = $r.Appr; NomeReg = $r.NomeReg; Nome = $r.Nome }) ([bool]$r.Volta); try { Load-Startup } catch {} }
+        'startup' { if (-not (Undo-Inicio $m.Ref)) { return } }
+        'iniciorem' { if (-not (Undo-InRemovido ([string]$m.Ref))) { return } }
         'dns' { Get-NetAdapter -Physical | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; ipconfig /flushdns | Out-Null; Log 'DNS voltou para o automático.' }
         'app' { Start-Process "ms-windows-store://search/?query=$([uri]::EscapeDataString(($m.Nome -replace ' removido$', '')))"; Log "Abrindo a Microsoft Store para reinstalar: $($m.Nome -replace ' removido$', '')"; return }
         'cfgjogo' { if (-not (Undo-CfgJogo ([string]$m.Ref))) { return } }
@@ -5879,86 +5874,21 @@ function Update-JogoCards {
 }
 
 # ================================================================= INICIALIZAÇÃO
-# Programas conhecidos: nome amigável, o que faz e sugestão
-$StartupDb = @(
-    @{ M = 'steam\.exe'; N = 'Steam'; D = 'Abre sozinho quando você inicia um jogo'; S = 'Pode desativar' }
-    @{ M = 'Battle\.net'; N = 'Battle.net'; D = 'Launcher de jogos da Blizzard'; S = 'Pode desativar' }
-    @{ M = 'EpicGamesLauncher'; N = 'Epic Games Launcher'; D = 'Launcher de jogos'; S = 'Pode desativar' }
-    @{ M = 'EADM|EA Desktop|EALauncher'; N = 'EA app'; D = 'Launcher de jogos da EA'; S = 'Pode desativar' }
-    @{ M = 'UbisoftConnect|upc\.exe|Ubisoft Game Launcher'; N = 'Ubisoft Connect'; D = 'Launcher de jogos'; S = 'Pode desativar' }
-    @{ M = 'GalaxyClient'; N = 'GOG Galaxy'; D = 'Launcher de jogos'; S = 'Pode desativar' }
-    @{ M = 'RiotClient'; N = 'Riot Client'; D = 'Launcher dos jogos da Riot'; S = 'Pode desativar' }
-    @{ M = 'gtarcade'; N = 'GTarcade'; D = 'Launcher de jogos'; S = 'Pode desativar' }
-    @{ M = 'Discord'; N = 'Discord'; D = 'Abra quando for usar'; S = 'Pode desativar' }
-    @{ M = 'IDMan'; N = 'Internet Download Manager'; D = 'A extensão do navegador abre quando precisa'; S = 'Pode desativar' }
-    @{ M = 'MicrosoftEdgeAutoLaunch|msedge\.exe'; N = 'Microsoft Edge'; D = 'Deixa o Edge pré-carregado'; S = 'Pode desativar' }
-    @{ M = 'Spotify'; N = 'Spotify'; D = 'Abra quando for ouvir música'; S = 'Pode desativar' }
-    @{ M = 'Teams|ms-teams'; N = 'Microsoft Teams'; D = 'Abra quando tiver reunião'; S = 'Pode desativar' }
-    @{ M = 'Zoom'; N = 'Zoom'; D = 'Abra quando tiver reunião'; S = 'Pode desativar' }
-    @{ M = 'WhatsApp'; N = 'WhatsApp'; D = 'Mensagens'; S = 'Opcional' }
-    @{ M = 'Telegram'; N = 'Telegram'; D = 'Mensagens'; S = 'Opcional' }
-    @{ M = 'Cici|\bdola\b'; N = 'Cici (dola)'; D = 'Assistente de IA'; S = 'Pode desativar' }
-    @{ M = 'BingWallpaper|bwp'; N = 'Bing Wallpaper'; D = 'Troca o papel de parede todo dia'; S = 'Pode desativar' }
-    @{ M = 'AdobeCollabSync|AdobeGC|AcroTray|Adobe'; N = 'Adobe (sincronização)'; D = 'Serviços de fundo do Acrobat'; S = 'Pode desativar' }
-    @{ M = 'CCleaner'; N = 'CCleaner'; D = 'Monitoramento em segundo plano'; S = 'Pode desativar' }
-    @{ M = 'jusched|Java Update'; N = 'Java Update'; D = 'Procura atualizações do Java'; S = 'Pode desativar' }
-    @{ M = 'iTunesHelper'; N = 'iTunes Helper'; D = 'Detecta iPhone conectado'; S = 'Pode desativar' }
-    @{ M = 'OneDrive'; N = 'OneDrive'; D = 'Sincroniza seus arquivos com a nuvem'; S = 'Opcional' }
-    @{ M = 'GoogleDrive|GoogleDriveFS'; N = 'Google Drive'; D = 'Sincroniza seus arquivos com a nuvem'; S = 'Opcional' }
-    @{ M = 'lghub|LGHUB'; N = 'Logitech G HUB'; D = 'Perfis do mouse e do teclado'; S = 'Mantenha' }
-    @{ M = 'Razer|Synapse'; N = 'Razer Synapse'; D = 'Perfis dos periféricos'; S = 'Mantenha' }
-    @{ M = 'iCUE|Corsair'; N = 'Corsair iCUE'; D = 'Perfis e iluminação dos periféricos'; S = 'Mantenha' }
-    @{ M = 'SteelSeries'; N = 'SteelSeries GG'; D = 'Perfis dos periféricos'; S = 'Mantenha' }
-    @{ M = 'RtkAud|Realtek'; N = 'Áudio Realtek'; D = 'Driver de áudio'; S = 'Mantenha' }
-    @{ M = 'NVIDIA|nvcontainer|NvBackend'; N = 'NVIDIA'; D = 'Driver e recursos da placa de vídeo'; S = 'Mantenha' }
-    @{ M = 'Radeon|AMDNoise|cncmd'; N = 'AMD Radeon'; D = 'Driver e recursos da placa de vídeo'; S = 'Mantenha' }
-    @{ M = 'SecurityHealth'; N = 'Segurança do Windows'; D = 'Ícone da proteção do Windows'; S = 'Mantenha' }
-    @{ M = 'Odin'; N = 'ROdin'; D = 'Monitoramento na bandeja'; S = 'Mantenha' }
-)
-$SugCores = @{
-    'Mantenha' = @('#1E3B2C', '#3DDC84'); 'Pode desativar' = @('#3D3219', '#F5B83D'); 'Opcional' = @('#14FFFFFF', '#C5C5C5'); 'Quebrado' = @('#3B1E22', '#FF99A4'); '' = @('#00000000', '#00000000')
-}
-function Get-CmdExe([string]$c) {
-    $c = [Environment]::ExpandEnvironmentVariables("$c".Trim())
-    if ($c.StartsWith('"')) { $e = $c.IndexOf('"', 1); if ($e -gt 1) { return $c.Substring(1, $e - 1) } }
-    $m = [regex]::Match($c, '^(.+?\.(exe|vbs|bat|cmd|lnk|ps1|js))(\s|$)', 'IgnoreCase'); if ($m.Success) { return $m.Groups[1].Value }
-    ($c -split ' ')[0]
-}
+. (Join-Path $OdinDir 'modulos\Inicio.ps1')
 function Get-Approved($appr, $name) {
     try { $v = (Get-ItemProperty -Path $appr -Name $name -EA Stop).$name; if ($v[0] % 2 -eq 1) { 'Desativado' } else { 'Ativado' } } catch { 'Ativado' }
 }
 function New-StartupItem($nome, $cmd, $local, $appr, $root, $arquivo) {
-    $exe = Get-CmdExe $cmd
-    $rooted = $false; try { $rooted = [IO.Path]::IsPathRooted($exe) } catch {}
-    $existe = (-not $rooted) -or (Test-Path -LiteralPath $exe)
-    $info = $null; foreach ($k in $StartupDb) { if ("$nome $cmd" -match $k.M) { $info = $k; break } }
-    $vi = $null; if ($rooted -and $existe -and $exe -match '\.exe$') { try { $vi = (Get-Item -LiteralPath $exe).VersionInfo } catch {} }
-    $sug = if (-not $existe) { 'Quebrado' } elseif ($info) { $info.S } else { '' }
-    $cor = $SugCores[$sug]
-    $ativo = (Get-Approved $appr $nome) -eq 'Ativado'
+    $exe = Get-CmdExe $cmd; $txt = "$cmd"
+    if ($arquivo -like '*.lnk') { try { $lk = (New-Object -ComObject WScript.Shell).CreateShortcut($arquivo); if ($lk.TargetPath) { $exe = $lk.TargetPath; $txt = "`"$($lk.TargetPath)`" $($lk.Arguments)".Trim() } } catch {} }
+    $alvo = Get-InAlvo $exe $txt; $est = Get-InEstado $alvo.Arq; $existe = $est -ne 'falta'
+    $info = $null; foreach ($k in $StartupDb) { if ("$nome $txt" -match $k.M) { $info = $k; break } }
+    $vi = $null; if ($est -eq 'ok' -and $alvo.Arq -match '\.exe$') { try { $vi = (Get-Item -LiteralPath $alvo.Arq).VersionInfo } catch {} }
     [pscustomobject]@{
-        Nome = $(if ($info) { $info.N } elseif ($vi -and $vi.FileDescription -and $vi.FileDescription.Length -lt 40) { $vi.FileDescription.Trim() } else { $nome })
-        Desc = $(if (-not $existe) { 'O arquivo não existe mais (sobra de programa desinstalado)' } elseif ($info) { $info.D } else { $local })
-        Editor = $(if ($vi -and $vi.CompanyName) { $vi.CompanyName.Trim() } elseif (-not $existe) { 'desconhecido' } else { '' })
-        Sug = $sug; SugFundo = (Brush $cor[0]); SugCor = (Brush $cor[1])
-        Ativo = $ativo; PodeAlternar = $existe; Quebrado = (-not $existe)
-        Icone = $(if ($rooted -and $existe) { Get-ProgIcon $exe } else { $null })
+        Nome = $(if ($info) { $info.N } elseif ($vi -and $vi.FileDescription -and $vi.FileDescription.Length -lt 40) { $vi.FileDescription.Trim() } else { $nome -replace '\.(lnk|url)$', '' })
+        Editor = $(if ($vi -and $vi.CompanyName) { $vi.CompanyName.Trim() } else { '' }); Info = $info; Estado = $est; Alvo = $alvo.Arq; Script = $alvo.Script; Sug = ''; Por = ''; Selo = 'neutro'
+        Ativo = (Get-Approved $appr $nome) -eq 'Ativado'; PodeAlternar = $existe; Quebrado = (-not $existe); Icone = $(if ($est -eq 'ok') { Get-ProgIcon $alvo.Arq } else { $null })
         Comando = $cmd; Exe = $exe; NomeReg = $nome; Local = $local; Appr = $appr; Root = $root; Arquivo = $arquivo
-    }
-}
-function Set-StartupFiltro([string]$f) {
-    $script:StartupFiltro = $f
-    $lvStartup.ItemsSource = @(switch ($f) {
-        'Ligados' { @($script:StartupItems | Where-Object Ativo) }
-        'Impacto alto' { @($script:StartupItems | Where-Object { $_.ImpNivel -eq 'Alto' }) }
-        'Pode desativar' { @($script:StartupItems | Where-Object { $_.Sug -eq 'Pode desativar' -or $_.Quebrado }) }
-        default { $script:StartupItems }
-    })
-    $spStartupFiltro.Children.Clear()
-    foreach ($n in @('Todos', 'Ligados', 'Impacto alto', 'Pode desativar')) {
-        $b = New-Object Windows.Controls.Button; $b.Content = $n; $b.Tag = $n; $b.Margin = '0'; $b.MinHeight = 30; $b.Padding = '12,4'
-        if ($n -eq $f) { $b.Style = $win.FindResource('Ghost'); $b.FontWeight = 'SemiBold' } else { $b.Style = $win.FindResource('IconBtn'); $b.FontFamily = $win.FontFamily; $b.FontSize = 13; $b.Foreground = Brush '#B9B9C2' }
-        $b.Add_Click({ param($s) Set-StartupFiltro $s.Tag }); [void]$spStartupFiltro.Children.Add($b)
     }
 }
 function Load-Startup {
@@ -5988,36 +5918,17 @@ function Load-Startup {
     foreach ($it in $items) {
         $arq = if ($it.Exe) { ([IO.Path]::GetFileName([string]$it.Exe)).ToLower() } else { '' }
         $ms = if ($arq -and $atraso.ContainsKey($arq)) { $atraso[$arq] } else { 0 }
-        $imp = if ($ms -ge 2000) { @('Alto', '#3B1E22', '#FF99A4') } elseif ($ms -gt 0) { @('Médio', '#3A2A1F', '#F5B83D') } elseif ($it.Ativo) { @('Baixo', '#1F2F25', '#3DDC84') } else { @('', '#00000000', '#00000000') }
         $it | Add-Member -NotePropertyName AtrasoMs -NotePropertyValue $ms -Force
-        $it | Add-Member -NotePropertyName Impacto -NotePropertyValue $(if ($ms -gt 0) { '{0:N1} s' -f ($ms / 1000) } else { $imp[0] }) -Force
-        $it | Add-Member -NotePropertyName ImpNivel -NotePropertyValue $imp[0] -Force
         $atr = $script:AtrasoTasks["$($it.NomeReg)"]
         $it | Add-Member -NotePropertyName Quando -NotePropertyValue $(if ($atr) { switch ($atr) { 30 { 1 } 60 { 2 } default { 3 } } } elseif ($it.Ativo) { 0 } else { 4 }) -Force
-        $it | Add-Member -NotePropertyName ImpFundo -NotePropertyValue (Brush $imp[1]) -Force
-        $it | Add-Member -NotePropertyName ImpCor -NotePropertyValue (Brush $imp[2]) -Force
-        $it | Add-Member -NotePropertyName ImpDica -NotePropertyValue $(if ($ms -gt 0) { "O Windows registrou que ele atrasou o boot em até $([math]::Round($ms / 1000, 1)) s" } else { 'Sem registro de atraso no boot' }) -Force
     }
-    $script:StartupItems = @($items | Sort-Object @{ Expression = { -not $_.Ativo } }, Nome)
-    Set-StartupFiltro $(if ($script:StartupFiltro) { $script:StartupFiltro } else { 'Todos' })
-    $at = @($script:StartupItems | Where-Object Ativo).Count
-    $pd = @($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' }).Count
-    $qb = @($script:StartupItems | Where-Object Quebrado).Count
-    $al = @($script:StartupItems | Where-Object { $_.Ativo -and $_.ImpNivel -eq 'Alto' }).Count
-    $tStartupAtivos.Text = "$at"; $tStartupQuebr.Text = "$qb"
-    $ganho = (@($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' }) | Measure-Object AtrasoMs -Sum).Sum / 1000
-    $top = @($script:StartupItems | Where-Object { $_.Ativo -and $_.AtrasoMs -gt 0 } | Sort-Object AtrasoMs -Descending | Select-Object -First 2 | ForEach-Object { '{0} ({1:N1} s)' -f $_.Nome, ($_.AtrasoMs / 1000) })
-    $tStartupResumo.Text = $(if ($pd) { "$pd pode$(if ($pd -gt 1) { 'm' }) ser desativado$(if ($pd -gt 1) { 's' }) sem fazer falta." } else { 'Nenhuma sugestão de desativar.' }) + $(if ($ganho -ge 1) { " Dá para ganhar ≈ $([math]::Round($ganho)) s com as sugestões." } else { '' }) + $(if ($top.Count) { " O que mais atrasa: $($top -join ', ')." } else { '' }) + ' Programas que você quer abertos podem abrir 1 minuto depois, sem pesar no boot.'
-    $btnStartupSug.Content = if ($pd) { "Aplicar sugestões ($pd)" } else { 'Aplicar sugestões' }
-    $btnStartupSug.IsEnabled = $pd -gt 0; $btnStartupLimpar.IsEnabled = $qb -gt 0
-    Show-BootHist
+    $script:StartupItems = @($items | Sort-Object @{ Expression = { $_.Quando -eq 4 } }, Nome)
+    Show-Inicio; Start-InLeitura; Show-BootHist
 }
 # "Quando abrir": junto com o Windows, com atraso (tarefa agendada) ou não abrir
-function Set-StartupQuando($it, [int]$idx) {
-    $tn = "Odin - Atrasar $($it.NomeReg)"
-    try { Unregister-ScheduledTask -TaskName $tn -Confirm:$false -EA SilentlyContinue } catch {}
-    if ($idx -eq 0) { Set-StartupItem $it $true }
-    elseif ($idx -eq 4) { Set-StartupItem $it $false }
+function Set-StartupQuando($it, [int]$idx, [switch]$Quieto) {
+    $tn = "Odin - Atrasar $($it.NomeReg)"; $nomes = @('junto com o Windows', '30 s depois', '1 minuto depois', '3 minutos depois', 'não abre')
+    if ($idx -in 0, 4) { Set-StartupItem $it ($idx -eq 0); Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { $_.TaskName -eq $tn } | Unregister-ScheduledTask -Confirm:$false -EA SilentlyContinue }
     else {
         $seg = @(0, 30, 60, 180)[$idx]
         $cmd = [string]$it.Comando; $exe = [string]$it.Exe; $argx = ''
@@ -6030,20 +5941,11 @@ function Set-StartupQuando($it, [int]$idx) {
             $st = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
             Register-ScheduledTask -TaskName $tn -Action $ac -Trigger $tr -Principal $pr -Settings $st -Force -EA Stop | Out-Null
             Set-StartupItem $it $false
-            Log "$($it.Nome): vai abrir $(@('', '30 s', '1 minuto', '3 minutos')[$idx]) depois do Windows."
-        } catch { Log "Não consegui atrasar $($it.Nome): $($_.Exception.Message)" }
+        } catch { Log "Não consegui atrasar $($it.Nome): $($_.Exception.Message)"; return }
     }
+    Log "$($it.Nome): $($nomes[$idx])."
+    if (-not $Quieto) { $de = if ($null -ne $it.Quando) { [int]$it.Quando } elseif ($it.Ativo) { 0 } else { 4 }; Add-Mudanca 'Inicialização' "$($it.Nome): $($nomes[$idx])" $nomes[$de] $nomes[$idx] 'startup' @{ Appr = $it.Appr; NomeReg = $it.NomeReg; Nome = $it.Nome; Volta = ($de -eq 0); Quando = $de } }
 }
-$lvStartup.AddHandler([Windows.Controls.Primitives.Selector]::SelectionChangedEvent, [Windows.Controls.SelectionChangedEventHandler] {
-    param($s, $e)
-    $cb = $e.OriginalSource
-    if (-not ($cb -is [Windows.Controls.ComboBox])) { return }
-    if (-not ($cb.IsKeyboardFocusWithin -or $cb.IsDropDownOpen)) { return }
-    $e.Handled = $true
-    $it = $cb.Tag; if (-not $it -or $cb.SelectedIndex -lt 0 -or $cb.SelectedIndex -eq $it.Quando) { return }
-    Set-StartupQuando $it $cb.SelectedIndex
-    Load-Startup
-})
 # ---------------------------------------------------------------- Tempo de boot: por que o Windows parou de medir, e medição do próprio ROdin
 function Get-BootDiag {
     $r = @()
@@ -6065,54 +5967,19 @@ function Show-BootDiag {
           [void]$spBootDiag.Children.Add($tb) } catch {}
 }
 function Set-StartupItem($i, [bool]$enable) {
-    try { Add-Mudanca 'Inicialização' $(if ($enable) { "$($i.Nome) abre com o Windows" } else { "$($i.Nome) não abre com o Windows" }) $(if ($enable) { 'desligado' } else { 'ligado' }) $(if ($enable) { 'ligado' } else { 'desligado' }) 'startup' @{ Appr = $i.Appr; NomeReg = $i.NomeReg; Nome = $i.Nome; Volta = (-not $enable) } } catch {}
     if (-not (Test-Path $i.Appr)) { New-Item -Path $i.Appr -Force | Out-Null }
     $bytes = [byte[]](@($(if ($enable) { 2 } else { 3 })) + (@(0) * 11))
     New-ItemProperty -Path $i.Appr -Name $i.NomeReg -Value $bytes -PropertyType Binary -Force | Out-Null
-    Log ("{0}: {1}" -f $i.Nome, $(if ($enable) { 'ativado na inicialização' } else { 'desativado na inicialização' }))
 }
-function Remove-StartupItem($i) {
-    try {
-        if ($i.Root) { Remove-ItemProperty -Path $i.Root -Name $i.NomeReg -EA Stop }
-        elseif ($i.Arquivo) { Remove-Item -LiteralPath $i.Arquivo -Force -EA Stop }
-        Remove-ItemProperty -Path $i.Appr -Name $i.NomeReg -EA SilentlyContinue
-        Log "Removido da inicialização: $($i.Nome)"
-    } catch { Log "Não foi possível remover $($i.Nome): $($_.Exception.Message)" }
-}
-$lvStartup.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler]{
-    param($s, $e)
-    $cb = $e.OriginalSource; if (-not ($cb -is [Windows.Controls.CheckBox])) { return }
-    $it = $cb.DataContext; if (-not $it) { return }
-    Set-StartupItem $it ([bool]$cb.IsChecked); Load-Startup
-})
-$cmStartup = New-Object Windows.Controls.ContextMenu
-$miLocal = New-Object Windows.Controls.MenuItem; $miLocal.Header = 'Abrir local do arquivo'
-$miLocal.Add_Click({
-    $i = $lvStartup.SelectedItem; if (-not $i) { return }
-    $p = if ($i.Arquivo) { $i.Arquivo } else { $i.Exe }
-    if ($p -and (Test-Path -LiteralPath $p)) { Start-Process explorer.exe "/select,`"$p`"" } else { Log 'O arquivo não existe mais.' }
-})
-$miRemover = New-Object Windows.Controls.MenuItem; $miRemover.Header = 'Remover da inicialização'
-$miRemover.Add_Click({
-    $i = $lvStartup.SelectedItem; if (-not $i) { return }
-    if (Confirm "Remover $($i.Nome) da inicialização?`n`nIsso apaga só a entrada: o programa continua instalado. Para só pausar, use o interruptor.") { Remove-StartupItem $i; Load-Startup }
-})
-[void]$cmStartup.Items.Add($miLocal); [void]$cmStartup.Items.Add($miRemover); $lvStartup.ContextMenu = $cmStartup
-$btnStartupRefresh.Add_Click({ Load-Startup })
+$btnStartupRefresh.Add_Click({ $script:InLido = $null; Load-Startup })
 $btnStartupSug.Add_Click({
     $alvo = @($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' })
     if (-not $alvo.Count) { return }
     if (Confirm ("Desativar estes programas na inicialização?`n`n" + (($alvo | ForEach-Object { '• ' + $_.Nome }) -join "`n") + "`n`nNada é desinstalado, e dá para ligar de novo pelo interruptor.")) {
-        foreach ($i in $alvo) { Set-StartupItem $i $false }; Load-Startup
+        foreach ($i in $alvo) { Set-StartupQuando $i 4 }; Load-Startup
     }
 })
-$btnStartupLimpar.Add_Click({
-    $alvo = @($script:StartupItems | Where-Object Quebrado)
-    if (-not $alvo.Count) { return }
-    if (Confirm ("Remover estas entradas quebradas? O arquivo delas já não existe.`n`n" + (($alvo | ForEach-Object { '• ' + $_.Nome }) -join "`n"))) {
-        foreach ($i in $alvo) { Remove-StartupItem $i }; Load-Startup
-    }
-})
+$btnStartupLimpar.Add_Click({ Remove-InItens @($script:StartupItems | Where-Object Quebrado) })
 
 # ================================================================= PROGRAMAS (winget)
 $Apps = [ordered]@{

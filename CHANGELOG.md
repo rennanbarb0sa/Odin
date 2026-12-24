@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.41 (23/12/2026)
+
+- Inicialização: cada programa mostra o motivo da sugestão, quem assina, quanto atrasou o boot e quanta memória usa agora
+- Busca e filtros com contagem. Clique em um programa para ver o arquivo, o comando e a assinatura
+- Remover uma entrada agora tem volta pela Central Desfazer. Disco desconectado não conta mais como entrada quebrada
+- Corrigido: desligar um programa que estava com atraso não impedia ele de abrir
+- Corrigido: desfazer um atraso fazia o programa abrir duas vezes
+
 ## 1.2.40 (23/12/2026)
 
 - Está descarregando rápido: novo botão no celular que investiga o gasto da bateria desde a última carga
