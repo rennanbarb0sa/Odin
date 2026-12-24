@@ -274,15 +274,15 @@ function Show-Jogo($j) {
     $tt = New-Object Windows.Controls.StackPanel; $tt.VerticalAlignment = 'Bottom'; $tt.Margin = '0,0,14,0'; [void]$tt.Children.Add($c.T)
     $ti = New-CjT ("$($j.Fonte) · $($j.Dir)" + $(if ($exe) { " · $(Split-Path $exe -Leaf)" } else { '' })) 12; $ti.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString('#D5DEF2'); $ti.TextWrapping = 'NoWrap'; $ti.TextTrimming = 'CharacterEllipsis'; $ti.ToolTip = $j.Dir; [void]$tt.Children.Add($ti)
     $c.S.Child = New-CjLado $tt $bs; [void]$spCjTopo.Children.Add($c.B)
-    $wp = New-Object Windows.Controls.StackPanel; $wp.Orientation = 'Horizontal'
-    foreach ($a in @('Resumo', 'Windows', $script:CjPlaca, 'Jogo')) {
-        $b = New-CjBtn $a $(if ($a -eq $script:CjAba) { '' } else { 'Ghost' }) $a { param($s) $script:CjAba = [string]$s.Tag; Show-Jogo $script:JogoSel }; $b.Margin = '0,0,8,0'; [void]$wp.Children.Add($b) }
+    $wp = New-Object Windows.Controls.WrapPanel
+    foreach ($a in @('Resumo', 'Windows', $script:CjPlaca, 'Jogo', 'Salvas')) {
+        $b = New-CjBtn $(if ($a -eq 'Salvas') { 'Minhas configurações' } else { $a }) $(if ($a -eq $script:CjAba) { '' } else { 'Ghost' }) $a { param($s) $script:CjAba = [string]$s.Tag; Show-Jogo $script:JogoSel }; $b.Margin = '0,0,8,4'; [void]$wp.Children.Add($b) }
     $n = @($script:CjLin | Where-Object { $_.Muda }).Count
     $bo = New-CjBtn $(if ($n) { "Otimizar ($n ajuste$(if ($n -gt 1) { 's' }))" } else { 'Tudo certo no Windows' }) '' $null { Show-CjOtimizar }; $bo.IsEnabled = $n -gt 0; $bo.Margin = '0,0,12,0'
     $d = New-CjLado $wp $bo; $d.Margin = '0,0,0,12'; [void]$spCjTopo.Children.Add($d)
     $spJogo.Children.Clear()
     if (-not $exe) { $av = New-CjCartao; [void]$av.S.Children.Add((New-CjLado (New-CjT 'Ainda não sei qual é o .exe deste jogo. Abra o jogo uma vez que eu acho sozinho, ou escolha agora. Sem ele, alguns ajustes ficam travados.' 13 '#F5B83D') (New-CjBtn 'Escolher .exe' 'Ghost' $null { Set-CjExe $script:JogoSel; Show-Jogo (Get-CjPorId $script:JogoSel.Id) }))); [void]$spJogo.Children.Add($av.B) }
-    switch ($script:CjAba) { 'Windows' { Show-CjWindows $j } 'Jogo' { Show-CjJogoAba $j } 'Resumo' { Show-CjResumo $j $exe } default { Show-CjPlaca $j } }
+    switch ($script:CjAba) { 'Windows' { Show-CjWindows $j } 'Jogo' { Show-CjJogoAba $j } 'Salvas' { Show-MsAba $j } 'Resumo' { Show-CjResumo $j $exe } default { Show-CjPlaca $j } }
 }
 function Start-CjJogo {
     $j = $script:JogoSel; if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida

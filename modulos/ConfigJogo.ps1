@@ -232,7 +232,7 @@ function Invoke-CgAplicar {
     $m = @(Get-CgM $mu $e.Novo)
     try {
         $v = Save-CgFicha $f $m; $ref = ConvertTo-Json -InputObject @{ Id = $e.Id; V = @($v) } -Depth 5 -Compress
-        Add-Mudanca 'Jogos' "$($f.Jogo): $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) de vídeo" "$(($mu | Select-Object -First 3 | ForEach-Object { "$($_.N) $((Get-CgNome $_ $_.Hoje).ToLower())" }) -join ', ')$(if ($mu.Count -gt 3) { '...' })" $(switch ($e.Pre) { 'D' { 'Desempenho' } 'E' { 'Equilibrado' } 'Q' { 'Qualidade' } default { 'do seu jeito' } }) 'cfgjogo' $ref
-        Log "$($f.Jogo): $($mu.Count) opção(ões) mudada(s) e conferida(s)."; $script:CgE = $null; Show-CgAba $script:JogoSel (Get-CgFicha $script:JogoSel); Show-Aviso "Pronto. Conferi o arquivo e as $($mu.Count) mudanças estão lá. Valem na próxima vez que o $($f.Jogo) abrir." $f.Jogo
-    } catch { Show-Aviso "Não mudei nada: $($_.Exception.Message)." $f.Jogo; Show-CgAba $script:JogoSel $f }
+        Add-Mudanca 'Jogos' "$($f.Jogo): $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) de vídeo" "$(($mu | Select-Object -First 3 | ForEach-Object { "$($_.N) $((Get-CgNome $_ $_.Hoje).ToLower())" }) -join ', ')$(if ($mu.Count -gt 3) { '...' })" $(switch ($e.Pre) { 'D' { 'Desempenho' } 'E' { 'Equilibrado' } 'Q' { 'Qualidade' } 'salva' { $e.Rot } default { 'do seu jeito' } }) 'cfgjogo' $ref
+        Log "$($f.Jogo): $($mu.Count) opção(ões) mudada(s) e conferida(s)."; $sv = $e.Pre -eq 'salva'; $script:CgE = $null; if ($sv) { Show-Jogo $script:JogoSel } else { Show-CgAba $script:JogoSel (Get-CgFicha $script:JogoSel) }; Show-Aviso "Pronto. Conferi o arquivo e as $($mu.Count) mudanças estão lá. Valem na próxima vez que o $($f.Jogo) abrir." $f.Jogo
+    } catch { Show-Aviso "Não mudei nada: $($_.Exception.Message)." $f.Jogo; if ($e.Pre -eq 'salva') { $script:CgE = $null; Show-Jogo $script:JogoSel } else { Show-CgAba $script:JogoSel $f } }
 }

@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.42'
+$OdinVersion = '1.2.43'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1981,7 +1981,7 @@ $xamlText = @'
                 <StackPanel x:Name="spInLista"/>
                 <DockPanel Margin="0,12,0,0">
                   <Button x:Name="btnInStore" DockPanel.Dock="Right" Content="Ver no Windows" Style="{StaticResource Ghost}" Margin="12,0,0,0"/>
-                  <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Text="Apps instalados pela Microsoft Store não aparecem nesta lista. Eles ficam em Aplicativos, Inicialização, nas configurações do Windows."/>
+                  <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Text="App da Microsoft Store só entra na lista depois de ser aberto pela primeira vez. O Windows mostra os mesmos em Aplicativos, Inicialização."/>
                 </DockPanel>
               </StackPanel>
             </Border>
@@ -5371,6 +5371,7 @@ function Add-Mudanca([string]$Area, [string]$Nome, [string]$De, [string]$Para, [
 function Remove-Mudanca([string]$id) { $script:Cfg.Mudancas = @(@($script:Cfg.Mudancas) | Where-Object { $_ -and $_.Id -ne $id }); Save-Cfg }
 function Undo-Mudanca($m) {
     switch ($m.Tipo) {
+        'iniloja' { if (-not (Undo-InLoja ([string]$m.Ref))) { return } }
         'startup' { if (-not (Undo-Inicio $m.Ref)) { return } }
         'iniciorem' { if (-not (Undo-InRemovido ([string]$m.Ref))) { return } }
         'dns' { Get-NetAdapter -Physical | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; ipconfig /flushdns | Out-Null; Log 'DNS voltou para o automático.' }
@@ -5931,6 +5932,7 @@ function Load-Startup {
             [void]$items.Add((New-StartupItem $_.Name $_.FullName $f.Local $f.Appr $null $_.FullName))
         }
     }
+    foreach ($x in @(Get-InLojaItens)) { [void]$items.Add($x) }
     # Impacto: o próprio Windows registra quais programas atrasaram o boot (evento 101)
     $atraso = @{}; $script:BtEv = @(Get-BtEventos)
     foreach ($e in @($script:BtEv | Where-Object { $_.Id -eq 101 })) { $f = "$($e.D.Name)".Trim().ToLower(); $ms = [double]$e.D.DegradationTime; if ($f -and (-not $atraso.ContainsKey($f) -or $atraso[$f] -lt $ms)) { $atraso[$f] = $ms } }
@@ -5942,10 +5944,11 @@ function Load-Startup {
         $it | Add-Member -NotePropertyName Quando -NotePropertyValue $(if ($atr) { switch ($atr) { 30 { 1 } 60 { 2 } default { 3 } } } elseif ($it.Ativo) { 0 } else { 4 }) -Force
     }
     $script:StartupItems = @($items | Sort-Object @{ Expression = { $_.Quando -eq 4 } }, Nome)
-    Show-Inicio; Start-InLeitura; Show-BootHist
+    Show-Inicio; Start-InLeitura; Start-InLoja; Show-BootHist
 }
 # "Quando abrir": junto com o Windows, com atraso (tarefa agendada) ou não abrir
 function Set-StartupQuando($it, [int]$idx, [switch]$Quieto) {
+    if ($it.Loja) { Set-InLoja $it ($idx -ne 4) -Quieto:$Quieto; return }
     $tn = "Odin - Atrasar $($it.NomeReg)"; $nomes = @('junto com o Windows', '30 s depois', '1 minuto depois', '3 minutos depois', 'não abre')
     if ($idx -in 0, 4) { Set-StartupItem $it ($idx -eq 0); Get-ScheduledTask -TaskPath '\' -EA SilentlyContinue | Where-Object { $_.TaskName -eq $tn } | Unregister-ScheduledTask -Confirm:$false -EA SilentlyContinue }
     else {
@@ -5990,7 +5993,7 @@ function Set-StartupItem($i, [bool]$enable) {
     $bytes = [byte[]](@($(if ($enable) { 2 } else { 3 })) + (@(0) * 11))
     New-ItemProperty -Path $i.Appr -Name $i.NomeReg -Value $bytes -PropertyType Binary -Force | Out-Null
 }
-$btnStartupRefresh.Add_Click({ $script:InLido = $null; Load-Startup })
+$btnStartupRefresh.Add_Click({ $script:InLido = $null; $script:InLojaEm = $null; Load-Startup })
 $btnStartupSug.Add_Click({
     $alvo = @($script:StartupItems | Where-Object { $_.Ativo -and $_.Sug -eq 'Pode desativar' })
     if (-not $alvo.Count) { return }

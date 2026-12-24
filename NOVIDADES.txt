@@ -1,4 +1,14 @@
-﻿ROdin 1.2.42 (24/12/2026)
+﻿ROdin 1.2.43 (24/12/2026)
+
+- Minhas configurações: salve as configurações do MW4 e do Dota 2 com nome, veja o FPS de cada uma nos mapas e aplique no jogo a que preferir
+- Teste de mapas: crie uma aba para cada mapa e teste quantos quiser. A aba Resumo junta todos
+- O tempo aparece grande na tela, e o botão Começar em 15 s dispensa o atalho dentro do jogo
+- Medir o mesmo mapa com outra configuração compara antes e depois. Se algo falhar, o motivo aparece na tela
+- Inicialização: os apps da Microsoft Store que podem abrir com o Windows agora aparecem na lista, com o selo Store e um filtro só para eles
+- Dá para ligar e desligar cada um pelo ROdin, com volta pela Central Desfazer
+- Corrigido: a memória de um programa da pasta da Store somava a dos outros apps
+
+ROdin 1.2.42 (24/12/2026)
 
 - Corrigido: a gravação de partida dizia que estava gravando, mas não salvava nada
 - Teste de mapas: mede 3 mapas de 5 minutos com Ctrl + Alt + M, faz um relatório por minuto e diz o que limitou o FPS
