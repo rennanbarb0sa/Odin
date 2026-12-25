@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.45'
+$OdinVersion = '1.2.46'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -4096,16 +4096,18 @@ Add-MarcoAbertura 'Preparar as páginas (código)'
 # Hardware para as recomendações: consultado em paralelo enquanto a janela é montada
 $script:HwPs = [powershell]::Create(); [void]$script:HwPs.AddScript({
     $h = @{ Cpu = ''; Gpu = ''; Notebook = $false; NGpu = $null; GpuDrv = $null; Boot = $null }
-    try { $h.Cpu = "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)".Trim() } catch {}
+    try { $h.Cpu = "$((Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -EA Stop).ProcessorNameString)".Trim() } catch {}   # pelo Registro: o Win32_Processor mede a carga por 1 s antes de responder
     try { $v = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' }); $h.NGpu = $v.Count; $h.Gpu = "$($v[0].Name)".Trim(); $h.GpuDrv = "$($v[0].DriverVersion)" } catch {}
     try { $h.Notebook = [bool](Get-CimInstance Win32_Battery -EA Stop) } catch {}
     try { $h.Boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime } catch {}
+    try { $mm = @(Get-CimInstance Win32_PhysicalMemory); $h.RamVel = @(($mm | Measure-Object ConfiguredClockSpeed -Minimum).Minimum, ($mm | Measure-Object Speed -Maximum).Maximum) } catch { $h.RamVel = @(0, 0) }
+    $h.UltBoot = [datetime]::MinValue; try { $e = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 1 -EA Stop; if ($e) { $h.UltBoot = $e.TimeCreated } } catch {}
     $h
 }); $script:HwAs = $script:HwPs.BeginInvoke()
 Set-Splash 'Montando a janela...' 45
-[xml]$xaml = $xamlText
-
-$win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+# lê direto do texto (sem os espaços entre as peças, que virariam espaço entre palavras)
+$xs = New-Object Xml.XmlReaderSettings; $xs.IgnoreWhitespace = $true
+$win = [Windows.Markup.XamlReader]::Load([Xml.XmlReader]::Create((New-Object IO.StringReader $xamlText), $xs))
 Add-MarcoAbertura 'Montar a janela (XAML)'
 Set-Splash 'Preparando as páginas...' 60
 # cria uma variável para cada peça com nome (são mais de mil: aqui cada milésimo conta)
@@ -4125,13 +4127,42 @@ if ($script:Vidro) {
     } catch {}
 }
 
+# ---------------------------------------------------------------- Abertura rápida (1.2.46)
+# O que não aparece no Painel é montado depois da janela aberta, uma parte por vez; clicar antes numa página monta a dela na hora
+# >>> montar
+$script:Montar = New-Object Collections.Specialized.OrderedDictionary; $script:MontarMs = 0.0
+function Add-Montar([string]$K, [scriptblock]$Acao) { $script:Montar[$K] = $Acao }
+function Invoke-Montar([string]$K) {
+    if (-not $script:Montar.Contains($K)) { return }
+    $ac = $script:Montar[$K]; $script:Montar.Remove($K)   # sai da fila antes: cada parte roda uma vez só
+    $rel = [Diagnostics.Stopwatch]::StartNew(); try { . $ac } catch { Write-ErroTela "Montar $K" $_ }; $script:MontarMs += $rel.Elapsed.TotalMilliseconds
+}
+# a próxima da fila; as que dependem da leitura do processador e da placa esperam ela chegar
+function Get-MontarProxima([bool]$HwPronto) { foreach ($k in @($script:Montar.Keys)) { if ($HwPronto -or $k -notin 'hw', 'pOtimizar') { return $k } }; $null }
+# o que cada página precisa ter pronto antes de aparecer
+function Invoke-MontarPagina([string]$Pg) {
+    if ($Pg -eq 'pPainel' -or -not $script:Montar.Count) { return }
+    Invoke-Montar 'trilhas'; Invoke-Montar 'hw'; if ($Pg -in 'pAndroid', 'pTv', 'pDispositivos', 'pBackup') { Invoke-Montar 'adb' }; if ($Pg -eq 'pTv') { Invoke-Montar 'tvfileira' }; if ($Pg -eq 'pGravar') { Invoke-Montar 'pConversor' }; Invoke-Montar $Pg
+}
+# >>> montar-fim
+function Start-MontarResto {
+    $script:TmMontar = New-Object Windows.Threading.DispatcherTimer([Windows.Threading.DispatcherPriority]::ApplicationIdle); $script:TmMontar.Interval = [TimeSpan]::FromMilliseconds(700)
+    $script:TmMontar.Add_Tick({
+        $script:TmMontar.Interval = [TimeSpan]::FromMilliseconds(150)
+        if ($script:Montar.Count) { $k = Get-MontarProxima ([bool]$script:HwAs.IsCompleted); if ($k) { Invoke-Montar $k }; return }
+        $script:TmMontar.Stop();
+        try { Add-Content -LiteralPath (Join-Path $DataDir 'abertura-tempos.txt') -Encoding UTF8 -Value ('    (o resto ficou pronto aos {0:N1} s, com a janela já aberta; {1:N1} s de trabalho)' -f ((Get-Date) - $script:MarcoIni).TotalSeconds, ($script:MontarMs / 1000)) } catch {}
+    }); $script:TmMontar.Start()
+}
+
 # Navegação
 $Nav.Add_SelectionChanged({
     if (-not $Nav.SelectedItem) { return }
     $tag = $Nav.SelectedItem.Tag; if (-not $tag) { return }
     try { Update-NavGlow $tag } catch {}
     $cvSub = $null; if ("$tag" -match '\|') { $cvSub = "$tag".Split('|')[1]; $tag = "$tag".Split('|')[0] }
-    if ($tag -ne 'pPerifericos') { try { Stop-PfAtivo } catch {} }
+    $relPg = [Diagnostics.Stopwatch]::StartNew(); Invoke-MontarPagina $tag
+    if ($tag -ne 'pPerifericos' -and -not $script:Montar.Contains('pPerifericos')) { try { Stop-PfAtivo } catch {} }
     foreach ($c in $Pages.Children) {
         if ($c.Name -eq $tag) {
             $c.Visibility = 'Visible'
@@ -4151,7 +4182,7 @@ $Nav.Add_SelectionChanged({
     }
     # páginas com abas internas montam na hora; o resto carrega logo depois que a página já apareceu
     # (trocando rápido de aba, só a última carrega)
-    $script:PagAlvo = $tag; $script:PagSub = $cvSub; $script:PagRelogio = [Diagnostics.Stopwatch]::StartNew()
+    $script:PagAlvo = $tag; $script:PagSub = $cvSub; $script:PagRelogio = $relPg
     if ($tag -in @('pAndroid', 'pTv', 'pBackup', 'pConversor')) { Invoke-PaginaAbrir $tag $cvSub }
     else {
         $script:PagAgendada = $tag
@@ -4215,12 +4246,12 @@ $sampler = {
     $me = [System.Diagnostics.Process]::GetCurrentProcess().Id
     $cpuAnt = @{}; $tAnt = $null; $paiNome = @{}
     $pg = New-Object Net.NetworkInformation.Ping
-    $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+    $cpuName = ''; try { $cpuName = "$((Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -EA Stop).ProcessorNameString)".Trim() } catch { $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name }
     $gpuName = (Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual' } | Select-Object -First 1).Name
     $primeira = $true
     while ($Sync.Run) {
         # o leitor de sensores só é carregado depois que o teste em processo separado deu certo (ele liga um driver e pode travar)
-        if (-not $lhmTentou -and $Sync.LhmTestado -and $Sync.LhmDll) { $lhmTentou = $true
+        if (-not $primeira -and -not $lhmTentou -and $Sync.LhmTestado -and $Sync.LhmDll) { $lhmTentou = $true
             try { Add-Type -Path $Sync.LhmDll -EA Stop; $lhm = New-Object LibreHardwareMonitor.Hardware.Computer; $lhm.IsCpuEnabled = $true; $lhm.IsGpuEnabled = $true; $lhm.Open(); $Sync.LhmAtivo = $true; Log 'Leitor de temperatura ligado.' }
             catch { $lhm = $null; $Sync.LhmErro = $_.Exception.Message; Log "Leitor de temperatura não ligou: $($_.Exception.Message)" } }
         $Sync.SamplerVivo = Get-Date
@@ -4233,10 +4264,10 @@ $sampler = {
             $s.RamUsed  = $s.RamTotal - ([double]$os.FreePhysicalMemory * 1KB)
             $s.Uptime   = (Get-Date) - $os.LastBootUpTime
             $s.Procs    = (Get-Process).Count
-            try {
+            $s.Gpu = $null; if (-not ($primeira -and $nvsmi)) { try {   # na 1ª volta, a placa NVIDIA já responde o uso pelo nvidia-smi
                 $eng = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | Where-Object { $_.Name -like '*engtype_3D' }
                 $s.Gpu = [math]::Min(100, [int](($eng | Measure-Object UtilizationPercentage -Sum).Sum))
-            } catch { $s.Gpu = $null }
+            } catch { $s.Gpu = $null } }
             $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
             $s.DiskTotal = [double]$d.Size; $s.DiskFree = [double]$d.FreeSpace
             $s.Drives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3' | Where-Object { $_.Size } | ForEach-Object {
@@ -4376,12 +4407,13 @@ function Update-Painel {
     foreach ($gk in @('Cpu', 'Gpu', 'Ram')) { $script:G[$gk].Unit.Visibility = if ($script:G[$gk].Unit.Text) { 'Visible' } else { 'Collapsed' } }
     $script:G.Cpu.Det.Text = (@($(if ($s.CpuClock) { '{0:N2} GHz' -f ($s.CpuClock / 1000) }), $(if ($s.CpuWatts) { "$($s.CpuWatts) W" })) | Where-Object { $_ }) -join '  ·  '
     $script:G.Gpu.Det.Text = (@($(if ($null -ne $s.GpuFan) { if ($s.GpuFan -eq 0) { 'ventoinha parada' } else { "ventoinha $($s.GpuFan) rpm" } }), $(if ($s.GpuWatts) { "$($s.GpuWatts) W" })) | Where-Object { $_ }) -join '  ·  '
-    if (-not $script:RamVel) { try { $mm = @(Get-CimInstance Win32_PhysicalMemory); $script:RamVel = @(($mm | Measure-Object ConfiguredClockSpeed -Minimum).Minimum, ($mm | Measure-Object Speed -Maximum).Maximum) } catch { $script:RamVel = @(0, 0) } }
-    $script:G.Ram.Det.Text = "livre $(Fmt ($s.RamTotal - $s.RamUsed))" + $(if ($script:RamVel[0]) { "  ·  $($script:RamVel[0]) MT/s" } else { '' })
-    $script:G.Ram.Det.Foreground = if ($script:RamVel[0] -and $script:RamVel[1] -and $script:RamVel[0] -lt $script:RamVel[1] - 50) { Brush '#FCE100' } else { Brush '#C8C8D0' }
+    if ($script:Montar.Contains('hw') -and $script:HwAs.IsCompleted) { Invoke-Montar 'hw' }   # lido em segundo plano na abertura
+    $rv = if ($script:RamVel) { $script:RamVel } else { @($null, $null) }
+    $script:G.Ram.Det.Text = "livre $(Fmt ($s.RamTotal - $s.RamUsed))" + $(if ($rv[0]) { "  ·  $($rv[0]) MT/s" } else { '' })
+    $script:G.Ram.Det.Foreground = if ($rv[0] -and $rv[1] -and $rv[0] -lt $rv[1] - 50) { Brush '#FCE100' } else { Brush '#C8C8D0' }
     foreach ($gk in 'Cpu', 'Gpu') { $tp = $s["${gk}Temp"]; if ($tp) { Set-GaugeTag $gk $(if ($tp -ge 85) { 'quente' } elseif ($tp -ge 75) { 'morno' } else { 'normal' }) (& $lv $tp 75 85) } else { Set-GaugeTag $gk '' '' } }
     Set-GaugeTag 'Ram' $(if ($rp -ge 90) { 'cheia' } elseif ($rp -ge 75) { 'alta' } else { 'normal' }) (& $lv $rp 75 90)
-    if ($script:tick % 20 -eq 0 -or -not $script:AtencaoFeito) { $script:AtencaoFeito = $true; Update-Atencao $s }
+    if (-not $script:Montar.Contains('hw') -and ($script:tick % 20 -eq 0 -or -not $script:AtencaoFeito)) { $script:AtencaoFeito = $true; Update-Atencao $s }
     Set-TempRow 'Cpu' $s.CpuTemp 75 85; Set-TempRow 'Gpu' $s.GpuTemp 75 85; Set-TempRow 'Ssd' $s.SsdTemp 60 70
     try { Set-FanRow $s } catch {}
     try { $rLiveTemp.Text = if ($s.CpuTemp) { ' Temp. do processador' } else { ' Temp. da placa de vídeo' } } catch {}
@@ -4694,11 +4726,11 @@ function Update-Atencao($s) {
     if ($ub -eq [datetime]::MinValue -or ((Get-Date) - $ub).TotalDays -gt 14) {
         [void]$av.Add(@{ T = $(if ($ub -eq [datetime]::MinValue) { 'O Windows não está medindo o tempo de boot.' } else { "Tempo de boot sem medição desde $($ub.ToString('dd/MM'))." }); S = 'Tempo de boot sem medição'; B = 'Ver'; A = { Go-Page 'pInicializacao' } })
     }
-    try { $c = Get-PSDrive C -EA Stop; if ($c.Free / ($c.Used + $c.Free) -lt 0.10) { [void]$av.Add(@{ T = "O disco C: está quase cheio ($(Fmt $c.Free) livres)."; S = 'Disco C: quase cheio'; B = 'Limpar'; A = { Go-Page 'pLimpeza' } }) } } catch {}
+    try { $c = [IO.DriveInfo]'C'; if ($c.AvailableFreeSpace / $c.TotalSize -lt 0.10) { [void]$av.Add(@{ T = "O disco C: está quase cheio ($(Fmt $c.AvailableFreeSpace) livres)."; S = 'Disco C: quase cheio'; B = 'Limpar'; A = { Go-Page 'pLimpeza' } }) } } catch {}
     if ($s -and $s.Uptime -and $s.Uptime.TotalDays -gt 7) { [void]$av.Add(@{ T = "O PC está ligado há $([int]$s.Uptime.TotalDays) dias. Reiniciar deixa tudo mais leve."; S = "PC ligado há $([int]$s.Uptime.TotalDays) dias"; B = $null; A = $null }) }
     if ($script:Mon -and $script:Mon.Max -gt $script:Mon.Hz + 1) { [void]$av.Add(@{ T = "O monitor está a $($script:Mon.Hz) Hz, mas aceita $($script:Mon.Max) Hz."; S = 'Monitor abaixo da taxa máxima'; B = 'Corrigir'; A = { Go-Page 'pPerifericos' } }) }
     # por último: o botão de instalar o leitor fica logo abaixo deste aviso
-    if ($s -and $null -eq $s.CpuTemp -and -not $Sync.LhmAtivo) { [void]$av.Add(@{ T = 'A temperatura do processador não aparece: falta o leitor de sensores.'; S = 'Leitor de temperatura desligado'; B = $null; A = $null }) }
+    if ($s -and $null -eq $s.CpuTemp -and -not $Sync.LhmAtivo -and (-not $Sync.LhmDll -or $script:tick -gt 40)) { [void]$av.Add(@{ T = 'A temperatura do processador não aparece: falta o leitor de sensores.'; S = 'Leitor de temperatura desligado'; B = $null; A = $null }) }
     $script:AvisosPendentes = $av.Count
     $script:FaixaAv = @($av); Update-Faixa
     $spAtencao.Children.Clear()
@@ -5311,7 +5343,11 @@ function Undo-Tweak($id) {
 
 # Hardware para recomendações sob medida
 $script:HW = @{ Cpu = ''; Gpu = ''; Notebook = $false }; $script:BootTime = Get-Date
-try { if ($script:HwAs.AsyncWaitHandle.WaitOne(15000)) { $h = @($script:HwPs.EndInvoke($script:HwAs))[0]; foreach ($k in 'Cpu', 'Gpu', 'Notebook', 'NGpu', 'GpuDrv') { if ($null -ne $h.$k) { $script:HW[$k] = $h.$k } }; if ($h.Boot) { $script:BootTime = $h.Boot }; $script:HwPs.Dispose() } } catch {}
+Add-Montar 'hw' {
+    try { if ($script:HwAs.AsyncWaitHandle.WaitOne(15000)) { $h = @($script:HwPs.EndInvoke($script:HwAs))[0]; foreach ($k in 'Cpu', 'Gpu', 'Notebook', 'NGpu', 'GpuDrv') { if ($null -ne $h.$k) { $script:HW[$k] = $h.$k } }; if ($h.Boot) { $script:BootTime = $h.Boot }; if ($h.RamVel) { $script:RamVel = $h.RamVel }; if ($null -ne $h.UltBoot) { $script:UltBootMed = $h.UltBoot }; $script:HwPs.Dispose() } } catch {}
+    $script:CjPlaca = Get-CjPlaca
+}
+if ($Bandeja) { Invoke-Montar 'hw' }   # a medição do boot usa a hora em que o Windows ligou
 $GrupoJogos = @('hags', 'gamemode', 'gamedvr', 'mouse', 'mmcss', 'power')
 $PedeReinicio = @{ hags = 'Agendamento de GPU' }
 function Get-TweakRec($t) {
@@ -5427,6 +5463,7 @@ function Build-Tweaks {
     $tOtzHw.Text = "Recomendações feitas para o seu PC: $cs e $gs"
 }
 function Refresh-Tweaks {
+    Invoke-Montar 'hw'; Invoke-Montar 'pOtimizar'
     $on = 0; $pend = 0
     foreach ($t in $Tweaks) {
         $ui = $script:TweakUi[$t.Id]; if (-not $ui) { continue }
@@ -6208,6 +6245,7 @@ function New-ProgIcon([string]$id, [string]$nome, [int]$tam) {
     $ig
 }
 # Baixa os ícones que ainda não estão no cache (uma vez; depois funciona offline)
+Add-Montar 'icones' {
 $faltando = @($AppSites.Keys | Where-Object { $script:ProgNome.ContainsKey($_) -and -not (Test-Path (Icon-File $_)) -and -not ((Test-Path "$(Icon-File $_).none") -and ((Get-Date) - (Get-Item "$(Icon-File $_).none").LastWriteTime).TotalDays -lt 30) } | ForEach-Object { @{ Id = $_; Site = $AppSites[$_]; File = (Icon-File $_) } })
 if ($faltando.Count -and $script:Cfg.IconesNet -ne $false) {
     Start-Task 'Baixar ícones dos programas' {
@@ -6218,6 +6256,7 @@ if ($faltando.Count -and $script:Cfg.IconesNet -ne $false) {
             try { $wc.DownloadFile($u, $a.File); Send 'AppIcon' @{ Id = $a.Id; File = $a.File } } catch { if ("$($_.Exception.Message)" -match '404') { try { Set-Content -LiteralPath "$($a.File).none" -Value '' } catch {} } }   # sem ícone no site: tenta de novo só daqui a 30 dias
         }
     } $faltando
+}
 }
 function Test-Winget {
     if (Get-Command winget -EA SilentlyContinue) { return $true }
@@ -8731,7 +8770,7 @@ $btnPartidaOn.Add_Click({ Start-Partida })
 $btnPartidaOff.Add_Click({ Stop-Partida })
 $btnPartidaLista.Add_Click({ Load-PartidaProcs })
 foreach ($o in @($oPower, $oOverlay, $oNotif)) { $o.Add_Click({ Update-PartidaResumo }) }
-Add-OdinOverlayAjustes $btnPartidaOn
+Add-Montar 'pOverlay' { Add-OdinOverlayAjustes $btnPartidaOn }
 
 # ================================================================= ARQUIVOS
 Add-Type -AssemblyName Microsoft.VisualBasic
@@ -9283,7 +9322,7 @@ function Update-Extras {
     $tv = if ($s.CpuTemp) { $s.CpuTemp } elseif ($s.GpuTemp) { $s.GpuTemp } else { 0 }; Push-Spark 'Temp' $tv
     if ($pPainel.Visibility -eq 'Visible') { Draw-Live }
     Update-Overlay $s
-    Check-Alerts $s
+    if ($script:JanelaPronta) { Check-Alerts $s }
     if ($null -ne $script:Rec) {
         [void]$script:Rec.Add([pscustomobject]@{ Seg = [int]((Get-Date) - $script:RecStart).TotalSeconds; Cpu = $s.Cpu; Gpu = $s.Gpu; GpuTemp = $s.GpuTemp; CpuTemp = $s.CpuTemp; Ram = [int]$rp; Ping = $s.Ping })
         $el = (Get-Date) - $script:RecStart
@@ -10773,12 +10812,14 @@ $btnTemaToggle.Add_Click({
     if ($script:Claro) { $v = if ($script:Cfg.UltTemaEscuro -and $script:Temas.Contains([string]$script:Cfg.UltTemaEscuro)) { [string]$script:Cfg.UltTemaEscuro } else { 'Vidro escuro' }; Set-Aparencia 'Tema' $v }
     else { $script:Cfg.UltTemaEscuro = $script:TemaNome; Set-Aparencia 'Tema' 'Vidro claro' } })
 # Linha de "onde estou" acima do título de cada página
-function Add-Breadcrumbs {
+$script:Trilhas = @{}
+function Add-Breadcrumbs([string]$So = '') {
     $grupos = @{ 'INÍCIO' = 'Início'; 'MEU PC' = 'Meu PC'; 'PROGRAMAS' = 'Programas'; 'MANUTENÇÃO' = 'Manutenção'; 'DISPOSITIVOS' = 'Dispositivos'; 'RODIN' = 'ROdin' }
     $mapa = @{}; foreach ($it in $script:NavPaginas) { $mapa[$it[0]] = @($(if ($grupos[$it[3]]) { $grupos[$it[3]] } else { $it[3] }), $it[2]) }
     $h1 = $win.FindResource('H1')
     foreach ($pg in @($Pages.Children)) {
-        if (-not $pg.Name -or -not $mapa.ContainsKey($pg.Name)) { continue }
+        if (-not $pg.Name -or -not $mapa.ContainsKey($pg.Name) -or $script:Trilhas[$pg.Name] -or ($So -and $pg.Name -ne $So)) { continue }
+        $script:Trilhas[$pg.Name] = 1
         $fila = New-Object System.Collections.Queue; $fila.Enqueue($pg); $alvo = $null
         while ($fila.Count -and -not $alvo) {
             $n = $fila.Dequeue()
@@ -11117,9 +11158,8 @@ $btnTemaPadrao.Add_Click({
     if (-not (Confirm 'Voltar o tema, a cor, a densidade e o tamanho para o padrão?')) { return }
     $script:Cfg.Tema = $null; $script:Cfg.Accent = $null; $script:Cfg.AccentVidro = $null; $script:Cfg.Densidade = $null; Save-Cfg
     Set-Escala 100; Build-AccentPicker; Ask-Reiniciar 'o visual padrão' })
-Build-Aparencia
+Add-Montar 'pConfig' { Build-Aparencia; Build-AccentPicker }
 if ($script:Escala -ne 100) { $f = $script:Escala / 100.0; $win.Content.LayoutTransform = New-Object Windows.Media.ScaleTransform($f, $f) }
-Build-AccentPicker
 $chkMica.Add_Click({ $script:Cfg.Mica = [bool]$chkMica.IsChecked; Save-Cfg; Log 'Feche e abra o ROdin de novo para aplicar o efeito transparente.' })
 $win.Add_SourceInitialized({
     try {
@@ -11615,7 +11655,7 @@ $btnProgSelInstalar.Add_Click({
     $script:ProgSel.Clear(); Update-ProgSel; Show-ProgView $script:ProgView.Modo $script:ProgView.Arg
 })
 $btnChecarInst.Add_Click({ Check-Instalados })
-Show-ProgView 'home' $null
+Add-Montar 'pProgramas' { Show-ProgView 'home' $null }
 Update-ProgStatus
 
 # Ícones dos programas instalados (Desinstalador)
@@ -11979,7 +12019,7 @@ $script:TrayUpdSep = New-Object System.Windows.Forms.ToolStripSeparator; $script
 [void]$cm.Items.Add('Abrir o ROdin', $null, { Show-Odin })
 $script:TrayPartida = $cm.Items.Add('Iniciar Modo Partida', $null, { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } })
 [void]$cm.Items.Add('Mostrar / esconder overlay', $null, { Switch-Overlay })
-[void]$cm.Items.Add('Gravador rápido (Ctrl+Shift+G)', $null, { try { Show-GrRapido } catch { Log "Gravador rápido: $($_.Exception.Message)" } })
+[void]$cm.Items.Add('Gravador rápido (Ctrl+Shift+G)', $null, { try { Invoke-Montar 'pConversor'; Invoke-Montar 'pGravar'; Show-GrRapido } catch { Log "Gravador rápido: $($_.Exception.Message)" } })
 [void]$cm.Items.Add('Liberar RAM', $null, { try { [void][OdinNative.Mem]::PurgeStandby(); Notify 'ROdin' 'Memória em espera liberada.' } catch {} })
 [void]$cm.Items.Add('Limpeza rápida (temporários)', $null, { Start-LimpezaRapida })
 $script:TrayPausa = $cm.Items.Add('Pausar alertas por 1 hora', $null, { if ($script:AlertasPausa -and $script:AlertasPausa -gt (Get-Date)) { $script:AlertasPausa = $null; Notify 'ROdin' 'Alertas ligados de novo.' } else { $script:AlertasPausa = (Get-Date).AddHours(1); Notify 'ROdin' 'Alertas pausados por 1 hora.' } })
@@ -12176,7 +12216,7 @@ function TvAdb([string]$args2) {
 }
 function TvKey($code) { TvAdb "shell input keyevent $code" }
 $bdRemote.Add_MouseWheel({ param($s, $e) TvKey $(if ($e.Delta -gt 0) { 24 } else { 25 }); $e.Handled = $true })
-try { Show-TvAppsFileira } catch { Log "Fileira de apps da TV: $($_.Exception.Message)" }
+Add-Montar 'tvfileira' { try { Show-TvAppsFileira } catch { Log "Fileira de apps da TV: $($_.Exception.Message)" } }
 # ---------------------------------------------------------------- Celulares e TVs salvos (1.2.22)
 function Format-Uso([string]$quando) {
     $d = [datetime]::MinValue; if (-not $quando -or -not [datetime]::TryParse($quando, [ref]$d)) { return '' }
@@ -12964,7 +13004,7 @@ if ($script:Cfg.TvIp) { $txtTvIp.Text = $script:Cfg.TvIp }
 Show-TvUsadas; Show-CelSalvos
 . (Join-Path $OdinDir 'modulos\AvisoAtualizacao.ps1')
 . (Join-Path $OdinDir 'modulos\Analise.ps1')
-if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false }
+Add-Montar 'atualizacao' { if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false } }
 
 # ================================================================= Resultados das tarefas
 $HandlersBase = @{
@@ -13137,8 +13177,8 @@ $btnFormatar.Add_Click({
     $btnFormatar.IsEnabled = $false; $tDiscos.Text = "Formatando $($i.Unidade)... não feche o ROdin."
     Start-Task "Formatar $($i.Unidade)" $jobFormatar @{ Letra = $i.Letra; Fs = $fs; Rotulo = $txtFormatoRotulo.Text; Odin = $script:OdinPath }
 })
-$Handlers['Jogos'] = { param($v) $script:Jogos = @($v | Where-Object { $_ }); try { Repair-ExeJogos } catch { Log "Conferir .exe dos jogos: $($_.Exception.Message)" }; Show-Jogos }
-Start-Task 'Procurar jogos' $jobJogos
+$Handlers['Jogos'] = { param($v) Invoke-Montar 'hw'; $script:Jogos = @($v | Where-Object { $_ }); try { Repair-ExeJogos } catch { Log "Conferir .exe dos jogos: $($_.Exception.Message)" }; Show-Jogos }
+Add-Montar 'jogos' { Start-Task 'Procurar jogos' $jobJogos }
 $script:SmartDados = @{}
 $Handlers['Discos'] = { param($v)
     $lvDiscos.ItemsSource = @($v)
@@ -13273,7 +13313,9 @@ $timer.Add_Tick({
         if ($new.Length) { try { [IO.File]::AppendAllText($LogFile, $new.ToString(), [Text.Encoding]::UTF8) } catch {}; [void]$script:LogTudo.Append($new.ToString()); if ($script:AtivFiltro -eq 'tudo') { $txtLog.AppendText($new.ToString()); $txtLog.ScrollToEnd() } else { Show-AtivLog }; $tLastLog.Text = $lastL; Update-AtivBotao }
     }
     $r = $null
-    while ($ResQ.TryDequeue([ref]$r)) { if ($Handlers.ContainsKey($r.K)) { $Sync.TickEtapa = "resultado $($r.K)"; $Sync.TickIni = Get-Date; try { & $Handlers[$r.K] $r.V } catch { Write-ErroTela "resultado $($r.K)" $_ } } }
+    while ($ResQ.TryDequeue([ref]$r)) { if ($Handlers.ContainsKey($r.K)) { $Sync.TickEtapa = "resultado $($r.K)"; $Sync.TickIni = Get-Date; try { & $Handlers[$r.K] $r.V } catch {
+            # falha rara do próprio PowerShell ao desenhar a Ficha (referência nula): desenha de novo uma vez
+            if ($r.K -eq 'Ficha' -and $_.Exception -is [NullReferenceException]) { try { & $Handlers[$r.K] $r.V } catch { Write-ErroTela "resultado $($r.K)" $_ } } else { Write-ErroTela "resultado $($r.K)" $_ } } } }
     Invoke-Etapa 'Tarefas' {
         foreach ($j in @($script:Jobs)) { if ($j.H.IsCompleted) { try { [void]$j.PS.EndInvoke($j.H) } catch {}; try { $j.PS.Dispose(); $j.RS.Dispose() } catch {}; try { $Sync.Criadas.Remove($j.Tid); $Sync.Comecou.Remove($j.Tid) } catch {}; $script:Jobs.Remove($j) } }
         $nRod = @(Get-Rodando).Count
@@ -13471,7 +13513,7 @@ $Handlers['PenCriado'] = { param($v)
     Update-PenLista }
 $Handlers['PenMotoresOk'] = { param($v)
     if ($v -eq 'criar') { $pbPen.Visibility = 'Collapsed'; $btnPenCriar.IsEnabled = $true; $tPenStatus.Text = "Pronto! Pendrive criado com os motores em $($script:PenUltimaRaiz). Para usar, dê dois cliques em ROdin."; Notify 'Pendrive ROdin pronto' 'O pendrive está pronto para usar.' }
-    else { $btnPenBaixar.IsEnabled = $true; try { Check-CvMotores } catch {}; Update-PenPort } }
+    else { $btnPenBaixar.IsEnabled = $true; try { Invoke-Montar 'pConversor'; Check-CvMotores } catch {}; Update-PenPort } }
 # Eventos
 $btnPenAtualizarLista.Add_Click({ Update-PenLista })
 $btnPenCriar.Add_Click({
@@ -13493,14 +13535,15 @@ if ($script:Portatil) {
 }
 
 # ================================================================= Iniciar
-try { [void](Init-Conversor $win $Pages) } catch { Log "Conversor não carregou: $($_.Exception.Message)" }
-try { [void](Init-GravarTela $win $Pages) } catch { Log "Gravar tela não carregou: $($_.Exception.Message)" }
-try { [void](Init-Perifericos $win $Pages) } catch { Log "Periféricos não carregou: $($_.Exception.Message)" }
-try { Add-Breadcrumbs } catch {}
+Add-Montar 'pConversor' { try { [void](Init-Conversor $win $Pages); Add-Breadcrumbs 'pConversor' } catch { Log "Conversor não carregou: $($_.Exception.Message)" } }
+Add-Montar 'pGravar' { try { [void](Init-GravarTela $win $Pages); Add-Breadcrumbs 'pGravar' } catch { Log "Gravar tela não carregou: $($_.Exception.Message)" } }
+Add-Montar 'pPerifericos' { try { [void](Init-Perifericos $win $Pages); Add-Breadcrumbs 'pPerifericos' } catch { Log "Periféricos não carregou: $($_.Exception.Message)" } }
+try { Add-Breadcrumbs 'pPainel' } catch {}
+Add-Montar 'trilhas' { Add-Breadcrumbs }
 $Nav.SelectedItem = $script:NavFirst
 if ($script:Portatil) { Go-Page 'pPendrive' }
 Load-Backup
-Build-Tweaks
+Add-Montar 'pOtimizar' { Invoke-Montar 'hw'; Build-Tweaks }
 Show-Hist
 $ultNota = Show-UltimaNota
 Start-BootMedicao
@@ -13519,7 +13562,7 @@ try {
         $script:TmSaude.Add_Tick({ $script:TmSaude.Stop(); Log 'Análise semanal da saúde do PC.'; Start-Task 'Análise de saúde do PC' $jobScore }); $script:TmSaude.Start()
     }
 } catch {}
-Set-AdbStatus
+Add-Montar 'adb' { Set-AdbStatus }
 Load-Sessoes
 if ($script:Cfg.DriverNv -and $script:Cfg.UltDriverCheck -ne (Get-Date -Format 'yyyy-MM-dd')) { $script:Cfg.UltDriverCheck = (Get-Date -Format 'yyyy-MM-dd'); Save-Cfg; Start-Task 'Verificar driver NVIDIA' $jobNvidia }
 Show-Bench
@@ -13672,28 +13715,23 @@ try {
     } catch {}
     if (-not $Bandeja) {
         Add-MarcoAbertura 'Conversor, gravador, periféricos e histórico'
-        # espera a primeira leitura completa dos sensores (no máximo 3 s; eles já vêm sendo lidos desde o começo) e desenha o Painel antes de mostrar a janela
+        # espera a primeira leitura (processador, memória e placa) por no máximo 1 s; a temperatura do processador entra logo depois, com a janela aberta
         Set-Splash 'Lendo os sensores do PC...' 88
-        $lim = (Get-Date).AddSeconds(3); $basico = $null
-        while ((Get-Date) -lt $lim) {
-            $st = $Sync.Stats
-            if ($st -and $null -ne $st.Cpu -and $st.RamTotal) {
-                if (-not $basico) { $basico = if ($Sync.PrimeiraLeitura) { $Sync.PrimeiraLeitura } else { Get-Date } }
-                # com o leitor de temperatura, espera também a temperatura (até 2 s a mais)
-                if ($null -ne $st.CpuTemp -or $null -ne $st.GpuTemp -or ((Get-Date) - $basico).TotalSeconds -ge 2) { break }
-            }
-            Start-Sleep -Milliseconds 100
-        }
+        $lim = (Get-Date).AddSeconds(1); while (-not $Sync.PrimeiraLeitura -and (Get-Date) -lt $lim) { Start-Sleep -Milliseconds 50 }
         Add-MarcoAbertura 'Esperar a 1ª leitura dos sensores'
         if ($Sync.PrimeiraLeitura) { [void]$script:TemposAbertura.Add(('    (a leitura chegou aos {0:N1} s)' -f ($Sync.PrimeiraLeitura - $script:MarcoIni).TotalSeconds)) }
-        try { Update-Painel } catch {}; try { Update-Extras } catch {}
+        try { Update-Painel } catch {}; try { Update-Extras } catch {}; Add-MarcoAbertura 'Preencher o Painel'
     }
     Set-Splash 'Pronto' 100
     if (-not $Bandeja) { $win.Show(); Close-Splash; try { $win.Activate() | Out-Null } catch {} } else { Close-Splash }
+    if (-not $Bandeja -and -not $Sync.PrimeiraLeitura) {   # a leitura ainda não chegou: preenche o Painel assim que ela vier
+        $script:TmLeitura = New-Object Windows.Threading.DispatcherTimer; $script:TmLeitura.Interval = [TimeSpan]::FromMilliseconds(100)
+        $script:TmLeitura.Add_Tick({ if ($Sync.PrimeiraLeitura) { $script:TmLeitura.Stop(); try { Update-Painel } catch {}; try { Update-Extras } catch {} } }); $script:TmLeitura.Start()
+    }
     # programas do Conversor e do gravador (FFmpeg etc.): procurados com a janela já aberta
-    $script:JanelaPronta = $true
+    $script:JanelaPronta = $true; Start-MontarResto
     $script:TmMotores = New-Object Windows.Threading.DispatcherTimer([Windows.Threading.DispatcherPriority]::ApplicationIdle); $script:TmMotores.Interval = [TimeSpan]::FromSeconds(5)
-    $script:TmMotores.Add_Tick({ $script:TmMotores.Stop(); try { if (-not $script:CvT.ffmpeg) { Check-CvMotores }; Update-DlTurbo; Check-GrMotor } catch {} }); $script:TmMotores.Start()
+    $script:TmMotores.Add_Tick({ $script:TmMotores.Stop(); try { Invoke-Montar 'pConversor'; Invoke-Montar 'pGravar'; if (-not $script:CvT.ffmpeg) { Check-CvMotores }; Update-DlTurbo; Check-GrMotor } catch {} }); $script:TmMotores.Start()
     Add-MarcoAbertura $(if ($Bandeja) { 'Pronto (na bandeja)' } else { 'Mostrar a janela' }); Save-TemposAbertura $DataDir
     [void]$app.Run()
 } catch { Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }

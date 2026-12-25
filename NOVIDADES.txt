@@ -1,4 +1,10 @@
-﻿ROdin 1.2.45 (24/12/2026)
+﻿ROdin 1.2.46 (24/12/2026)
+
+- O ROdin abre mais rápido: a janela aparece com o Painel pronto, e as outras páginas são montadas logo depois
+- Painel: a primeira leitura do processador, da memória e da placa chega antes; a temperatura do processador entra logo em seguida
+- Gravar tela: parte do código era refeita a cada abertura; agora fica guardada
+
+ROdin 1.2.45 (24/12/2026)
 
 - Ficha do PC: "O que vale melhorar" junta tudo num lugar só, dizendo o que vale fazer e o que é opcional
 - Ficha do PC: uso e temperatura de agora, saúde de cada unidade e Resizable BAR (placas NVIDIA)

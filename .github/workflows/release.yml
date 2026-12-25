@@ -148,6 +148,11 @@ jobs:
         shell: powershell
         run: .\testes\boot.ps1
 
+      - name: Conferir a abertura rapida
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\montar.ps1
+
       - name: Conferir a ficha do PC e a linha do tempo
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

@@ -5,14 +5,17 @@
 # =================================================================
 
 try {
-    Add-Type -Namespace GrNative -Name W -MemberDefinition @'
+    Add-TypeCache 'GrNative' @'
+using System; using System.Runtime.InteropServices;
+namespace GrNative { public static class W {
 [DllImport("user32.dll")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
 [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
 [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
 [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
 [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
-'@ -EA SilentlyContinue
+} }
+'@
 } catch {}
 
 $script:GrCfgFile = Join-Path $(if ($script:OdinCfgDir) { $script:OdinCfgDir } else { Join-Path $env:APPDATA 'Odin' }) 'gravar.json'

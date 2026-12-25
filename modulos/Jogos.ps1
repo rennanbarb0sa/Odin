@@ -516,6 +516,7 @@ function Show-CjOtimizar {
 }
 function Update-CjOtimizar { $n = @($script:CjOt.C | Where-Object { $_.IsChecked }).Count; $script:CjOt.B.Content = "Aplicar $n ajuste$(if ($n -ne 1) { 's' })"; $script:CjOt.B.IsEnabled = $n -gt 0 }
 
-$script:CjPlaca = if ("$($script:HW.Gpu)" -match 'NVIDIA|GeForce') { 'NVIDIA' } elseif ("$($script:HW.Gpu)" -match 'AMD|Radeon') { 'AMD' } else { 'Placa de vídeo' }
+function Get-CjPlaca { if ("$($script:HW.Gpu)" -match 'NVIDIA|GeForce') { 'NVIDIA' } elseif ("$($script:HW.Gpu)" -match 'AMD|Radeon') { 'AMD' } else { 'Placa de vídeo' } }
+$script:CjPlaca = Get-CjPlaca
 $tbCjBusca.Add_TextChanged({ $tCjBusca.Visibility = if ($tbCjBusca.Text) { 'Collapsed' } else { 'Visible' }; if ($script:CjPronta) { Show-Jogos } })
 $spCjLista.Add_SizeChanged({ Set-CjColunas })

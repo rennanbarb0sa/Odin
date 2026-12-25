@@ -195,4 +195,4 @@ function Show-Analise([string]$K) {
 }
 . (Join-Path $OdinDir 'modulos\Bateria.ps1')
 foreach ($k in 'And', 'Tv') { (Get-AnPainel $k).Tag = $k; (Get-AnPainel $k).Add_SizeChanged({ param($o, $e) if (($e.PreviousSize.Width -lt 820) -ne ($e.NewSize.Width -lt 820) -and $script:An[$o.Tag].Fase -eq 'pronto') { $script:AnK = $o.Tag; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Analise $script:AnK }) } }) }
-Show-Analise 'And'; Show-Analise 'Tv'
+Add-Montar 'pAndroid' { Show-Analise 'And' }; Add-Montar 'pTv' { Show-Analise 'Tv' }
