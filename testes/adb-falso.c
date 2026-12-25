@@ -11,6 +11,30 @@ int main(int c, char **v) {
     char s[4000] = "", a[200], b[200], ser[80] = ""; int i = 1; if (c > 2 && !strcmp(v[1], "-s")) { strncpy(ser, v[2], 79); i = 3; } for (; i < c; i++) { strcat(s, v[i]); strcat(s, " "); } if (*s) s[strlen(s) - 1] = 0;
     if (!strcmp(ser, "FORA")) { fprintf(stderr, "adb: device 'FORA' not found\n"); return 1; } int tv = !strncmp(ser, "TV", 2); le(); char *q = s; if (!strncmp(q, "shell ", 6)) q += 6;
 #define TEM(x) (strstr(q, x) != 0)
+    /* sem aparelho escolhido: procurar, parear e conectar. O relogio (RELOGIO) so aparece depois de conectado */
+#define RELOGIO "192.168.16.20:41000"
+    if (!*ser) {
+        if (TEM("devices")) { printf("List of devices attached\nCEL1 device product:e3q model:SM_S928B transport_id:1\n"); if (*pega("relcon", "")) printf(RELOGIO " device product:x model:SM_L705F transport_id:2\n"); }
+        else if (!strncmp(s, "pair ", 5)) { if (strstr(s, "123456")) { poe("par", "1"); puts("Successfully paired to 192.168.16.20:37001 [guid=adb-SNREL-x]"); } else puts("Failed: Wrong password or connection was dropped."); }
+        else if (TEM("mdns services")) { puts("List of discovered mdns services"); if (*pega("par", "")) puts("adb-SNREL-abc\t_adb-tls-connect._tcp\t" RELOGIO); }
+        else if (!strncmp(s, "connect ", 8)) { if (strstr(s, RELOGIO) && *pega("par", "")) { poe("relcon", "1"); puts("connected to " RELOGIO); } else printf("failed to connect to '%s'\n", s + 8); }
+        else if (!strncmp(s, "disconnect ", 11)) { poe("relcon", ""); puts("disconnected"); }
+        return 0;
+    }
+    if (!strncmp(ser, "192.168.16.20", 13)) {
+        if (!*pega("relcon", "")) { fprintf(stderr, "adb: device '%s' not found\n", ser); return 1; }
+        if (TEM("characteristics")) puts("nosdcard,watch"); else if (TEM("ro.serialno")) puts("SNREL"); else if (TEM("ro.product.model")) puts("SM-L705F"); else if (TEM("marketname") || TEM("marketing_name")) puts(""); else if (TEM("version.release")) puts("16"); else if (TEM("security_patch")) puts("2026-11-01"); else if (TEM("list features")) puts("feature:android.hardware.type.watch");
+        else if (TEM("/proc/uptime")) puts("200000.10 9.0"); else if (TEM("/proc/meminfo")) puts("MemTotal:        1980000 kB\nMemFree: 90000 kB\nMemAvailable:     655360 kB"); else if (TEM("df -k")) puts("Filesystem      1K-blocks      Used Available Use% Mounted on\n/dev/block/dm-9 25165824 6291456 18874368 26% /data");
+        else if (TEM("dumpsys battery")) puts("Current Battery Service state:\n  level: 72\n  temperature: 308\n  health: 2\n  present: true");
+        else if (TEM("diskstats")) puts("Package Names: [\"com.mapas.pulso\",\"com.musica.player\",\"com.mostrador.esporte\",\"com.android.systemui\"]\nApp Sizes: [90000000,50000000,22000000,99]\nApp Data Sizes: [10000000,10000000,1000000,1]");
+        else if (TEM("usagestats")) puts("      package=com.mapas.pulso totalTimeUsed=\"00:10\" lastTimeUsed=\"2026-12-25 08:00:00\"\n      package=com.musica.player totalTimeUsed=\"00:10\" lastTimeUsed=\"2026-12-19 10:00:00\"\n      package=com.musica.player totalTimeUsed=\"00:10\" lastTimeUsed=\"2026-11-02 10:00:00\"");
+        else if (TEM("packages -3")) { puts("package:com.mapas.pulso\npackage:com.musica.player"); if (!*pega("semmostrador", "")) puts("package:com.mostrador.esporte"); }
+        else if (TEM("uninstall com.mostrador")) { poe("semmostrador", "1"); puts("Success"); } else if (TEM("uninstall")) puts("Failure [DELETE_FAILED_INTERNAL_ERROR]"); else if (!strncmp(s, "install", 7)) puts(TEM("ruim") ? "Failure [INSTALL_FAILED_OLDER_SDK: x]" : "Performing Streamed Install\nSuccess");
+        else if (!strncmp(s, "pull ", 5)) { FILE *f = fopen(strstr(s, ".png ") + 5, "wb"); if (f) { fputs("png", f); fclose(f); } } else if (!strcmp(s, "reboot")) poe("relcon", "");
+        return 0;
+    }
+    if (!strcmp(q, "getprop")) { int ve = *pega("velho", ""); printf("[ro.product.manufacturer]: [%s]\n[ro.product.model]: [%s]\n[ro.build.version.release]: [%s]\n[ro.build.version.sdk]: [36]\n[ro.build.display.id]: [BP2A.1]\n[ro.soc.model]: [SM8650]\n[ro.build.version.security_patch]: [%s]\n", tv ? "Toshiba" : "samsung", tv ? "65M550" : "SM-S928B", tv ? "11" : "17", tv ? "2022-05-01" : ve ? "2026-03-01" : "2026-12-01"); return 0; }
+    if (TEM("cycle_count")) { puts("312"); return 0; } if (TEM("+100M")) { puts("5120\t/sdcard/Movies/viagem longa.mp4\n230\t/sdcard/Download/jogo.apk"); return 0; } if (TEM("device_name")) { puts("Galaxy S24 Ultra"); return 0; }
     const char *cena = pega("cena", "1");
     if (TEM("rodin_bs.txt")) {
         if (TEM("Amount discharged")) puts(*cena == '3' ? "  Time on battery: 20m 3s 1ms (100.0%) realtime, 20m 3s 1ms (100.0%) uptime\n  Time on battery screen off: 5m 0s 0ms (25.0%) realtime, 1m 0s 0ms (5.0%) uptime\n  Screen on: 15m 3s 1ms (75.0%) 3x, Interactive: 15m 0s 0ms (75.0%)\n    Amount discharged while screen on: 2\n    Amount discharged while screen off: 0"
@@ -23,9 +47,9 @@ int main(int c, char **v) {
     }
     if (TEM("dumpsys display")) { puts("fps=120.00001\nfps=60.000004\nfps=24.0"); return 0; }
     if (TEM("ro.serialno")) puts(tv ? "SNTV" : "SNCEL"); else if (TEM("ro.product.model")) puts(tv ? "65M550" : "SM-S928B"); else if (TEM("version.release")) puts(tv ? "11" : "16"); else if (TEM("security_patch")) puts(tv ? "2022-05-01" : "2026-12-01");
-    else if (TEM("/proc/uptime")) puts(tv ? "1900800.11 100.0" : "90000.55 100.0"); else if (TEM("/proc/meminfo")) printf("MemTotal:       %s kB\nMemFree:          200000 kB\nMemAvailable:    %s kB\n", tv ? "1990000" : "11500000", tv ? (*pega("morto", "") ? "520000" : "210000") : "3250000");
+    else if (TEM("/proc/uptime")) puts(tv ? "1900800.11 100.0" : *pega("velho", "") ? "800000.55 100.0" : "90000.55 100.0"); else if (TEM("/proc/meminfo")) printf("MemTotal:       %s kB\nMemFree:          200000 kB\nMemAvailable:    %s kB\n", tv ? "1990000" : "11500000", tv ? (*pega("morto", "") ? "520000" : "210000") : "3250000");
     else if (TEM("df -k")) printf("Filesystem      1K-blocks      Used Available Use%% Mounted on\n/dev/block/dm-60 %s %s %s 85%% /data\n", tv ? "11000000" : "235000000", tv ? "9800000" : "195000000", *pega("limpo", "") ? (tv ? "1900000" : "42100000") : (tv ? "1100000" : "39900000"));
-    else if (TEM("dumpsys battery") && !TEM("batterystats")) puts("Current Battery Service state:\n  AC powered: false\n  level: 71\n  temperature: 338\n  health: 2\n  technology: Li-ion\n  mSavedBatteryAsoc: 96");
+    else if (TEM("dumpsys battery") && !TEM("batterystats")) puts("Current Battery Service state:\n  AC powered: false\n  level: 71\n  temperature: 338\n  health: 2\n  status: 3\n  voltage: 4012\n  Charge counter: 3344000\n  technology: Li-ion\n  mSavedBatteryAsoc: 96");
     else if (TEM("batterystats")) puts("    Capacity: 4855, Computed drain: 2100, actual drain: 2050-2100\n    UID u0a301: 260 fg: 12.5 bg: 231 ( cpu=100 )\n    UID u0a302: 140 fg: 10 bg: 126 cached: 4.0 ( cpu=40 )\n    UID u0a303: 300 fg: 20 bg: 280 ( cpu=100 )\n    UID u0a304: 500 fg: 480 bg: 20 ( screen=300 )\n    UID u0a305: 90 ( cpu=90 )");
     else if (TEM("packages -U")) puts("package:com.facebook.katana uid:10301\npackage:com.shopee.br uid:10302\npackage:com.whatsapp uid:10303\npackage:com.google.android.youtube uid:10304");
     else if (TEM("diskstats")) puts("Latency: 1ms\nPackage Names: [\"com.jogo.velho\",\"com.loja.antiga\",\"com.nu.production\"]\nApp Sizes: [2000000000,300000000,90000000]\nApp Data Sizes: [900000000,20000000,1000]\nCache Sizes: [1200000000,900000000,150000000]");

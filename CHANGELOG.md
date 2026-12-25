@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.47 (25/12/2026)
+
+- Relógio: aba nova em Celular para relógios Wear OS, pelo Wi-Fi. Mostra bateria, temperatura, espaço e memória, lista e remove os apps que você instalou, tira print, instala APK e reinicia
+- Relógio: depois de parear uma vez, ele fica salvo e conecta com um clique
+- Diagnóstico do celular: corrigido o defeito que deixava marca, modelo, versão do Android e atualização de segurança em branco. A nota agora conta a segurança atrasada
+- Diagnóstico do celular: em vez de texto corrido, uma lista com o que está bom, o que precisa de atenção e um botão para resolver
+- Diagnóstico da TV: corrigido o mesmo defeito
+- Achar arquivos grandes: a lista agora aparece na tela
+
 ## 1.2.46 (24/12/2026)
 
 - O ROdin abre mais rápido: a janela aparece com o Painel pronto, e as outras páginas são montadas logo depois

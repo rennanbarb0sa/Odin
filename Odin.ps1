@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.46'
+$OdinVersion = '1.2.47'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2582,6 +2582,7 @@ $xamlText = @'
             <WrapPanel x:Name="wpMobAbas" Margin="0,0,0,12"/>
             <UniformGrid x:Name="ugMobVisao" Columns="4" Margin="0,0,0,0"/>
             <StackPanel x:Name="spAnMob"/>
+            <StackPanel x:Name="spRelogio" Visibility="Collapsed"/>
             <Border x:Name="bdMobAvisos" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
@@ -2689,21 +2690,27 @@ $xamlText = @'
             </Grid>
             <Grid x:Name="gdMobGeral">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}">
-                <StackPanel>
-                  <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-                      <TextBlock x:Name="tAndScore" Text="--" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"/>
-                      <TextBlock Text="nota de saúde" Style="{StaticResource Sub}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel>
-                      <TextBlock Text="Diagnóstico" Style="{StaticResource H2}"/>
-                      <Button x:Name="btnAndDiag" Content="Fazer diagnóstico" HorizontalAlignment="Left"/>
-                    </StackPanel>
-                  </DockPanel>
-                  <TextBox x:Name="txtAndInfo" IsReadOnly="True" FontFamily="Consolas" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" MinHeight="300" Margin="0,8,0,0" Text="Conecte o celular e clique em Fazer diagnóstico."/>
-                </StackPanel>
-              </Border>
+              <StackPanel>
+                <Border Style="{StaticResource Card}">
+                  <StackPanel>
+                    <DockPanel>
+                      <Button x:Name="btnAndDiag" DockPanel.Dock="Right" Content="Fazer diagnóstico" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                      <Border x:Name="bdAndAnel" DockPanel.Dock="Left" Margin="0,0,16,0" Visibility="Collapsed"/>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="tAndTit" Text="Diagnóstico" Style="{StaticResource H2}" Margin="0" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="tAndSub" Text="Conecte o celular e clique em Fazer diagnóstico." Style="{StaticResource Sub}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DockPanel>
+                    <StackPanel x:Name="spAndItens" Margin="0,10,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="bdAndFazer" Style="{StaticResource Card}" Visibility="Collapsed">
+                  <StackPanel>
+                    <StackPanel x:Name="spAndFazer"/>
+                    <TextBox x:Name="txtAndInfo" IsReadOnly="True" FontFamily="Consolas" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
               <StackPanel Grid.Column="1">
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
@@ -4202,7 +4209,7 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date }; if (-not $script:OtzTab) { Set-OtzTab 'Jogos' } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
-        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos, $spAnMob)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps)) 'Mobile' }; try { Start-CelAuto } catch {} }
+        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos, $spAnMob)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps), @('Relógio', $spRelogio)) 'Mobile' }; try { Start-CelAuto } catch {} }
         'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', @($spAnTv, $gdTvDiag)), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
         'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvAuto -ne $false -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
         'pDrivers'       { if ($null -eq $lvDrvHist.ItemsSource) { Show-DrvHist } }
@@ -4597,6 +4604,8 @@ function Set-SubAba($wp, [string]$nome) {
     foreach ($a in $info.Abas) { if ($a[0] -eq $nome) { foreach ($el in @($a[1])) { if ($el) { $el.Visibility = 'Visible' } } } }
     foreach ($b in $wp.Children) { if ($b.Tag.N -eq $nome) { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $b.Style = $win.FindResource('Ghost') } }
     if ($info.Chave) { $script:Cfg["Aba$($info.Chave)"] = $nome }
+    # na aba Relógio, os cartões do celular saem da tela
+    if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $ugMobVisao, $gdMobBase, $bdMobRodape) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) } }
 }
 function Get-CopTarefa { "Odin - Backup semanal" }
 function Update-CopAuto {
@@ -7059,28 +7068,30 @@ function Need-Device {
 $btnAdbBaixar.Add_Click({ Start-MotorOficial @('adb') 'AdbPath' })
 $jobDevs = {
     & $Sync.Adb start-server 2>&1 | Out-Null
-    $vistos = @{}; $tvs = 0
+    $vistos = @{}; $tvs = 0; $rels = New-Object System.Collections.ArrayList
     $devs = @(& $Sync.Adb devices -l 2>&1 | Select-Object -Skip 1 | Where-Object { "$_".Trim() -and "$_" -notmatch '^\*' } | ForEach-Object {
         $p = "$_" -split '\s+'; $ser = $p[0]; $st = $p[1]
         $model = if ("$_" -match 'model:(\S+)') { $matches[1] -replace '_', ' ' } else { '' }
         $via = if ($ser -match '^\d+\.\d+\.\d+\.\d+:\d+$') { 'Wi-Fi' } elseif ($ser -match '_adb-tls-connect') { 'Wi-Fi' } else { 'Cabo USB' }
-        $nome = $model; $and = ''; $tv = $false; $sn = $ser; $ipw = ''; $ptw = ''
+        $nome = $model; $and = ''; $tv = $false; $rel = $false; $mk = ''; $md = ''; $sn = $ser; $ipw = ''; $ptw = ''
         if ($ser -match '^(\d+\.\d+\.\d+\.\d+):(\d+)$') { $ipw = $matches[1]; $ptw = $matches[2] }
         if ($st -eq 'device') {
             $q = { param($k) ("$(& $Sync.Adb -s $ser shell getprop $k 2>&1)").Trim() }
-            $car = & $q 'ro.build.characteristics'; $tv = ($car -match 'tv') -or ($ser -eq $Sync.TvSerial)
+            $car = & $q 'ro.build.characteristics'; $tv = ($car -match 'tv') -or ($ser -eq $Sync.TvSerial); $rel = $car -match 'watch'
             $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'
             $nome = if ($mk) { $mk } elseif ($md) { $md } else { $model }; $and = & $q 'ro.build.version.release'; $sn = & $q 'ro.serialno'; if (-not $sn) { $sn = $ser }
         } elseif ($ser -eq $Sync.TvSerial) { $tv = $true }
         if ($tv) { $tvs++; return }
         if ($vistos[$sn]) { return }; $vistos[$sn] = $true
         if ($st -eq 'device' -and $via -eq 'Wi-Fi' -and -not $ipw) { foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln".Contains(($ser -replace '\._adb-tls-connect.*$', '')) -and "$ln" -match '(\d+\.\d+\.\d+\.\d+):(\d+)') { $ipw = $matches[1]; $ptw = $matches[2]; break } } }
+        if ($rel) { [void]$rels.Add(@{ Serial = $ser; Nome = $nome; Mod = $md; Mk = $mk; Via = $(if ($via -eq 'Wi-Fi') { $via } else { 'cabo' }); And = $and; Ok = $true; Sn = $sn; Ip = $ipw; Porta = $ptw }); return }
         @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw }
     })
     Log ("{0} celular(es) encontrado(s)." -f $devs.Count)
-    Send 'AdbDevs' @{ Devs = $devs; Tvs = $tvs }
+    Send 'AdbDevs' @{ Devs = $devs; Tvs = $tvs; Rels = @($rels) }
 }
 $jobPair = {
+    $antes = @(& $Sync.Adb devices 2>&1 | ForEach-Object { ("$_" -split '\s')[0] })
     $o = (& $Sync.Adb pair $Arg.Ip $Arg.Code 2>&1 | Out-String).Trim()
     if ($o -notmatch '(?i)successfully paired') {
         $m = if ($o -match '(?i)wrong password|incorrect|failed: protocol') { 'Código errado ou expirou (o código muda cada vez que você abre "Parear com código").' }
@@ -7092,7 +7103,7 @@ $jobPair = {
     for ($i = 0; $i -lt 6 -and -not $alvo; $i++) { Start-Sleep -Seconds 1
         foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln" -match ([regex]::Escape($ip) + ':(\d+)')) { $alvo = "$($ip):$($matches[1])" } } }
     if (-not $alvo) {
-        foreach ($ln in @(& $Sync.Adb devices 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln" -match '\sdevice\s*$') { Send 'ConnRes' @{ Ok = $true; T = '✓ Conectado sozinho pelo Android.' }; Send 'AdbPath' $null; return } }
+        foreach ($ln in @(& $Sync.Adb devices 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln" -match '\sdevice\s*$' -and ("$ln" -split '\s')[0] -notin $antes) { Send 'ConnRes' @{ Ok = $true; T = '✓ Conectado sozinho pelo Android.' }; Send 'AdbPath' $null; return } }
         Send 'ConnRes' @{ Ok = $false; T = 'Não achei a porta de conexão sozinho. Copie o "Endereço IP e porta" da tela principal da Depuração por Wi-Fi no campo ao lado e clique em Conectar.'; Ip = "$($ip):" }; return }
     $c = (& $Sync.Adb connect $alvo 2>&1 | Out-String).Trim()
     if ($c -match '(?i)connected to|already connected') { Send 'ConnRes' @{ Ok = $true; T = "✓ Conectado em $alvo. Da próxima vez é só abrir a Depuração por Wi-Fi e clicar em Procurar celulares."; Ip = $alvo }; Send 'AdbPath' $null }
@@ -7104,8 +7115,8 @@ $jobConnect = {
     else { $m = if ($c -match '(?i)refused|failed to connect|cannot connect|unable') { 'Não conectou. Confira se usou a porta da tela principal da Depuração por Wi-Fi (não a do pareamento) e se ela não desligou (ela desliga quando a tela bloqueia por muito tempo).' } else { "Não conectou: $c" }
         Send 'ConnRes' @{ Ok = $false; T = $m } }
 }
-$Handlers['PairRes'] = { param($v) $tPairRes.Text = $v.T; $tPairRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#FF99A4' }; $btnPair.IsEnabled = $true }
-$Handlers['ConnRes'] = { param($v) if ($v.Ok) { $script:CelEsquecido = @{} }; $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
+$Handlers['PairRes'] = { param($v) if (Receive-RelPar $v) { return }; $tPairRes.Text = $v.T; $tPairRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#FF99A4' }; $btnPair.IsEnabled = $true }
+$Handlers['ConnRes'] = { param($v) if (Receive-RelCon $v) { return }; if ($v.Ok) { $script:CelEsquecido = @{} }; $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
 $btnAdbProcurar.Add_Click({ if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs } else { Log 'Baixe o ADB primeiro.' } })
 function Start-MobVisao { Start-Task 'Visão geral do celular' $jobMobVisao @{ Bk = [string]$script:Cfg.MobBackupDir } }
 $cbDev.Add_SelectionChanged({ if ($cbDev.SelectedItem) { $Sync.Serial = $cbDev.SelectedItem.Tag; if ($Sync.Serial) { Start-MobVisao } else { $ugMobVisao.Children.Clear(); $bdMobAvisos.Visibility = 'Collapsed' } } })
@@ -7665,25 +7676,21 @@ $btnConnect.Add_Click({ if ($Sync.Adb -and $txtWifiIp.Text.Trim() -match ':\d+$'
 $jobAndDiag = {
     $sb = New-Object System.Text.StringBuilder
     function L($t) { [void]$sb.AppendLine($t) }
-    $S = @{ v = 100 }; $tips = New-Object System.Collections.ArrayList
-    function Pen($p, $t) { $S.v -= $p; [void]$tips.Add("• $t (-$p)") }
-    $props = A shell getprop
-    function GP($k) { if ($props -match ("\[" + [regex]::Escape($k) + "\]: \[(.*?)\]")) { $matches[1] } else { ("$(A shell "getprop $k")" -replace '[\r\n]', '').Trim() } }
-    $marca = GP 'ro.product.manufacturer'; $modelo = GP 'ro.product.model'; $nome = GP 'ro.product.marketname'
-    if (-not $nome) { $nome = GP 'ro.config.marketing_name' }
+    . ([scriptblock]::Create($Arg.Fun)); $props = A shell getprop; if ("$props" -match '(?i)^\s*(adb(\.exe)?: |error: )|device .{0,60}not found') { Send 'AndDiagErro' 'O celular não respondeu. Confira se ele ainda está conectado e tente de novo.'; return }
+    function PropA($k) { if ($props -match ("\[" + [regex]::Escape($k) + "\]: \[(.*?)\]")) { $matches[1] } else { ("$(A shell "getprop $k")" -replace '[\r\n]', '').Trim() } }
+    $marca = PropA 'ro.product.manufacturer'; $modelo = PropA 'ro.product.model'; $nome = PropA 'ro.product.marketname'
+    if (-not $nome) { $nome = PropA 'ro.config.marketing_name' }
     L "== APARELHO =="
     L ("{0} {1} {2}" -f $marca, $modelo, $(if ($nome) { "($nome)" } else { '' }))
-    L ("Android {0} (SDK {1})   Build: {2}" -f (GP 'ro.build.version.release'), (GP 'ro.build.version.sdk'), (GP 'ro.build.display.id'))
-    $one = GP 'ro.build.version.oneui'
+    L ("Android {0} (SDK {1})   Build: {2}" -f (PropA 'ro.build.version.release'), (PropA 'ro.build.version.sdk'), (PropA 'ro.build.display.id'))
+    $one = PropA 'ro.build.version.oneui'
     if ($one -match '^\d+$') { $oi = [int]$one; $one = '{0}.{1}' -f [math]::Floor($oi / 10000), [math]::Floor(($oi % 10000) / 100) }
     if ($one) { L ("One UI: {0}" -f $one) }
-    $soc = GP 'ro.soc.model'; if (-not $soc) { $soc = GP 'ro.board.platform' }; L ("Processador: {0} {1}" -f (GP 'ro.soc.manufacturer'), $soc)
-    $sp = GP 'ro.build.version.security_patch'
+    $soc = PropA 'ro.soc.model'; if (-not $soc) { $soc = PropA 'ro.board.platform' }; L ("Processador: {0} {1}" -f (PropA 'ro.soc.manufacturer'), $soc)
+    $sp = PropA 'ro.build.version.security_patch'
     L ("Patch de segurança: {0}" -f $sp)
-    try { $age = ((Get-Date) - [datetime]::ParseExact($sp, 'yyyy-MM-dd', $null)).TotalDays; if ($age -gt 180) { Pen 10 ("Patch de segurança com {0:N0} meses — procure atualização do sistema" -f ($age / 30)) } } catch {}
-    $up = [double](((A shell 'cat /proc/uptime') -split '\s+')[0])
+    $upt = A shell 'cat /proc/uptime'; $up = [double](($upt -split '\s+')[0])
     $ut = [TimeSpan]::FromSeconds($up); L ("Ligado há: {0}d {1}h {2}min" -f $ut.Days, $ut.Hours, $ut.Minutes)
-    if ($ut.TotalDays -gt 7) { Pen 5 'Mais de 7 dias sem reiniciar' }
     L ""
     L "== BATERIA =="
     $b = A shell 'dumpsys battery'
@@ -7693,8 +7700,6 @@ $jobAndDiag = {
     $hl = BV 'health'; $smap = @{ '1' = 'desconhecido'; '2' = 'carregando'; '3' = 'descarregando'; '4' = 'não carregando'; '5' = 'cheia' }
     L ("Nível: {0}% ({1})   Temperatura: {2:N1}°C   Tensão: {3} mV" -f $lvl, $smap["$(BV 'status')"], $temp, $volt)
     L ("Saúde: {0}   Tecnologia: {1}" -f $hmap[$hl], (BV 'technology'))
-    if ($hl -and $hl -ne '2') { Pen 25 ("Bateria com saúde: {0}" -f $hmap[$hl]) }
-    if ($temp -ge 42) { Pen 10 ("Bateria quente ({0:N1}°C)" -f $temp) }
     $cc = BV 'Charge counter'
     $full = $null
     if ($cc -and $lvl -gt 0) { $full = [math]::Round(([double]$cc / 1000) / ($lvl / 100)); L ("Capacidade estimada atual: ~{0} mAh (compare com a capacidade original do seu modelo)" -f $full) }
@@ -7702,15 +7707,14 @@ $jobAndDiag = {
     if ($cyc -match '^\d+$') { L "Ciclos de carga: $cyc" }
     L ""
     L "== ARMAZENAMENTO E MEMÓRIA =="
-    $df = ((A shell 'df -k /data').Trim() -split "`n")[-1] -split '\s+'
+    $dfT = A shell 'df -k /data'; $df = ($dfT.Trim() -split "`n")[-1] -split '\s+'
     $tot = [double]$df[1] * 1KB; $usd = [double]$df[2] * 1KB; $av = [double]$df[3] * 1KB
     $pf = if ($tot) { 100 * $av / $tot } else { 100 }
     L ("Armazenamento: {0} livres de {1} ({2:N0}% livre)" -f (Fmt $av), (Fmt $tot), $pf)
-    if ($pf -lt 10) { Pen 20 'Armazenamento quase cheio (menos de 10% livre) — deixa o celular lento' } elseif ($pf -lt 20) { Pen 8 'Pouco espaço livre (menos de 20%)' }
     $mi = A shell 'cat /proc/meminfo'
     $mt = if ($mi -match 'MemTotal:\s+(\d+)') { [double]$matches[1] * 1KB } else { 0 }
     $ma = if ($mi -match 'MemAvailable:\s+(\d+)') { [double]$matches[1] * 1KB } else { 0 }
-    if ($mt) { L ("RAM: {0} disponíveis de {1}" -f (Fmt $ma), (Fmt $mt)); if ($ma / $mt -lt 0.12) { Pen 5 'RAM quase toda em uso' } }
+    if ($mt) { L ("RAM: {0} disponíveis de {1}" -f (Fmt $ma), (Fmt $mt)) }
     $nu = @((A shell 'pm list packages -3') -split "`n" | Where-Object { $_ -match 'package:' }).Count
     L ("Apps instalados por você: {0}" -f $nu)
     L ""
@@ -7730,12 +7734,28 @@ $jobAndDiag = {
     if ($mem -match 'Total [PR]SS by process:\s*\r?\n((?:.*\r?\n){1,8})') { foreach ($ln in ($matches[1] -split "`n")) { if ($ln.Trim()) { L ("  " + $ln.Trim()) } } }
     L ""
     L "== PROBLEMAS E DICAS =="
-    if ($tips.Count) { foreach ($t in $tips) { L $t } } else { L '• Nenhum problema encontrado.' }
-    $score = [math]::Max(0, $S.v)
+    $dg = Get-MobDiag (Get-AnDados @{ K = 'And'; Cfg = @{}; Mod = $modelo; And = (PropA 'ro.build.version.release'); Patch = $sp; Up = $upt; Bat = $b; Mem = $mi; Df = $dfT }) $(if ($lvl -ge 30) { $full }) $cyc (Get-Date); $pr = @($dg.Itens | Where-Object { $_.P }); $score = $dg.Score
+    if ($pr.Count) { foreach ($t in $pr) { L "• $($t.Tx) (-$($t.P))" } } else { L '• Nenhum problema encontrado.' }
+    $nv = $nome; if (-not $nv) { $nv = "$(A shell 'settings get global device_name')".Trim(); if ($nv -eq 'null' -or $nv -match '[\r\n]|(?i)exception|error') { $nv = '' } }
     $sr = $Sync.Serial; if ($Ser) { $sr = $Ser }
-    Send 'AndInfo' @{ Text = $sb.ToString(); Score = $score; Bat = @{ Serial = $sr; Modelo = $modelo; Nivel = $lvl; Temp = $temp; Cap = $full; Saude = $hmap[$hl] } }
+    Send 'AndInfo' @{ Text = $sb.ToString(); Score = $score; Itens = $dg.Itens; Nome = $(if ($nv) { $nv } else { $modelo }); And = (PropA 'ro.build.version.release'); Bat = @{ Serial = $sr; Modelo = $modelo; Nivel = $lvl; Temp = $temp; Cap = $full; Saude = $hmap[$hl] } }
 }
-$btnAndDiag.Add_Click({ if (Need-Device) { $txtAndInfo.Text = 'Lendo o celular...'; Start-Task 'Diagnóstico do celular' $jobAndDiag } })
+$btnAndDiag.Add_Click({ if (Need-Device) { $btnAndDiag.IsEnabled = $false; $tAndSub.Text = 'Lendo o celular...'; Start-Task 'Diagnóstico do celular' $jobAndDiag @{ Fun = $script:AnFun } } else { $tAndSub.Text = 'Nenhum celular conectado. Conecte e tente de novo.' } })
+$Handlers['AndDiagErro'] = { param($v) $btnAndDiag.IsEnabled = $true; $tAndSub.Text = "$v" }
+$Handlers['AndGrandes'] = { param($v) Show-Aviso $v 'Arquivos grandes no celular' }
+function Invoke-DiagAcao([string]$A) { switch ($A) { 'reini' { Invoke-Clique $btnAndReboot } 'grandes' { Invoke-Clique $btnAndGrandes } 'mem' { Invoke-Clique $btnKillBg } 'patch' { Invoke-AnParte 'And' 'patch' } } }
+function Show-AndDiag($V) {
+    $btnAndDiag.IsEnabled = $true; $btnAndDiag.Content = 'Fazer de novo'; $n = [int]$V.Score; $cor = if ($n -ge 80) { '#3DDC84' } elseif ($n -ge 60) { '#F5B83D' } else { '#FF5C5C' }
+    $g = New-Anel $n 64 $cor; $x = New-CjT "$n" 19 '#FFFFFF' 'Bold'; $x.HorizontalAlignment = 'Center'; $x.VerticalAlignment = 'Center'; [void]$g.Children.Add($x); $bdAndAnel.Child = $g; $bdAndAnel.Visibility = 'Visible'
+    $tAndTit.Text = $(if ($n -ge 80) { 'Seu celular está bem' } elseif ($n -ge 60) { 'Seu celular precisa de atenção' } else { 'Seu celular tem problemas para resolver' }); $tAndSub.Text = "$($V.Nome)$(if ($V.And) { " · Android $($V.And)" })"
+    $lin = { param($e, $d) $z = New-Object Windows.Controls.Border; $z.BorderBrush = Brush '#2A2A30'; $z.BorderThickness = '0,1,0,0'; $z.Padding = '0,8,0,8'; $z.Child = New-CjLado $e $d; $z }
+    $spAndItens.Children.Clear(); foreach ($i in @($V.Itens)) { $w = New-Object Windows.Controls.StackPanel; $w.Orientation = 'Horizontal'; $x = New-CjT $i.V 14 '#FFFFFF' 'SemiBold'; $x.VerticalAlignment = 'Center'; $x.Margin = '8,0,10,0'; [void]$w.Children.Add($x); $s = New-CjSelo $i.S $i.C; $s.MinWidth = 78; $s.Child.HorizontalAlignment = 'Center'; [void]$w.Children.Add($s); $e = New-CjT $i.N 14 '#C8C8D0'; $e.VerticalAlignment = 'Center'; [void]$spAndItens.Children.Add((& $lin $e $w)) }
+    $bdAndFazer.Visibility = 'Visible'; $spAndFazer.Children.Clear(); $x = New-CjT 'O que fazer' 16 '#FFFFFF' 'SemiBold'; $x.Margin = '0,0,0,8'; [void]$spAndFazer.Children.Add($x); $pr = @($V.Itens | Where-Object { $_.P } | Sort-Object { $_.P } -Descending)
+    foreach ($i in $pr) { $e = New-CjT $i.Tx 14; $e.VerticalAlignment = 'Center'; $b = if ($i.Ac) { New-CjBtn $i.Bt 'Ghost' $i.Ac { param($o) Invoke-DiagAcao ([string]$o.Tag) } } else { New-Object Windows.Controls.StackPanel }; $b.Margin = '10,0,0,0'; $b.VerticalAlignment = 'Center'; [void]$spAndFazer.Children.Add((& $lin $e $b)) }
+    if (-not $pr.Count) { [void]$spAndFazer.Children.Add((& $lin (New-CjT 'Nada para resolver agora.' 14) (New-Object Windows.Controls.StackPanel))) }
+    $e = New-CjT 'Sensores de temperatura, apps que mais usam memória e histórico da bateria' 13 '#9A9AA5'; $e.VerticalAlignment = 'Center'; $txtAndInfo.Visibility = 'Collapsed'
+    $b = New-CjBtn 'Ver detalhes' 'Ghost' $null { param($o) $ab = $txtAndInfo.Visibility -ne 'Visible'; $txtAndInfo.Visibility = $(if ($ab) { 'Visible' } else { 'Collapsed' }); $o.Content = $(if ($ab) { 'Esconder detalhes' } else { 'Ver detalhes' }) }; $b.Margin = '10,0,0,0'; [void]$spAndFazer.Children.Add((& $lin $e $b))
+}
 
 $btnAndLimpar.Add_Click({
     if (-not (Need-Device)) { return }
@@ -7756,7 +7776,7 @@ $btnAndGrandes.Add_Click({
         Start-Task 'Arquivos grandes no celular' {
             $o = A shell 'find /sdcard/ -type f -size +100M -exec du -m {} + 2>/dev/null'
             $l = @($o -split "`n" | Where-Object { $_ -match '^\s*\d+\s' } | Sort-Object { [int](($_.Trim() -split '\s+')[0]) } -Descending | Select-Object -First 25)
-            if ($l.Count) { Log ("Arquivos acima de 100 MB (MB  caminho):`n" + ($l -join "`n") + "`nApague pelo app Meus Arquivos se não precisar.") } else { Log 'Nenhum arquivo acima de 100 MB.' }
+            if ($l.Count) { Log ("Arquivos acima de 100 MB (MB  caminho):`n" + ($l -join "`n") + "`nApague pelo app Meus Arquivos se não precisar."); Send 'AndGrandes' ("Os maiores arquivos do celular:`n`n" + (@($l | Select-Object -First 10 | ForEach-Object { $c = $_.Trim() -split '\s+', 2; "$($c[0]) MB · $($c[1] -replace '^/sdcard/', '')" }) -join "`n") + "`n`nO ROdin não apaga nada daqui. Se não precisar de algum, apague pelo app Meus Arquivos.") } else { Log 'Nenhum arquivo acima de 100 MB.'; Send 'AndGrandes' 'Nenhum arquivo acima de 100 MB.' }
         }
     }
 })
@@ -7786,13 +7806,13 @@ $PkgProf = @{
     And = @{ Lv = $lvAnd; Cb = $cbAndFiltro; Busca = $txtAndBusca; Bloat = $AndBloat; Data = $null; Uso = $tAndUso }
     Tv  = @{ Lv = $lvTv;  Cb = $cbTvFiltro;  Busca = $txtTvBusca;  Bloat = $TvBloat;  Data = $null; Uso = $tTvUso }
 }
-function Get-Ser($k) { if ($k -eq 'Tv') { $Sync.TvSerial } else { $Sync.Serial } }
+function Get-Ser($k) { if ($k -eq 'Tv') { $Sync.TvSerial } elseif ($k -eq 'Rel') { $Sync.RelSerial } else { $Sync.Serial } }
 function Need-Tv {
     if (-not $Sync.Adb) { Log 'Baixe o ADB primeiro (Dispositivos Android > Celular > Baixar ADB).'; return $false }
     if (-not $Sync.TvSerial) { Log 'TV não conectada. Digite o IP e clique em Conectar.'; return $false }
     $true
 }
-function Need-For($k) { if ($k -eq 'Tv') { Need-Tv } else { Need-Device } }
+function Need-For($k) { if ($k -eq 'Tv') { Need-Tv } elseif ($k -eq 'Rel') { [bool]($Sync.Adb -and $Sync.RelSerial) } else { Need-Device } }
 
 $jobPkgs = {
     function PL($f) { @((A shell "pm list packages $f") -split "`r?`n" | Where-Object { $_ -match '^package:' } | ForEach-Object { ($_ -replace '^package:', '').Trim() }) }
@@ -7922,8 +7942,8 @@ $btnTvRestaurar.Add_Click({ Pkg-Action 'Tv' 'restaurar' })
 # Ferramentas ADB compartilhadas
 function Take-Shot($k) {
     if (-not (Need-For $k)) { return }
-    $dest = Join-Path ([Environment]::GetFolderPath('Desktop')) ("Print-{0}-{1:yyyyMMdd-HHmmss}.png" -f $(if ($k -eq 'Tv') { 'TV' } else { 'celular' }), (Get-Date))
-    Start-Task 'Print da tela' { A shell 'screencap -p /sdcard/odin_print.png' | Out-Null; A pull /sdcard/odin_print.png $Arg.P | Out-Null; A shell 'rm /sdcard/odin_print.png' | Out-Null; if (Test-Path $Arg.P) { Log "Salvo em $($Arg.P)"; Send 'ShotPronto' $Arg } else { Log 'Não foi possível tirar o print.' } } @{ P = $dest; K = $k } (Get-Ser $k)
+    $dest = Join-Path ([Environment]::GetFolderPath('Desktop')) ("Print-{0}-{1:yyyyMMdd-HHmmss}.png" -f $(if ($k -eq 'Tv') { 'TV' } elseif ($k -eq 'Rel') { 'relogio' } else { 'celular' }), (Get-Date))
+    Start-Task 'Print da tela' { A shell 'screencap -p /sdcard/odin_print.png' | Out-Null; A pull /sdcard/odin_print.png $Arg.P | Out-Null; A shell 'rm /sdcard/odin_print.png' | Out-Null; if (Test-Path $Arg.P) { Log "Salvo em $($Arg.P)"; Send 'ShotPronto' $Arg } else { Log 'Não foi possível tirar o print.' }; if ($Arg.K -eq 'Rel') { $ok = Test-Path $Arg.P; Send 'RelMsg' @{ Ok = $ok; T = $(if ($ok) { 'Print do relógio salvo na Área de Trabalho.' } else { 'Não deu para tirar o print. Acorde a tela do relógio e tente de novo.' }) } } } @{ P = $dest; K = $k } (Get-Ser $k)
 }
 function Install-Apk($k, $files) {
     if (-not (Need-For $k)) { return }
@@ -8207,11 +8227,11 @@ $jobTvDiag = {
     $S = @{ v = 100 }; $tips = New-Object System.Collections.ArrayList
     function Pen($p, $t) { $S.v -= $p; [void]$tips.Add("• $t (-$p)") }
     $props = A shell getprop
-    function GP($k) { if ($props -match ("\[" + [regex]::Escape($k) + "\]: \[(.*?)\]")) { $matches[1] } else { ("$(A shell "getprop $k")" -replace '[\r\n]', '').Trim() } }
+    function PropA($k) { if ($props -match ("\[" + [regex]::Escape($k) + "\]: \[(.*?)\]")) { $matches[1] } else { ("$(A shell "getprop $k")" -replace '[\r\n]', '').Trim() } }
     L "== TV =="
-    L ("{0} {1}   ({2})" -f (GP 'ro.product.manufacturer'), (GP 'ro.product.model'), (GP 'ro.product.device'))
-    L ("Android TV {0} (SDK {1})   Build: {2}" -f (GP 'ro.build.version.release'), (GP 'ro.build.version.sdk'), (GP 'ro.build.display.id'))
-    L ("Patch de segurança: {0}   Processador: {1}" -f (GP 'ro.build.version.security_patch'), (GP 'ro.board.platform'))
+    L ("{0} {1}   ({2})" -f (PropA 'ro.product.manufacturer'), (PropA 'ro.product.model'), (PropA 'ro.product.device'))
+    L ("Android TV {0} (SDK {1})   Build: {2}" -f (PropA 'ro.build.version.release'), (PropA 'ro.build.version.sdk'), (PropA 'ro.build.display.id'))
+    L ("Patch de segurança: {0}   Processador: {1}" -f (PropA 'ro.build.version.security_patch'), (PropA 'ro.board.platform'))
     $up = [double](((A shell 'cat /proc/uptime') -split '\s+')[0]); $ut = [TimeSpan]::FromSeconds($up)
     L ("Ligada há: {0}d {1}h {2}min" -f $ut.Days, $ut.Hours, $ut.Minutes)
     if ($ut.TotalDays -gt 7) { Pen 5 'Mais de 7 dias sem reiniciar (TVs ficam lentas assim)' }
@@ -10251,6 +10271,7 @@ function Show-Hub {
                 [void]$wp.Children.Add((New-HubBotao 'Abrir' $true { param($x) Open-HubTv $x 'Controle' } $d))
                 [void]$wp.Children.Add((New-HubBotao 'Limpar' $false { param($x) Open-HubTv $x 'Diagnóstico e limpeza' } $d))
                 [void]$wp.Children.Add((New-HubBotao 'Ver a tela' $false { param($x) Start-Espelhar $x.Serial "Tela de $($x.Nome)" } $d))
+            } elseif ($d.Tipo -eq 'relogio') { [void]$wp.Children.Add((New-HubBotao 'Abrir' $true { param($x) Go-Page 'pAndroid'; try { Set-SubAba $wpMobAbas 'Relógio' } catch {}; if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs } } $d))
             } else {
                 [void]$wp.Children.Add((New-HubBotao 'Abrir' $true { param($x) Open-HubCel $x 'Visão geral' } $d))
                 [void]$wp.Children.Add((New-HubBotao 'Backup' $false { param($x) Open-HubCel $x 'Backup' } $d))
@@ -10279,7 +10300,7 @@ function Open-HubTv($d, [string]$aba) {
     if ($alvo) { $txtTvIp.Text = ($alvo -replace ':5555$', ''); $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
     elseif ($d.Serial) { $Sync.TvSerial = $d.Serial; try { $tTvStatus.Text = "Conectada: $($d.Nome)" } catch {} }
 }
-foreach ($fu in @(@('E804', 'Multimídia do carro', 'apps, limpeza e backup'), @('E916', 'Relógio', 'Wear OS: apps e bateria'), @('E70A', 'Tablet', 'igual ao celular'), @('E7F4', 'TV Box', 'igual à TV'))) {
+foreach ($fu in @(@('E804', 'Multimídia do carro', 'apps, limpeza e backup'), @('E70A', 'Tablet', 'igual ao celular'), @('E7F4', 'TV Box', 'igual à TV'))) {
     $b = New-Object Windows.Controls.Border; $b.CornerRadius = 16; $b.BorderThickness = 1; $b.BorderBrush = Brush '#3A3A42'; $b.Padding = '14'; $b.Margin = '0,0,10,10'; $b.Opacity = 0.85
     $dp = New-Object Windows.Controls.DockPanel
     $ic = New-Object Windows.Controls.Border; $ic.Width = 40; $ic.Height = 40; $ic.CornerRadius = 12; $ic.Margin = '0,0,12,0'; $ic.Background = Brush '#2C2C32'
@@ -10295,9 +10316,9 @@ $btnHubProcurar.Add_Click({ Start-Hub })
 $btnHubAdb.Add_Click({ $btnAdbBaixar.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) })
 $btnHubConectar.Add_Click({
     $m = New-Object Windows.Controls.ContextMenu
-    foreach ($o in @(@('Celular ou tablet (cabo USB ou Wi-Fi)', 'pAndroid'), @('TV ou TV Box (pela rede)', 'pTv'))) {
-        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = $o[1]
-        $mi.Add_Click({ param($s) Go-Page $s.Tag; if ($s.Tag -eq 'pTv') { try { Set-SubAba $wpTvAbas 'Controle' } catch {} } }); [void]$m.Items.Add($mi)
+    foreach ($o in @(@('Celular ou tablet (cabo USB ou Wi-Fi)', 'pAndroid', 'Visão geral'), @('Relógio Wear OS (pelo Wi-Fi)', 'pAndroid', 'Relógio'), @('TV ou TV Box (pela rede)', 'pTv', 'Controle'))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = $o
+        $mi.Add_Click({ param($s) Go-Page $s.Tag[1]; try { Set-SubAba $(if ($s.Tag[1] -eq 'pTv') { $wpTvAbas } else { $wpMobAbas }) $s.Tag[2] } catch {} }); [void]$m.Items.Add($mi)
     }
     $m.PlacementTarget = $btnHubConectar; $m.Placement = 'Bottom'; $m.IsOpen = $true
 })
@@ -12289,9 +12310,10 @@ $jobCelSalvo = {
              elseif ($r -and $r.O -match '(?i)authenticat|unauthorized') { "$($Arg.Nome) não reconhece mais este PC. Faça o Passo 1 (parear) de novo." }
              else { "Não achei o $($Arg.Nome) na rede. No celular, ligue Opções do desenvolvedor › Depuração por Wi-Fi e confira se ele está no mesmo Wi-Fi do PC." }
     } catch { $m = "Não conectou: $($_.Exception.Message)" }
-    Send 'CelConn' @{ Ok = $ok; T = $m; Alvo = $alvo; Auto = $Arg.Auto }
+    Send 'CelConn' @{ Ok = $ok; T = $m; Alvo = $alvo; Auto = $Arg.Auto; Rel = $Arg.Rel }
 }
 $Handlers['CelConn'] = { param($v)
+    if ($v.Rel) { Receive-RelSalvo $v; return }
     $script:CelOcupado = ''; if ($v.Ok) { $Sync.Serial = $v.Alvo; Start-Task 'Procurar celulares' $jobDevs }
     if ($v.Auto -and -not $v.Ok) { Log "Conectar sozinho: $($v.T)"; Show-CelSalvos; return }
     $tMobSalvosRes.Text = $v.T; $tMobSalvosRes.Foreground = $(if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }); $tMobSalvosRes.Visibility = 'Visible'; Show-CelSalvos
@@ -13004,6 +13026,7 @@ if ($script:Cfg.TvIp) { $txtTvIp.Text = $script:Cfg.TvIp }
 Show-TvUsadas; Show-CelSalvos
 . (Join-Path $OdinDir 'modulos\AvisoAtualizacao.ps1')
 . (Join-Path $OdinDir 'modulos\Analise.ps1')
+. (Join-Path $OdinDir 'modulos\Relogio.ps1')
 Add-Montar 'atualizacao' { if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false } }
 
 # ================================================================= Resultados das tarefas
@@ -13026,10 +13049,9 @@ $HandlersBase = @{
     'Pontos'      = { param($v) $lvPontos.ItemsSource = @($v) }
     'ReloadProgs' = { param($v) Load-Progs }
     'AdbPath'     = { param($v) Set-AdbStatus; if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs; if ($pDispositivos.Visibility -eq 'Visible') { Start-Hub } } }
-    'AdbDevs'     = { param($v) Show-MobDevs @($v.Devs) ([int]$v.Tvs) }
-    'AndInfoOld'  = { param($v) $txtAndInfo.Text = $v.Text; $tAndScore.Text = $v.Score; $tAndScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
+    'AdbDevs'     = { param($v) Show-MobDevs @($v.Devs) ([int]$v.Tvs); Set-RelDevs $v.Rels }
     'AndInfo'     = { param($v)
-        $tAndScore.Text = $v.Score; $tAndScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' }
+        Show-AndDiag $v
         $txt = $v.Text
         try {
             $b = $v.Bat; $f = Join-Path $DataDir ("bateria-{0}.json" -f ($b.Serial -replace '[^\w\-]', '_'))

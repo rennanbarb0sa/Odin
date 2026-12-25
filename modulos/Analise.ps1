@@ -73,6 +73,18 @@ function Get-AnAcoes($It) {
 }
 # só comandos conhecidos voltam do Desfazer
 function Test-AnVolta([string]$C) { $C -match '^(settings put (system|global) [a-z_]+ [\w.,:-]+|settings delete (system|global) [a-z_]+|settings put secure (refresh_rate_mode|doze_always_on) \d|cmd appops set --user 0 [\w.]+ RUN_ANY_IN_BACKGROUND allow|pm enable --user 0 [\w.]+)$' }
+# diagnóstico do celular: cada linha com o valor, a etiqueta e quantos pontos tira da nota (P). $Cap = carga máxima estimada em mAh
+function Get-MobDiag($D, $Cap, [string]$Ciclos, [datetime]$Agora) {
+    $l = New-Object Collections.ArrayList; $pb = [Globalization.CultureInfo]::GetCultureInfo('pt-BR'); $ad = { param($n, $v, $s, $c, $p, $tx, $ac, $bt) [void]$l.Add(@{ N = $n; V = $v; S = $s; C = $c; P = [int]$p; Tx = $tx; Ac = $ac; Bt = $bt }) }
+    $pt = [datetime]::MinValue; if ([datetime]::TryParseExact("$($D.Patch)", 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$pt)) { $di = ($Agora - $pt).TotalDays; $me = [int][math]::Floor($di / 30); if ($di -gt 180) { & $ad 'Atualização de segurança' $pt.ToString("MMMM 'de' yyyy", $pb) 'atrasada' 'aviso' 10 "A última atualização de segurança tem $me meses. Veja se há uma nova." 'patch' 'Procurar atualização' } else { & $ad 'Atualização de segurança' $pt.ToString("MMMM 'de' yyyy", $pb) $(if ($di -le 120) { 'em dia' } else { "há $me meses" }) $(if ($di -le 120) { 'ok' } else { 'info' }) 0 } } else { & $ad 'Atualização de segurança' 'não informada' 'sem dado' 'neutro' 0 }
+    if ($null -ne $D.Dias) { $n = [int][math]::Floor($D.Dias); $v = if ($n -lt 1) { 'menos de 1 dia' } elseif ($n -eq 1) { '1 dia' } else { "$n dias" }; if ($D.Dias -gt 7) { & $ad 'Ligado sem reiniciar' $v 'reinicie' 'aviso' 5 "Reiniciar o celular: $v ligado direto." 'reini' 'Reiniciar' } else { & $ad 'Ligado sem reiniciar' $v 'normal' 'ok' 0 } }
+    if ($null -ne $D.Nivel) { $v = "$([int]$D.Nivel)%$(if ($D.Temp) { ", $([int][math]::Round($D.Temp)) °C" })"; if ($D.SaudeTx -and $D.SaudeTx -notin 'boa', 'fria') { & $ad 'Bateria' $v $D.SaudeTx 'aviso' 25 "O Android informa a bateria como $($D.SaudeTx). Procure uma assistência." } elseif ($D.Temp -ge 42) { & $ad 'Bateria' $v 'quente' 'aviso' 10 'A bateria está quente. Tire da carga e feche o que estiver usando muito.' } else { & $ad 'Bateria' $v 'normal' 'ok' 0 } }
+    if ($D.SaudePct) { if ($D.SaudePct -lt 75) { & $ad 'Saúde da bateria' "$($D.SaudePct)%" 'gasta' 'aviso' 15 'A bateria já perdeu mais de um quarto da carga. Trocar resolve.' } else { & $ad 'Saúde da bateria' "$($D.SaudePct)%" $(if ($D.SaudePct -ge 85) { 'boa' } else { 'começando a gastar' }) $(if ($D.SaudePct -ge 85) { 'ok' } else { 'info' }) 0 } }
+    if ($Cap) { & $ad 'Carga máxima estimada' "$(([double]$Cap).ToString('N0', $pb)) mAh" $(if ("$Ciclos" -match '^\d+$') { "$Ciclos cargas" } else { 'estimativa' }) 'info' 0 }
+    if ($D.Tot) { $pf = 100 * $D.Livre / $D.Tot; $v = "$(Format-AnTam $D.Livre) de $(Format-AnTam $D.Tot)"; if ($pf -lt 20) { & $ad 'Espaço livre' $v "$([int]$pf)%" 'aviso' $(if ($pf -lt 10) { 20 } else { 8 }) $(if ($pf -lt 10) { 'Quase sem espaço: menos de 10% livre. Isso deixa o celular lento.' } else { 'Pouco espaço livre: menos de 20%.' }) 'grandes' 'Achar arquivos grandes' } else { & $ad 'Espaço livre' $v "$([int]$pf)%" 'ok' 0 } }
+    if ($D.MemT) { $v = "$(Format-AnTam $D.MemA) de $(Format-AnTam $D.MemT)"; if ($D.MemA / $D.MemT -lt 0.12) { & $ad 'Memória livre' $v 'cheia' 'aviso' 5 'A memória está quase toda em uso. Alivia na hora, mas os apps voltam aos poucos.' 'mem' 'Fechar apps' } else { & $ad 'Memória livre' $v 'normal' 'ok' 0 } }
+    $t = 0; foreach ($x in $l) { $t += $x.P }; @{ Score = [math]::Max(0, 100 - $t); Itens = @($l) }
+}
 # >>> analise-fim
 
 $jobAnalise = {

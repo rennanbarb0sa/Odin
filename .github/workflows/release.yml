@@ -173,6 +173,11 @@ jobs:
         shell: powershell
         run: .\testes\mapas.ps1
 
+      - name: Conferir o relogio e o diagnostico do celular
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\relogio.ps1
+
       - name: Conferir a analise do celular e da TV com um adb de mentira
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
