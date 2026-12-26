@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.2.52 (26/12/2026)
+
+- Loadouts: vantagens e equipamento em português, com os nomes do jogo
+- Loadouts: partes da arma com os nomes oficiais (Bocal, Protetor, Ação de Gatilho)
+
 ## 1.2.51 (26/12/2026)
 
 - MW4: Geração de Quadros agora tem as quatro escolhas do jogo: Desligado, NVIDIA DLSS, AMD FSR e Intel XeSS Frame Generation

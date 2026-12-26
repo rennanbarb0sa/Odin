@@ -4,12 +4,12 @@
 
 # >>> loadouts
 $script:LdClasses = @{ AR = 'Fuzil'; SMG = 'Submetralhadora'; SR = 'Sniper'; LMG = 'Metralhadora leve'; MR = 'Fuzil de precisão'; BR = 'Fuzil de batalha'; SG = 'Escopeta'; Pistols = 'Pistola' }
-$script:LdPartes = @{ Muzzle = 'Boca'; Barrel = 'Cano'; Underbarrel = 'Acoplamento'; Magazine = 'Carregador'; 'Rear Grip' = 'Cabo'; Stock = 'Coronha'; Laser = 'Laser'; Optic = 'Lente'; Ammunition = 'Munição'; Apex = 'Apex'; Bolt = 'Ferrolho'; Comb = 'Apoio de rosto'; 'Trigger Action' = 'Gatilho' }
+$script:LdPartes = @{ Muzzle = 'Bocal'; Barrel = 'Cano'; Underbarrel = 'Acoplamento'; Magazine = 'Carregador'; 'Rear Grip' = 'Cabo'; Stock = 'Coronha'; Laser = 'Laser'; Optic = 'Lente'; Ammunition = 'Munição'; Apex = 'Apex'; Bolt = 'Ferrolho'; Comb = 'Protetor'; 'Trigger Action' = 'Ação de Gatilho' }
 # Nome do acessório em português, como nos Call of Duty anteriores (1.2.51). Marca e modelo não mudam; tipo que não está aqui fica em inglês
 $script:LdMuni = @(@('Overpressured', 'pressurizada'), @('High Velocity', 'alta velocidade'), @('High Grain', 'alta granularidade'), @('Low Grain', 'baixa granularidade'), @('Armor Piercing', 'perfurante'), @('Hollow Point', 'ponta oca'), @('Frangible', 'frangível'), @('Incendiary', 'incendiária'), @('Subsonic', 'subsônica'))
 $script:LdRegras = @{
     Stock = @(@('^No Stock$', 'Sem coronha'), @('^Wire Stock$', 'Coronha de arame'), @('^(.+) Fixed Stock$', 'Coronha fixa $1'), @('^(.+) Retractable Stock$', 'Coronha retrátil $1'), @('^(.+) Stock$', 'Coronha $1'))
-    Grip = @(@('^(.+) Tac Grip$', 'Empunhadura tática $1'), @('^(.+) Grip$', 'Empunhadura $1')); Barrel = @(, @('^(.+) Barrel$', 'Cano $1')); Laser = @(, @('^(.+) Laser$', 'Laser $1')); Comb = @(, @('^(.+) Comb$', 'Apoio de rosto $1'))
+    Grip = @(@('^(.+) Tac Grip$', 'Empunhadura tática $1'), @('^(.+) Grip$', 'Empunhadura $1')); Barrel = @(, @('^(.+) Barrel$', 'Cano $1')); Laser = @(, @('^(.+) Laser$', 'Laser $1')); Comb = @(, @('^(.+) Comb$', 'Protetor $1'))
     Bolt = @(@('^(.+) Light Bolt$', 'Ferrolho leve $1'), @('^(.+) Quick Bolt$', 'Ferrolho rápido $1'), @('^(.+?)-? Bolt$', 'Ferrolho $1'))
 }
 function Get-LdPt([string]$Parte, [string]$Nome) {
@@ -20,6 +20,11 @@ function Get-LdPt([string]$Parte, [string]$Nome) {
     }
     $k = if ($Parte -in 'Underbarrel', 'Rear Grip') { 'Grip' } else { $Parte }; foreach ($r in @($script:LdRegras[$k] | Where-Object { $_ })) { if ($Nome -cmatch $r[0]) { return ($Nome -creplace $r[0], $r[1]) } }; $Nome
 }
+# Vantagens e equipamento em português (1.2.52). Multiplayer: escrito como no jogo, passado pelo Rennan; Warzone e equipamento: site oficial do Call of Duty
+$script:LdVt = @{ 'Quick Fix' = 'Regeneração Rápida'; 'Overkill' = 'Massacre'; 'High Alert' = 'Alerta Vermelho'; 'Ghost' = 'Fantasma'; 'Resupply' = 'Reabastecimento'; 'Kill Chain' = 'Cadeia de Baixas'; 'Hardline' = 'Tenaz'; 'Blood Rush' = 'Adrenalina'; 'Bomb Squad' = 'Esquadrão Antibomba'; 'Fast Hands' = 'Mãos Rápidas'; 'Ninja' = 'Ninja'; 'Birdseye' = 'Visão de Águia'; 'Lethal Reach' = 'Alcance Letal'; 'Combat Grid' = 'Visão Tática'; 'Battle Hardened' = 'Combatente Experiente'; 'Scavenger' = 'Oportunista'; 'Tracker' = 'Rastreador'; 'Cold-Blooded' = 'Sangue-Frio'
+    'Field Medic' = 'Médico de Campo'; 'Hunter' = 'Caçador'; 'Stocked' = 'Maquinado'; 'Incognito' = 'Incógnito'; 'Surveyor' = 'Examinador'; 'Mountaineer' = 'Alpinista'; 'Adaptive' = 'Adaptativo'; 'Drill Instructor' = 'Instrutor de Treinamento'; 'Deft Hands' = 'Mãos Hábeis'; 'Berserker' = 'Destruidor'; 'Survivor' = 'Sobrevivente'; 'Tempered' = 'Impenetrável'; 'Wingman' = 'Parceiro'; 'Athleticism' = 'Atletismo'; 'Phantom' = 'Fantasma'; 'Fieldcraft' = 'Trabalho de Campo'
+    'Semtex' = 'Granada Adesiva'; 'Sticky Grenade' = 'Granada Adesiva'; 'Frag Grenade' = 'Granada de Fragmentação'; 'Drill Charge' = 'Bomba Antibunker'; 'Proximity Mine' = 'Mina de Proximidade'; 'Zip Gun' = 'Arma Descartável'; 'Trip Wire' = 'Armadilha Explosiva'; 'Thermite' = 'Termita'; 'Molotov Cocktail' = 'Coquetel Molotov'; 'Throwing Knife' = 'Faca de Arremesso'; 'Flash Grenade' = 'Granada de Luz'; 'Smoke Grenade' = 'Granada de Fumaça'; 'Snapshot Grenade' = 'Granada de Detecção'; 'Concussion Grenade' = 'Granada de Concussão'; 'Heartbeat Sensor' = 'Sensor de Pulsação'; 'Shock Stick' = 'Bastão de Choque'; 'Decoy Grenade' = 'Granada de Distração'; 'Stim' = 'Estimulante'; 'Screamer Mine' = 'Mina Sonora' }
+function Get-LdVt($V) { $x = Get-LdTx $V 30; if ($x -and $script:LdVt[$x]) { $script:LdVt[$x] } else { $x } }
 # texto que veio da internet: uma linha, sem controle, com tamanho limitado
 function Get-LdTx($V, [int]$Max = 60) { $x = ("$V" -replace '[\x00-\x1f\x7f]', ' ').Trim(); if ($x.Length -gt $Max) { $x.Substring(0, $Max) } else { $x } }
 function Get-LdCod($V) { $x = "$V".Trim().ToUpper(); if ($x -match '^[A-Z0-9]{2,6}(-[A-Z0-9]{1,8}){1,5}$') { $x } else { '' } }
@@ -48,7 +53,7 @@ function ConvertTo-LdClasses([string]$Json) { try { $o = $Json | ConvertFrom-Jso
 function Get-LdClasse($Classes, $Meus, [string]$Modo, $W) {
     $t = Get-LdTipo $W; $c = $null; if ($Classes) { $c = $Classes.$Modo.armas.($W.S); if (-not $c) { $c = $Classes.$Modo.$t } }; $m = if ($Meus) { $Meus["$Modo|$($W.S)"] }
     $r = @{ P = @('', '', ''); L = ''; T = ''; Cod = "$($W.Cod)"; Meu = $false; MeuCod = $false; Tipo = $t }; $x = if ($m -and $m.Tem) { $r.Meu = $true; $m } else { $c }
-    if ($x) { $r.P = @(0..2 | ForEach-Object { Get-LdTx @($x.P)[$_] 30 }); $r.L = Get-LdTx $x.L 30; $r.T = Get-LdTx $x.T 30 }; if ($m -and $m.Cod) { $r.Cod = "$($m.Cod)"; $r.MeuCod = $true }; $r
+    if ($x) { $r.P = @(0..2 | ForEach-Object { Get-LdVt @($x.P)[$_] }); $r.L = Get-LdVt $x.L; $r.T = Get-LdVt $x.T }; if ($m -and $m.Cod) { $r.Cod = "$($m.Cod)"; $r.MeuCod = $true }; $r
 }
 function Get-LdPar($Lista, $W) { $q = if ((Get-LdTipo $W) -eq 'perto') { 'longe' } else { 'perto' }; @(@($Lista.L) | Where-Object { $_ -and $_.S -ne $W.S -and (Get-LdTipo $_) -eq $q })[0] }
 # de seis em seis horas; nunca duas vezes na mesma hora
