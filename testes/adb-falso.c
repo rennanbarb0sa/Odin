@@ -14,13 +14,28 @@ int main(int c, char **v) {
     /* sem aparelho escolhido: procurar, parear e conectar. O relogio (RELOGIO) so aparece depois de conectado */
 #define RELOGIO "192.168.16.20:41000"
     if (!*ser) {
-        if (TEM("devices")) { printf("List of devices attached\nCEL1 device product:e3q model:SM_S928B transport_id:1\n"); if (*pega("relcon", "")) printf(RELOGIO " device product:x model:SM_L705F transport_id:2\n"); }
+        if (TEM("devices")) { printf("List of devices attached\n"); if (!*pega("celcai", "")) printf("CEL1 device product:e3q model:SM_S928B transport_id:1\n"); if (*pega("celcon", "")) printf("192.168.16.30:5000 device product:e3q model:SM_S928B transport_id:3\n"); if (*pega("tvcon", "")) printf("192.168.16.40:5555 device product:t model:TV transport_id:4\n"); if (*pega("relcon", "")) printf(RELOGIO " device product:x model:SM_L705F transport_id:2\n"); }
         else if (!strncmp(s, "pair ", 5)) { if (strstr(s, "123456")) { poe("par", "1"); puts("Successfully paired to 192.168.16.20:37001 [guid=adb-SNREL-x]"); } else puts("Failed: Wrong password or connection was dropped."); }
         else if (TEM("mdns services")) { puts("List of discovered mdns services"); if (*pega("par", "")) puts("adb-SNREL-abc\t_adb-tls-connect._tcp\t" RELOGIO); }
+        else if (!strncmp(s, "connect 192.168.16.30", 21) && !*pega("celoff", "")) { poe("celcon", "1"); puts("connected to 192.168.16.30:5000"); }
+        else if (!strncmp(s, "connect 192.168.16.40", 21)) { poe("tvcon", "1"); puts("connected to 192.168.16.40:5555"); }
         else if (!strncmp(s, "connect ", 8)) { if (strstr(s, RELOGIO) && *pega("par", "")) { poe("relcon", "1"); puts("connected to " RELOGIO); } else printf("failed to connect to '%s'\n", s + 8); }
         else if (!strncmp(s, "disconnect ", 11)) { poe("relcon", ""); puts("disconnected"); }
         return 0;
     }
+    /* instalar APK: o nome do arquivo escolhe a resposta; "caiu" derruba o aparelho no meio */
+    if ((!strcmp(ser, "CEL1") && *pega("celcai", "")) || (!strncmp(ser, "192.168.16.20", 13) && !*pega("relcon", ""))) { fprintf(stderr, "adb: device '%s' not found\n", ser); return 1; }
+    if (!strcmp(s, "get-state")) { puts("device"); return 0; }
+    if (TEM("versionName")) { char k[200] = "v_", *d = strstr(s, "package "); if (d) sscanf(d, "package %150s", k + 2); if (*pega(k, "")) printf("    versionName=%s\n", pega(k, "")); return 0; }
+    if (TEM("monkey -p")) { puts(TEM("semtela") || (tv && !TEM("LEANBACK")) ? "** No activities found to run, monkey aborted." : "Events injected: 1"); return 0; }
+    if (!strncmp(s, "install -r", 10)) {
+        if (TEM("caiu") && !*pega("jacaiu", "")) { poe("jacaiu", "1"); poe("celcai", "1"); poe("relcon", ""); fprintf(stderr, "adb: failed to get feature set: device offline\n"); return 1; }
+        if (TEM("assina") && !*pega("removido", "")) printf("Performing Streamed Install\nadb: failed to install %s: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.teste.assina signatures do not match newer version; ignoring!]\n", s);
+        else if (TEM("espaco")) puts("Performing Streamed Install\nadb: failed to install x.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"); else if (TEM("sdk") || TEM("ruim")) puts("Failure [INSTALL_FAILED_OLDER_SDK: Requires newer sdk version #40 (current version is #36)]");
+        else { poe(TEM("assina") ? "v_com.teste.assina" : TEM("outro") ? "v_com.teste.outro" : "v_com.teste.app", "1.4"); puts("Performing Streamed Install\nSuccess"); }
+        return 0;
+    }
+    if (TEM("pm uninstall com.teste.assina")) { poe("removido", "1"); puts("Success"); return 0; }
     if (!strncmp(ser, "192.168.16.20", 13)) {
         if (!*pega("relcon", "")) { fprintf(stderr, "adb: device '%s' not found\n", ser); return 1; }
         if (TEM("characteristics")) puts("nosdcard,watch"); else if (TEM("ro.serialno")) puts("SNREL"); else if (TEM("ro.product.model")) puts("SM-L705F"); else if (TEM("marketname") || TEM("marketing_name")) puts(""); else if (TEM("version.release")) puts("16"); else if (TEM("security_patch")) puts("2026-11-01"); else if (TEM("list features")) puts("feature:android.hardware.type.watch");
@@ -33,7 +48,7 @@ int main(int c, char **v) {
         else if (!strncmp(s, "pull ", 5)) { FILE *f = fopen(strstr(s, ".png ") + 5, "wb"); if (f) { fputs("png", f); fclose(f); } } else if (!strcmp(s, "reboot")) poe("relcon", "");
         return 0;
     }
-    if (!strcmp(q, "getprop")) { int ve = *pega("velho", ""); printf("[ro.product.manufacturer]: [%s]\n[ro.product.model]: [%s]\n[ro.build.version.release]: [%s]\n[ro.build.version.sdk]: [36]\n[ro.build.display.id]: [BP2A.1]\n[ro.soc.model]: [SM8650]\n[ro.build.version.security_patch]: [%s]\n", tv ? "Toshiba" : "samsung", tv ? "65M550" : "SM-S928B", tv ? "11" : "17", tv ? "2022-05-01" : ve ? "2026-03-01" : "2026-12-01"); return 0; }
+    if (!strcmp(q, "getprop")) { int ve = *pega("velho", ""); printf("[ro.product.manufacturer]: [%s]\n[ro.product.model]: [%s]\n[ro.build.version.release]: [%s]\n[ro.build.version.sdk]: [36]\n[ro.build.display.id]: [BP2A.1]\n[ro.soc.model]: [SM8650]\n[ro.build.version.security_patch]: [%s]\n", tv ? "Toshiba" : "samsung", tv ? "65M550" : "SM-S928B", tv ? "11" : "17", tv ? "2022-05-01" : pega("patch", ve ? "2026-03-01" : "2026-12-01")); return 0; }
     if (TEM("cycle_count")) { puts("312"); return 0; } if (TEM("+100M")) { puts("5120\t/sdcard/Movies/viagem longa.mp4\n230\t/sdcard/Download/jogo.apk"); return 0; } if (TEM("device_name")) { puts("Galaxy S24 Ultra"); return 0; }
     const char *cena = pega("cena", "1");
     if (TEM("rodin_bs.txt")) {

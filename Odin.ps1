@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.47'
+$OdinVersion = '1.2.48'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -2580,6 +2580,8 @@ $xamlText = @'
               </Grid>
             </Border>
             <WrapPanel x:Name="wpMobAbas" Margin="0,0,0,12"/>
+            <StackPanel x:Name="spApkMob"/>
+            <StackPanel x:Name="spApkRel" Visibility="Collapsed"/>
             <UniformGrid x:Name="ugMobVisao" Columns="4" Margin="0,0,0,0"/>
             <StackPanel x:Name="spAnMob"/>
             <StackPanel x:Name="spRelogio" Visibility="Collapsed"/>
@@ -3536,6 +3538,7 @@ $xamlText = @'
               </Grid>
             </Border>
             <WrapPanel x:Name="wpTvAbas" Margin="0,0,0,12"/>
+            <StackPanel x:Name="spApkTv"/>
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel>
@@ -4605,7 +4608,7 @@ function Set-SubAba($wp, [string]$nome) {
     foreach ($b in $wp.Children) { if ($b.Tag.N -eq $nome) { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $b.Style = $win.FindResource('Ghost') } }
     if ($info.Chave) { $script:Cfg["Aba$($info.Chave)"] = $nome }
     # na aba Relógio, os cartões do celular saem da tela
-    if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $ugMobVisao, $gdMobBase, $bdMobRodape) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) } }
+    if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $ugMobVisao, $gdMobBase, $bdMobRodape, $spApkMob) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) }; $spApkRel.Visibility = $(if ($nome -eq 'Relógio') { 'Visible' } else { 'Collapsed' }) }
 }
 function Get-CopTarefa { "Odin - Backup semanal" }
 function Update-CopAuto {
@@ -7148,7 +7151,7 @@ function Show-MobDevs($devs, [int]$tvs) {
     $script:MobTvs = $tvs
     if (-not $script:MobDevs.Count) { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Nenhum celular. Pelo cabo: ligue a Depuração USB e escolha "Transferência de arquivos". Sem cabo: use os passos abaixo.'; $t.Foreground = Brush '#9A9AA5'; $t.TextWrapping = 'Wrap'; [void]$spMobDevs.Children.Add($t); $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
     $tMobDevsNota.Text = if ($tvs) { 'A TV conectada não aparece aqui: ela fica em Dispositivos Android > TV.' } else { '' }
-    if ($alvo) { $ix = [array]::IndexOf(@($script:MobDevs), $alvo); if ($cbDev.SelectedIndex -ne $ix) { $cbDev.SelectedIndex = $ix } } elseif ($script:MobDevs.Count) { $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
+    if ($alvo) { $ix = [array]::IndexOf(@($script:MobDevs), $alvo); if ($cbDev.SelectedIndex -ne $ix) { $cbDev.SelectedIndex = $ix } } else { $Sync.Serial = $null; $ugMobVisao.Children.Clear() }   # sem celular na lista, não deixa um endereço antigo valendo
     $script:MobAlvo = $alvo; if (-not $alvo) { $script:MobVisaoUlt = $null }
     try { Save-CelSalvos $script:MobDevs; Show-CelSalvos } catch { Log "Celulares salvos: $($_.Exception.Message)" }
     try { Update-MobDevCard } catch {}
@@ -7944,12 +7947,6 @@ function Take-Shot($k) {
     if (-not (Need-For $k)) { return }
     $dest = Join-Path ([Environment]::GetFolderPath('Desktop')) ("Print-{0}-{1:yyyyMMdd-HHmmss}.png" -f $(if ($k -eq 'Tv') { 'TV' } elseif ($k -eq 'Rel') { 'relogio' } else { 'celular' }), (Get-Date))
     Start-Task 'Print da tela' { A shell 'screencap -p /sdcard/odin_print.png' | Out-Null; A pull /sdcard/odin_print.png $Arg.P | Out-Null; A shell 'rm /sdcard/odin_print.png' | Out-Null; if (Test-Path $Arg.P) { Log "Salvo em $($Arg.P)"; Send 'ShotPronto' $Arg } else { Log 'Não foi possível tirar o print.' }; if ($Arg.K -eq 'Rel') { $ok = Test-Path $Arg.P; Send 'RelMsg' @{ Ok = $ok; T = $(if ($ok) { 'Print do relógio salvo na Área de Trabalho.' } else { 'Não deu para tirar o print. Acorde a tela do relógio e tente de novo.' }) } } } @{ P = $dest; K = $k } (Get-Ser $k)
-}
-function Install-Apk($k, $files) {
-    if (-not (Need-For $k)) { return }
-    $files = @($files | Where-Object { $_ -like '*.apk' })
-    if (-not $files.Count) { Log 'Nenhum arquivo .apk.'; return }
-    Start-Task 'Instalar APK' { foreach ($f in $Arg) { Log ("  {0}: {1}" -f (Split-Path $f -Leaf), ((A install -r --user 0 $f) -replace '\s+', ' ').Trim()) } } $files (Get-Ser $k)
 }
 function Pick-Apk {
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Aplicativos Android (*.apk)|*.apk'; $d.Multiselect = $true
@@ -9293,7 +9290,7 @@ function Check-Drop {
     $outros = @($f | Where-Object { $_ -notlike '*.apk' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
     if ($Nav.SelectedItem.Tag -eq 'pAndroid' -and $outros.Count) { Mf-Push $outros }
     if (-not $apks.Count) { if ($Nav.SelectedItem.Tag -ne 'pAndroid') { Log 'Arraste arquivos .apk com a página Celular ou TV aberta (no Celular, outros arquivos vão para o celular).' }; return }
-    switch ($Nav.SelectedItem.Tag) { 'pTv' { Install-Apk 'Tv' $apks } default { Install-Apk 'And' $apks } }
+    switch ($Nav.SelectedItem.Tag) { 'pTv' { Install-Apk 'Tv' $apks } 'pAndroid' { Install-Apk $(if ($spRelogio.Visibility -eq 'Visible') { 'Rel' } else { 'And' }) $apks } default { Go-Page 'pAndroid'; try { Set-SubAba $wpMobAbas 'Visão geral' } catch {}; Install-Apk 'And' $apks } }
 }
 
 # Sparklines do Painel
@@ -12314,7 +12311,7 @@ $jobCelSalvo = {
 }
 $Handlers['CelConn'] = { param($v)
     if ($v.Rel) { Receive-RelSalvo $v; return }
-    $script:CelOcupado = ''; if ($v.Ok) { $Sync.Serial = $v.Alvo; Start-Task 'Procurar celulares' $jobDevs }
+    $script:CelOcupado = ''; if ($v.Ok) { $Sync.Serial = $v.Alvo; Start-Task 'Procurar celulares' $jobDevs }; Resume-Apk 'And' ([bool]$v.Ok) $v.T
     if ($v.Auto -and -not $v.Ok) { Log "Conectar sozinho: $($v.T)"; Show-CelSalvos; return }
     $tMobSalvosRes.Text = $v.T; $tMobSalvosRes.Foreground = $(if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }); $tMobSalvosRes.Visibility = 'Visible'; Show-CelSalvos
 }
@@ -13027,6 +13024,7 @@ Show-TvUsadas; Show-CelSalvos
 . (Join-Path $OdinDir 'modulos\AvisoAtualizacao.ps1')
 . (Join-Path $OdinDir 'modulos\Analise.ps1')
 . (Join-Path $OdinDir 'modulos\Relogio.ps1')
+. (Join-Path $OdinDir 'modulos\Apk.ps1')
 Add-Montar 'atualizacao' { if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false } }
 
 # ================================================================= Resultados das tarefas
@@ -13049,7 +13047,7 @@ $HandlersBase = @{
     'Pontos'      = { param($v) $lvPontos.ItemsSource = @($v) }
     'ReloadProgs' = { param($v) Load-Progs }
     'AdbPath'     = { param($v) Set-AdbStatus; if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs; if ($pDispositivos.Visibility -eq 'Visible') { Start-Hub } } }
-    'AdbDevs'     = { param($v) Show-MobDevs @($v.Devs) ([int]$v.Tvs); Set-RelDevs $v.Rels }
+    'AdbDevs'     = { param($v) Show-MobDevs @($v.Devs) ([int]$v.Tvs); Set-RelDevs $v.Rels; Resume-ApkCel; Resume-ApkRel }
     'AndInfo'     = { param($v)
         Show-AndDiag $v
         $txt = $v.Text
@@ -13066,7 +13064,7 @@ $HandlersBase = @{
         $txtAndInfo.Text = $txt }
     'Pkgs'        = { param($v) $PkgProf[$v.K].Data = $v.D; Filter-Pkgs $v.K; if ($v.K -eq 'Tv') { Show-TvLoja }; Log ("{0} apps no total, {1} instalados pelo usuário." -f @($v.D.All).Count, @($v.D.User).Count) }
     'RefreshPkgs' = { param($v) Load-Pkgs $v }
-    'TvConn'      = { param($v) $script:TvOcupada = ''; $Sync.TvSerial = $v.Serial; if (-not $v.Serial) { Show-TvUsadas }; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
+    'TvConn'      = { param($v) $script:TvOcupada = ''; $Sync.TvSerial = $v.Serial; Resume-Apk 'Tv' ([bool]$v.Serial) $v.Msg; if (-not $v.Serial) { Show-TvUsadas }; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
         $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)" } } else { $null }; try { Update-TvDevCard } catch {} }
     'TvInfo'      = { param($v) $txtTvInfo.Text = $v.Text; $tTvScore.Text = $v.Score; $tTvScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
     'Update'      = { param($v)

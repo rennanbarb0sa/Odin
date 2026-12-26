@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.48 (26/12/2026)
+
+- Instalar APK: o resultado aparece na tela. Mostra o que está instalando, o que foi instalado ou atualizado com a versão, e um botão para abrir o app no aparelho
+- Instalar APK: se o celular, a TV ou o relógio desconectou, o ROdin avisa na hora, guarda os arquivos escolhidos e continua com "Reconectar e instalar"
+- Instalar APK: quando não instala, o motivo aparece em português. Se for outra assinatura, dá para remover o app atual e instalar, com confirmação
+- Instalar APK: arrastar um arquivo com a aba Relógio aberta instala no relógio
+- Celular: um endereço antigo não fica mais valendo depois que o celular desconecta
+
 ## 1.2.47 (25/12/2026)
 
 - Relógio: aba nova em Celular para relógios Wear OS, pelo Wi-Fi. Mostra bateria, temperatura, espaço e memória, lista e remove os apps que você instalou, tira print, instala APK e reinicia
