@@ -1,0 +1,73 @@
+{
+ "Rev": "2026-12-26",
+ "mp": {
+  "longe": {
+   "P": [
+    "Ghost",
+    "Blood Rush",
+    "Cold-Blooded"
+   ],
+   "L": "Semtex",
+   "T": "Stim"
+  },
+  "perto": {
+   "P": [
+    "Quick Fix",
+    "Blood Rush",
+    "Cold-Blooded"
+   ],
+   "L": "Semtex",
+   "T": "Flash Grenade"
+  },
+  "sniper": {
+   "P": [
+    "Ghost",
+    "Ninja",
+    "Battle Hardened"
+   ],
+   "L": "Frag Grenade",
+   "T": "Concussion Grenade"
+  },
+  "armas": {
+   "jak-12": {
+    "P": [
+     "Quick Fix",
+     "Ninja",
+     "Battle Hardened"
+    ],
+    "L": "Semtex",
+    "T": "Flash Grenade"
+   }
+  }
+ },
+ "wz": {
+  "longe": {
+   "P": [
+    "Surveyor",
+    "Deft Hands",
+    "Tempered"
+   ],
+   "L": "Semtex",
+   "T": "Stim"
+  },
+  "perto": {
+   "P": [
+    "Hunter",
+    "Adaptive",
+    "Quick Fix"
+   ],
+   "L": "Semtex",
+   "T": "Stim"
+  },
+  "sniper": {
+   "P": [
+    "Incognito",
+    "Drill Instructor",
+    "Tempered"
+   ],
+   "L": "Claymore",
+   "T": "Smoke Grenade"
+  },
+  "armas": {}
+ }
+}

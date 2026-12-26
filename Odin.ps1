@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.49'
+$OdinVersion = '1.2.50'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -1920,6 +1920,7 @@ $xamlText = @'
                 <TextBlock/>
               </DockPanel>
             </StackPanel>
+            <StackPanel x:Name="spOtzLoad" Visibility="Collapsed"/>
             <StackPanel x:Name="spOtzJogos" Visibility="Collapsed">
               <Border x:Name="bdJogoAtivoJ" Visibility="Collapsed" Style="{StaticResource Card}" Background="#146CCB5F" BorderBrush="#596CCB5F" BorderThickness="1"/>
               <StackPanel x:Name="spCjLista">
@@ -4716,6 +4717,7 @@ $btnUsbFechar.Add_Click({ $bdUsb.Visibility = 'Collapsed' })
 # Abre uma página do ROdin pelo nome (usado pelos atalhos do Painel)
 function Go-Page([string]$tag) {
     if ($tag -eq 'pOtimizar|sis') { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema'; return }
+    if ($tag -eq 'pOtimizar|load') { Go-Page 'pOtimizar'; Set-OtzTab 'Loadouts'; return }
     foreach ($it in $Nav.Items) { if ($it.Tag -eq $tag) { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
     foreach ($it in $Nav.Items) { if ("$($it.Tag)" -like "$tag|*") { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
 }
@@ -5602,11 +5604,11 @@ $btnMedir.Add_Click({ Go-Page 'pDesempenho'; Log 'Rode o benchmark agora, apliqu
 $script:CjBarras = @{}
 function Update-CjBarra {
     foreach ($pg in $script:CjBarras.Keys) {
-        $w = $script:CjBarras[$pg]; $w.Children.Clear(); $at = if ($pg -eq 'pOtimizar') { if ($script:OtzTab -eq 'Sistema') { 'sis' } else { 'jogos' } } else { $pg }
-        foreach ($x in @(@('jogos', 'E7FC', 'Meus jogos'), @('pPartida', 'E768', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'), @('sis', 'E770', 'Ajustes do Windows'))) {
+        $w = $script:CjBarras[$pg]; $w.Children.Clear(); $at = if ($pg -eq 'pOtimizar') { if ($script:OtzTab -eq 'Sistema') { 'sis' } elseif ($script:OtzTab -eq 'Loadouts') { 'load' } else { 'jogos' } } else { $pg }
+        foreach ($x in @(@('jogos', 'E7FC', 'Meus jogos'), @('pPartida', 'E768', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'), @('sis', 'E770', 'Ajustes do Windows'), @('load', 'E734', 'Loadouts'))) {
             $b = New-Object Windows.Controls.Button; $b.Tag = $x[0]; $b.Margin = '0'; $b.MinHeight = 36; $b.Padding = '16,6'; $tb = New-Object Windows.Controls.TextBlock; $r0 = New-Object Windows.Documents.Run([string][char][Convert]::ToInt32($x[1], 16)); $r0.FontFamily = $win.FindResource('Icons'); [void]$tb.Inlines.Add($r0); [void]$tb.Inlines.Add((New-Object Windows.Documents.Run("  $($x[2])"))); $b.Content = $tb
             if ($x[0] -eq $at) { $b.Style = $win.FindResource('Ghost'); $b.FontWeight = 'SemiBold'; $b.Background = Brush $AccentSel; $b.BorderBrush = Brush $AccentHex; $r0.Foreground = Brush $AccentHex } else { $b.Style = $win.FindResource('IconBtn'); $b.FontFamily = $win.FontFamily; $b.FontSize = 14; $b.Foreground = Brush '#B9B9C2' }
-            $b.Add_Click({ param($s) switch ([string]$s.Tag) { 'jogos' { if ($pOtimizar.Visibility -eq 'Visible' -and $script:OtzTab -eq 'Jogos') { Set-CjVista 'lista'; Show-Jogos } else { Go-Page 'pOtimizar'; Set-OtzTab 'Jogos' } } 'sis' { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema' } default { Go-Page ([string]$s.Tag) } } }); [void]$w.Children.Add($b)
+            $b.Add_Click({ param($s) switch ([string]$s.Tag) { 'jogos' { if ($pOtimizar.Visibility -eq 'Visible' -and $script:OtzTab -eq 'Jogos') { Set-CjVista 'lista'; Show-Jogos } else { Go-Page 'pOtimizar'; Set-OtzTab 'Jogos' } } 'sis' { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema' } 'load' { Go-Page 'pOtimizar'; Set-OtzTab 'Loadouts' } default { Go-Page ([string]$s.Tag) } } }); [void]$w.Children.Add($b)
         }
     }
 }
@@ -5616,6 +5618,8 @@ foreach ($pg in $pOtimizar, $pPartida, $pOverlay, $pDesempenho) {
 }
 Update-CjBarra
 function Set-OtzTab([string]$t) {
+    $spOtzLoad.Visibility = if ($t -eq 'Loadouts') { 'Visible' } else { 'Collapsed' }
+    if ($t -eq 'Loadouts') { $spOtzJogos.Visibility = $spOtzSistema.Visibility = 'Collapsed'; $tOtzSub.Text = 'As armas meta do Call of Duty, com vantagens e equipamento.'; $script:OtzTab = $t; Update-CjBarra; Show-Loadouts; return }
     $j = $t -eq 'Jogos'
     $spOtzJogos.Visibility = if ($j) { 'Visible' } else { 'Collapsed' }
     $spOtzSistema.Visibility = if ($j) { 'Collapsed' } else { 'Visible' }
@@ -5943,7 +5947,7 @@ function Show-Toast([string]$titulo, [string]$texto, [object[]]$botoes, [string]
 function Invoke-RodinLink([string]$l) {
     $l = "$l".Trim() -replace '^rodin:(//)?', '' -replace '/$', ''; if (-not $l) { return }
     $win.Show(); if ($win.WindowState -eq 'Minimized') { $win.WindowState = 'Normal' }; $win.Activate() | Out-Null
-    switch -Regex ($l) { '^acao/atualizar$' { Invoke-UpdLink 'atualizar'; return } '^acao/novidades$' { Invoke-UpdLink 'novidades'; return } '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
+    switch -Regex ($l) { '^acao/atualizar$' { Invoke-UpdLink 'atualizar'; return } '^acao/loadouts$' { Go-Page 'pOtimizar|load'; return } '^acao/novidades$' { Invoke-UpdLink 'novidades'; return } '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
 }
 $script:AbrirTimer = New-Object Windows.Threading.DispatcherTimer; $script:AbrirTimer.Interval = [TimeSpan]::FromMilliseconds(700)
 $script:AbrirTimer.Add_Tick({
@@ -10740,7 +10744,7 @@ $script:PaletaFuncoes = @(
     @('Mouse, teclado e headset', 'pPerifericos', 'mouse teclado headset microfone som controle webcam polling'),
     @('Celular Android', 'pAndroid', 'celular android adb whatsapp fotos'), @('Smart TV', 'pTv', 'tv android tv controle remoto'),
     @('Pendrive ROdin', 'pPendrive', 'pendrive portatil'), @('Tema, cor e aparência', 'pConfig', 'tema cor destaque aparencia claro escuro'),
-    @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
+    @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Loadouts: armas meta do Call of Duty', 'pOtimizar|load', 'loadout loadouts arma meta mw4 warzone vantagens equipamento classe codigo'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
 )
 $script:PaletaAcoes = @(
     @{ N = 'Iniciar ou encerrar o Modo Partida'; K = 'modo partida jogar'; A = { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } } }
@@ -13027,6 +13031,7 @@ Show-TvUsadas; Show-CelSalvos
 . (Join-Path $OdinDir 'modulos\Analise.ps1')
 . (Join-Path $OdinDir 'modulos\Relogio.ps1')
 . (Join-Path $OdinDir 'modulos\Apk.ps1')
+. (Join-Path $OdinDir 'modulos\Loadouts.ps1')
 Add-Montar 'atualizacao' { if ($RepoOk -and $script:Cfg.AutoUpdate) { Check-Update $false } }
 
 # ================================================================= Resultados das tarefas

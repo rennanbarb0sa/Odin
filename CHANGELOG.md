@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.2.50 (26/12/2026)
+
+- Loadouts: aba nova na Central de jogos com as armas meta do MW4 Multiplayer e do Warzone, com acessórios, vantagens e equipamento
+- Loadouts: aviso quando uma arma entra, sai ou troca de acessórios na meta
+- Loadouts: copie o código da arma quando o site tiver, ou guarde o seu; troque vantagens e equipamento do seu jeito
+- Loadouts: use um print do seu jogo no cartão e salve tudo como imagem
+
 ## 1.2.49 (26/12/2026)
 
 - MW4: as opções de vídeo agora têm os mesmos nomes, grupos e ordem do menu do jogo, com uma explicação simples embaixo
