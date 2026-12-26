@@ -124,6 +124,6 @@ function Invoke-AuAplicar {
         $v = Save-CgFicha $f @(Get-AuM $mu $e.Novo); $rt = switch ($e.Pre) { 'P' { 'Ouvir passos' } 'E' { 'Equilibrado' } 'I' { 'Imersivo' } default { 'do seu jeito' } }
         Add-Mudanca 'Jogos' "$($f.Jogo): $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) de som" "$(($mu | Select-Object -First 3 | ForEach-Object { "$($_.N) $(& $vt $_ $_.Hoje)" }) -join ', ')$(if ($mu.Count -gt 3) { '...' })" $rt 'cfgjogo' (ConvertTo-Json -InputObject @{ Id = $e.Id; Au = 1; V = @($v) } -Depth 5 -Compress)
         $script:Cfg.AuEspera = @{ Id = "$($e.Id)"; Quando = (Get-Date).ToString('s'); V = @($mu | ForEach-Object { @{ K = $_.K; Novo = "$($e.Novo[$_.K])"; Antes = "$($_.Hoje)" } }) }; Save-Cfg; Log "$($f.Jogo): $($mu.Count) opção(ões) de som mudada(s) e conferida(s) no arquivo."; $script:AuE = $null; Show-Jogo $script:JogoSel
-        Show-Aviso "Pronto. As $($mu.Count) mudanças estão no arquivo do jogo. Abra o MW4 e veja em Configurações › Áudio. Quando você fechar, o ROdin confere se o jogo manteve." $f.Jogo
+        Show-Aviso "Pronto. $(if ($mu.Count -gt 1) { "As $($mu.Count) mudanças estão" } else { 'A mudança está' }) no arquivo do jogo. Abra o MW4 e veja em Configurações › Áudio. Quando você fechar, o ROdin confere se o jogo manteve." $f.Jogo
     } catch { Show-Aviso "Não mudei nada: $($_.Exception.Message)." $f.Jogo; Update-AuTela }
 }
