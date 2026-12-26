@@ -1,4 +1,11 @@
-﻿ROdin 1.2.48 (26/12/2026)
+﻿ROdin 1.2.49 (26/12/2026)
+
+- MW4: as opções de vídeo agora têm os mesmos nomes, grupos e ordem do menu do jogo, com uma explicação simples embaixo
+- MW4: aba Áudio na configuração do jogo, com os volumes e as opções de som, e as opções prontas Ouvir passos, Equilibrado e Imersivo
+- MW4: depois de mudar o som, o ROdin confere se o jogo manteve os valores e avisa se ele voltou
+- MW4: a aba Áudio mostra a saída de som do Windows, o som espacial e um equalizador para começar
+
+ROdin 1.2.48 (26/12/2026)
 
 - Instalar APK: o resultado aparece na tela. Mostra o que está instalando, o que foi instalado ou atualizado com a versão, e um botão para abrir o app no aparelho
 - Instalar APK: se o celular, a TV ou o relógio desconectou, o ROdin avisa na hora, guarda os arquivos escolhidos e continua com "Reconectar e instalar"

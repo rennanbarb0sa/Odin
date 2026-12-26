@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.48'
+$OdinVersion = '1.2.49'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -5900,6 +5900,7 @@ function Get-CodChecklist {
 }
 . (Join-Path $OdinDir 'modulos\Jogos.ps1')
 . (Join-Path $OdinDir 'modulos\ConfigJogo.ps1')
+. (Join-Path $OdinDir 'modulos\Audio.ps1')
 . (Join-Path $OdinDir 'modulos\Boot.ps1')
 $btnJogosScan.Add_Click({ $tJogosQtd.Text = 'Procurando jogos...'; $tJogosQtd.Visibility = 'Visible'; Start-Task 'Procurar jogos' $jobJogos })
 $btnJogoAdd.Add_Click({
@@ -6003,6 +6004,7 @@ function Start-JogoSessao($j, $pr) {
 function End-JogoSessao {
     $s = $script:JogoAtivo; $script:JogoAtivo = $null
     try { Add-CjPartida $s.Id $s.Inicio ((Get-Date) - $s.Inicio).TotalMinutes } catch {}
+    try { $j = Get-CjPorId $s.Id; if ($j) { Test-AuJogo $j } } catch { Log "Áudio do jogo: $($_.Exception.Message)" }
     $txt = "Partida de $(Format-Dur ((Get-Date) - $s.Inicio))."
     if ($s.Partida -and $script:Partida -and $script:Partida.Perfil) { Stop-Partida; $txt = "Ajustes restaurados. $txt" }
     if ($s.Perfil) { Notify "$($s.Nome) fechado" $txt }

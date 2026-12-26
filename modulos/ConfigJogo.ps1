@@ -25,8 +25,8 @@ function Set-CgCod([string]$T, [string]$K, [string]$V) {
     $o = Test-CgCodVal $m.Groups[3].Value $V; if ($o -eq $false) { throw "o jogo não aceita '$V' em $K" }; if ($null -eq $o -and $m.Groups[2].Value -match '^(true|false)$' -and $V -notmatch '^(true|false)$') { throw "o jogo não aceita '$V' em $K" }
     $g = $m.Groups[2]; $T.Substring(0, $g.Index) + $V + $T.Substring($g.Index + $g.Length)
 }
-function Get-CgVal([string]$A, [string]$T, [string]$K) { if ($A -eq 'cod') { Get-CgCod $T $K } else { Get-CgVdf $T $K } }
-function Set-CgVal([string]$A, [string]$T, [string]$K, [string]$V) { if ($A -eq 'cod') { Set-CgCod $T $K $V } else { Set-CgVdf $T $K $V } }
+function Get-CgVal([string]$A, [string]$T, [string]$K) { if ($A -in 'cod', 'perfil') { Get-CgCod $T $K } else { Get-CgVdf $T $K } }
+function Set-CgVal([string]$A, [string]$T, [string]$K, [string]$V) { if ($A -in 'cod', 'perfil') { Set-CgCod $T $K $V } else { Set-CgVdf $T $K $V } }
 # autoexec: comandos separados por ; ou por linha; o que vem depois de // é comentário. Vale o último.
 $script:CgRxAuto = '(?i)(?<=^|;)([ \t]*{0}[ \t]+"?)([^\s;"]+)("?)'
 function Get-CgAuto([string]$T, [string]$K) {
@@ -74,39 +74,40 @@ $script:CgDota = @(
     @{ K = 'r_low_latency'; N = 'NVIDIA Reflex'; T = 's'; Ops = @(, @('Ativado', '1')) }
     @{ K = 'fps_max'; A = 'conv'; N = 'Limite de FPS'; T = 's'; Auto = $true; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('240', '240')) }
 )
-# Nomes em português do que cada chave faz; as escolhas que aparecem são só as que o arquivo do jogo diz aceitar
+# Nomes, grupos (G) e ordem iguais aos do menu do MW4 em português, conferidos com fotos do jogo em 26/12/2026; X = explicação simples.
+# Níveis ainda não vistos no menu: os outros do filtro anisotrópico (2x, 4x, 16x), dos detalhes, da física e da água; as escolhas que aparecem são só as que o arquivo do jogo diz aceitar
 $script:CgMw4 = @(
-    @{ A = 'cod'; K = 'CapFps'; N = 'Usar limite de FPS'; T = 'b' }
-    @{ A = 'cod'; K = 'VRS'; N = 'Sombreamento variável (VRS)'; T = 'b'; D = '1'; E = '1' }
-    @{ A = 'cod'; K = 'WeaponMotionBlur'; N = 'Desfoque de movimento na arma'; T = 'b'; D = '0'; E = '0' }
-    @{ A = 'cod'; K = 'WaterWaveWetness'; N = 'Chão molhado pela água'; T = 'b'; D = '0'; E = '1'; Q = '1' }
-    @{ A = 'cod'; K = 'BulletImpacts'; N = 'Marcas de tiro'; T = 'b'; E = '1'; Q = '1' }
-    @{ A = 'cod'; K = 'PersistentDamageLayer'; N = 'Marcas de dano que ficam'; T = 'b'; E = '1'; Q = '1' }
-    @{ A = 'cod'; K = 'DLSSFrameGeneration'; N = 'Geração de quadros (DLSS)'; T = 'b'; Se = @('GPUName@0', 'NVIDIA') }
-    @{ A = 'cod'; K = 'ShowFPSCounter'; N = 'Contador de FPS do jogo'; T = 'b' }
-    @{ A = 'cod'; K = 'MaxFpsInGame'; N = 'Limite de FPS na partida'; T = 's'; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('165', '165'), @('180', '180'), @('240', '240'), @('300', '300')); Num = $true }
-    @{ A = 'cod'; K = 'DLSSPerfModeMP'; N = 'DLSS'; T = 's'; Ops = @(@('Ultra desempenho', 'Ultra Performance'), @('Desempenho', 'Maximum Performance'), @('Equilibrado', 'Balanced'), @('Qualidade', 'Maximum Quality'), @('DLAA (nativo)', 'Native Resolution')); D = 'Maximum Quality'; E = 'Maximum Quality'; Q = 'Native Resolution'; Se = @('AATechniquePreferredMP@0', '^DLSS$') }
-    @{ A = 'cod'; K = 'NvidiaReflex'; N = 'NVIDIA Reflex'; T = 's'; Ops = @(@('Desligado', 'Disabled'), @('Ligado', 'Enabled'), @('Ligado + Boost', 'Enabled + boost')); D = 'Enabled + boost'; E = 'Enabled'; Q = 'Enabled'; Se = @('GPUName@0', 'NVIDIA') }
-    @{ A = 'cod'; K = 'VSync'; N = 'Sincronização vertical'; T = 's'; Ops = @(@('Desligada', 'disabled'), @('100%', '100%'), @('50%', '50%')); D = 'disabled' }
-    @{ A = 'cod'; K = 'TextureQuality'; N = 'Texturas'; T = 's'; Ops = @(@('Muito baixa', '3'), @('Baixa', '2'), @('Normal', '1'), @('Alta', '0')); E = '1'; Q = '0' }
-    @{ A = 'cod'; K = 'TextureFilter'; N = 'Filtro de textura'; T = 's'; Ops = @(@('2x', 'aniso 2x'), @('4x', 'aniso 4x'), @('8x', 'aniso 8x'), @('16x', 'aniso 16x')); D = 'aniso 8x'; E = 'aniso 16x'; Q = 'aniso 16x' }
-    @{ A = 'cod'; K = 'ShadowQuality'; N = 'Sombras'; T = 's'; Ops = @(@('Muito baixa', 'Very_Low'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Very_High')); D = 'Very_Low'; E = 'Medium'; Q = 'Very_High' }
-    @{ A = 'cod'; K = 'ShadowFilteringQuality'; N = 'Filtro das sombras'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High')); D = 'Low'; E = 'Medium'; Q = 'High' }
-    @{ A = 'cod'; K = 'ScreenSpaceShadowQuality'; N = 'Sombras de contato'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Alta', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
-    @{ A = 'cod'; K = 'AmbientLightingQuality'; N = 'Luz ambiente (oclusão)'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
-    @{ A = 'cod'; K = 'SSRQuality'; N = 'Reflexos'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
-    @{ A = 'cod'; K = 'ModelQuality'; N = 'Detalhes dos objetos'; T = 's'; Ops = @(@('Baixa', 'Low Quality'), @('Média', 'Medium Quality'), @('Alta', 'High Quality')); D = 'Medium Quality'; E = 'Medium Quality'; Q = 'High Quality' }
-    @{ A = 'cod'; K = 'TerrainQuality'; N = 'Terreno'; T = 's'; Ops = @(@('Muito baixo', 'Very Low'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Very High')); D = 'Medium'; E = 'Medium'; Q = 'Very High' }
-    @{ A = 'cod'; K = 'ParticleQuality'; N = 'Partículas'; T = 's'; Ops = @(@('Muito baixa', 'very low'), @('Baixa', 'low'), @('Média', 'medium'), @('Alta', 'high')); D = 'very low'; E = 'medium'; Q = 'high' }
-    @{ A = 'cod'; K = 'ShadingQuality'; N = 'Sombreamento'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Alto', 'High')); D = 'Low'; E = 'High'; Q = 'High' }
-    @{ A = 'cod'; K = 'ShaderQuality'; N = 'Shaders'; T = 's'; Ops = @(@('Baixa', 'Low'), @('Média', 'Medium'), @('Padrão (alta)', 'Default')); D = 'Low'; E = 'Medium'; Q = 'Default' }
-    @{ A = 'cod'; K = 'VolumetricQuality'; N = 'Névoa e luz volumétrica'; T = 's'; Ops = @(@('Baixa', 'QUALITY_LOW'), @('Média', 'QUALITY_MEDIUM'), @('Alta', 'QUALITY_HIGH'), @('Ultra', 'QUALITY_VERYHIGH')); D = 'QUALITY_LOW'; E = 'QUALITY_MEDIUM'; Q = 'QUALITY_VERYHIGH' }
-    @{ A = 'cod'; K = 'WeatherGridVolumesQuality'; N = 'Clima'; T = 's'; Ops = @(@('Desligada', 'Off'), @('Baixa', 'Low'), @('Média', 'Medium'), @('Alta', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
-    @{ A = 'cod'; K = 'DeferredPhysics'; N = 'Física dos efeitos'; T = 's'; Ops = @(@('Baixa', 'Low Quality'), @('Média', 'Medium Quality'), @('Alta', 'High Quality')); D = 'Low Quality'; E = 'Medium Quality'; Q = 'High Quality' }
-    @{ A = 'cod'; K = 'WaterCausticsMode'; N = 'Reflexo da água no fundo'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low Quality'), @('Alto', 'High Quality')); D = 'Off'; E = 'Low Quality'; Q = 'High Quality' }
-    @{ A = 'cod'; K = 'Tessellation'; N = 'Tesselação'; T = 's'; Ops = @(@('Desligada', '0_Off'), @('Só perto', '1_Near'), @('Tudo', '2_All')); D = '0_Off'; E = '1_Near'; Q = '2_All' }
-    @{ A = 'cod'; K = 'MotionBlur'; N = 'Desfoque de movimento'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Só nas cenas', 'Cinematic Only'), @('Ligado', 'On')) }
-    @{ A = 'cod'; K = 'DofEnable'; N = 'Profundidade de campo'; T = 's'; Ops = @(@('Desligada', 'Off'), @('O jogo decide', 'Script'), @('Ligada', 'On')); D = 'Off' }
+    @{ A = 'cod'; K = 'NvidiaReflex'; G = 'Tela'; N = 'NVIDIA Reflex - Baixa latência'; X = 'Responde mais rápido ao mouse'; T = 's'; Ops = @(@('Desligado', 'Disabled'), @('Ligado', 'Enabled'), @('Ligado + Boost', 'Enabled + boost')); D = 'Enabled + boost'; E = 'Enabled'; Q = 'Enabled'; Se = @('GPUName@0', 'NVIDIA') }
+    @{ A = 'cod'; K = 'VSync'; G = 'Tela'; N = 'V-Sync (jogabilidade)'; X = 'Evita imagem cortada, mas atrasa o controle'; T = 's'; Ops = @(@('Desligado', 'disabled'), @('100%', '100%'), @('50%', '50%')); D = 'disabled' }
+    @{ A = 'cod'; K = 'CapFps'; G = 'Tela'; N = 'Limite personalizado de taxa de quadros'; X = 'Ligado aqui é Personalizado no jogo'; T = 'b' }
+    @{ A = 'cod'; K = 'MaxFpsInGame'; G = 'Tela'; N = 'Limite personalizado de taxa de quadros do jogo'; X = 'Quantos FPS no máximo. Fica em Exibir mais'; T = 's'; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('165', '165'), @('180', '180'), @('240', '240'), @('300', '300')); Num = $true }
+    @{ A = 'cod'; K = 'DLSSFrameGeneration'; G = 'Qualidade'; N = 'Geração de Quadros'; X = 'Cria quadros extras; o controle não responde mais rápido'; T = 'b'; Se = @('GPUName@0', 'NVIDIA') }
+    @{ A = 'cod'; K = 'DLSSPerfModeMP'; G = 'Qualidade'; N = 'Predefinições de NVIDIA DLSS'; X = 'Em Técnica de Escalonamento, dentro de Exibir mais'; T = 's'; Ops = @(@('Ultra desempenho', 'Ultra Performance'), @('Desempenho', 'Maximum Performance'), @('Equilibrado', 'Balanced'), @('Qualidade', 'Maximum Quality'), @('DLAA (nativo)', 'Native Resolution')); D = 'Maximum Quality'; E = 'Maximum Quality'; Q = 'Native Resolution'; Se = @('AATechniquePreferredMP@0', '^DLSS$') }
+    @{ A = 'cod'; K = 'VRS'; G = 'Qualidade'; N = 'Sombreamento de taxa variável'; X = 'Poupa a placa onde não se nota'; T = 'b'; D = '1'; E = '1' }
+    @{ A = 'cod'; K = 'MotionBlur'; G = 'Qualidade'; N = 'Perda de foco por movimento do mundo'; X = 'Borra a tela quando você vira'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Apenas Cenas', 'Cinematic Only'), @('Ligado', 'On')) }
+    @{ A = 'cod'; K = 'WeaponMotionBlur'; G = 'Qualidade'; N = 'Perda de foco por movimento da arma'; X = 'Borra a arma ao mexer'; T = 'b'; D = '0'; E = '0' }
+    @{ A = 'cod'; K = 'DofEnable'; G = 'Qualidade'; N = 'Profundidade de campo de mundo'; X = 'Borra o fundo'; T = 's'; Ops = @(@('Desligado', 'Off'), @('O jogo decide', 'Script'), @('Ligado', 'On')); D = 'Off' }
+    @{ A = 'cod'; K = 'TextureQuality'; G = 'Detalhes e texturas'; N = 'Resolução de textura'; X = 'Nitidez; usa a memória da placa'; T = 's'; Ops = @(@('Muito baixo', '3'), @('Baixo', '2'), @('Normal', '1'), @('Alto', '0')); E = '1'; Q = '0' }
+    @{ A = 'cod'; K = 'TextureFilter'; G = 'Detalhes e texturas'; N = 'Filtro de textura anisotrópico'; X = 'Nitidez do chão ao longe'; T = 's'; Ops = @(@('2x', 'aniso 2x'), @('4x', 'aniso 4x'), @('Alto (8x)', 'aniso 8x'), @('16x', 'aniso 16x')); D = 'aniso 8x'; E = 'aniso 16x'; Q = 'aniso 16x' }
+    @{ A = 'cod'; K = 'ModelQuality'; G = 'Detalhes e texturas'; N = 'Qualidade dos detalhes'; X = 'Forma dos objetos'; T = 's'; Ops = @(@('Baixo', 'Low Quality'), @('Normal', 'Medium Quality'), @('Alto', 'High Quality')); D = 'Medium Quality'; E = 'Medium Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'ParticleQuality'; G = 'Detalhes e texturas'; N = 'Resolução de partículas'; X = 'Fumaça, fogo e explosões'; T = 's'; Ops = @(@('Muito baixo', 'very low'), @('Baixo', 'low'), @('Médio', 'medium'), @('Alto', 'high')); D = 'very low'; E = 'medium'; Q = 'high' }
+    @{ A = 'cod'; K = 'BulletImpacts'; G = 'Detalhes e texturas'; N = 'Impactos de munições'; X = 'Buracos de bala nas paredes'; T = 'b'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'PersistentDamageLayer'; G = 'Detalhes e texturas'; N = 'Efeitos persistentes'; X = 'Marcas que não somem'; T = 'b'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'ShaderQuality'; G = 'Detalhes e texturas'; N = 'Qualidade do shader'; X = 'Material das superfícies'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Médio', 'Medium'), @('Padrão (alto)', 'Default')); D = 'Low'; E = 'Medium'; Q = 'Default' }
+    @{ A = 'cod'; K = 'ShadingQuality'; G = 'Detalhes e texturas'; N = 'Qualidade da Superfície'; X = 'Luz nas superfícies'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Alto', 'High')); D = 'Low'; E = 'High'; Q = 'High' }
+    @{ A = 'cod'; K = 'ShadowQuality'; G = 'Sombra e iluminação'; N = 'Qualidade das sombras'; X = 'Pesa bastante'; T = 's'; Ops = @(@('Muito baixo', 'Very_Low'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Very_High')); D = 'Very_Low'; E = 'Medium'; Q = 'Very_High' }
+    @{ A = 'cod'; K = 'ShadowFilteringQuality'; G = 'Sombra e iluminação'; N = 'Qualidade da Filtragem de Sombras'; X = 'Suaviza a borda das sombras'; T = 's'; Ops = @(@('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High')); D = 'Low'; E = 'Medium'; Q = 'High' }
+    @{ A = 'cod'; K = 'ScreenSpaceShadowQuality'; G = 'Sombra e iluminação'; N = 'Sombras de espaço na tela'; X = 'Sombras pequenas, perto dos objetos'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low'), @('Alto', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
+    @{ A = 'cod'; K = 'AmbientLightingQuality'; G = 'Sombra e iluminação'; N = 'Oclusão e Iluminação de Espaço de Tela'; X = 'Sombra nos cantos'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
+    @{ A = 'cod'; K = 'SSRQuality'; G = 'Sombra e iluminação'; N = 'Reflexos de tela'; X = 'Reflexo no chão e no vidro'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High')); D = 'Off'; E = 'Low'; Q = 'High' }
+    @{ A = 'cod'; K = 'TerrainQuality'; G = 'Ambiente'; N = 'Qualidade do Terreno'; X = 'Detalhe do chão'; T = 's'; Ops = @(@('Muito baixo', 'Very Low'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Very High')); D = 'Medium'; E = 'Medium'; Q = 'Very High' }
+    @{ A = 'cod'; K = 'VolumetricQuality'; G = 'Ambiente'; N = 'Qualidade volumétrica'; X = 'Névoa, fumaça e luz no ar'; T = 's'; Ops = @(@('Baixo', 'QUALITY_LOW'), @('Médio', 'QUALITY_MEDIUM'), @('Alto', 'QUALITY_HIGH'), @('Ultra', 'QUALITY_VERYHIGH')); D = 'QUALITY_LOW'; E = 'QUALITY_MEDIUM'; Q = 'QUALITY_VERYHIGH' }
+    @{ A = 'cod'; K = 'DeferredPhysics'; G = 'Ambiente'; N = 'Qualidade da física de adiamento'; X = 'Pedaços voando nas explosões'; T = 's'; Ops = @(@('Desligado', 'Low Quality'), @('Médio', 'Medium Quality'), @('Alto', 'High Quality')); D = 'Low Quality'; E = 'Medium Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'WeatherGridVolumesQuality'; G = 'Ambiente'; N = 'Qualidade dos volumes de grade climática'; X = 'Chuva, neve e neblina do mapa'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low'), @('Médio', 'Medium'), @('Alto', 'High'), @('Ultra', 'Ultra')); D = 'Off'; E = 'Medium'; Q = 'Ultra' }
+    @{ A = 'cod'; K = 'WaterCausticsMode'; G = 'Ambiente'; N = 'Qualidade da água'; X = 'Luz e reflexo da água'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Baixo', 'Low Quality'), @('Alto', 'High Quality')); D = 'Off'; E = 'Low Quality'; Q = 'High Quality' }
+    @{ A = 'cod'; K = 'Tessellation'; G = 'Só no arquivo do jogo'; N = 'Tesselação'; X = 'Relevo do chão e das paredes'; T = 's'; Ops = @(@('Desligado', '0_Off'), @('Só perto', '1_Near'), @('Tudo', '2_All')); D = '0_Off'; E = '1_Near'; Q = '2_All' }
+    @{ A = 'cod'; K = 'WaterWaveWetness'; G = 'Só no arquivo do jogo'; N = 'Chão molhado pela água'; X = 'Molha o que a onda encosta'; T = 'b'; D = '0'; E = '1'; Q = '1' }
+    @{ A = 'cod'; K = 'ShowFPSCounter'; G = 'Só no arquivo do jogo'; N = 'Contador de FPS do jogo'; X = 'Mostra o FPS num canto'; T = 'b' }
 )
 # $T = textos dos arquivos: video, conv, auto (Dota 2) ou cod. Devolve as opções que existem neste PC, com o valor de hoje.
 function Get-CgItens($Lista, $T) {
@@ -185,12 +186,13 @@ function Save-CgFicha($f, $M) {
 }
 function Undo-CfgJogo([string]$Ref) {
     $o = $Ref | ConvertFrom-Json; $j = Get-JogoTodos | Where-Object { $_.Id -eq $o.Id } | Select-Object -First 1; if (-not $j) { Show-Aviso 'Este jogo não está mais instalado.' 'Desfazer'; return $true }
-    $f = Get-CgFicha $j; if (-not $f -or $f.Erro) { Show-Aviso "Não deu para desfazer: $($f.Erro)." 'Desfazer'; return $false }
-    try { [void](Save-CgFicha $f @($o.V | ForEach-Object { @{ K = $_.K; Arq = $_.Arq; Chave = $_.Chave; Bruto = "$($_.Bruto)"; Auto = $_.Auto } })); Log "$($f.Jogo): opções do jogo voltaram ao que eram."; $script:CgE = $null; $true } catch { Show-Aviso "Não deu para desfazer: $($_.Exception.Message)." 'Desfazer'; $false }
+    $f = if ($o.Au) { Get-AuFicha $j } else { Get-CgFicha $j }; if (-not $f -or $f.Erro) { Show-Aviso "Não deu para desfazer: $($f.Erro)." 'Desfazer'; return $false }
+    try { [void](Save-CgFicha $f @($o.V | ForEach-Object { @{ K = $_.K; Arq = $_.Arq; Chave = $_.Chave; Bruto = "$($_.Bruto)"; Auto = $_.Auto } })); Log "$($f.Jogo): opções do jogo voltaram ao que eram."; $script:CgE = $null; $script:AuE = $null; if ($o.Au) { $script:Cfg.AuEspera = $null; Save-Cfg }; $true } catch { Show-Aviso "Não deu para desfazer: $($_.Exception.Message)." 'Desfazer'; $false }
 }
 # ---------------------------------------------------------------- Tela
 function Show-CgAba($j, $f) {
-    $spJogo.Children.Clear(); $t = Read-CgFicha $f; $it = @(Get-CgItens $f.Lista $t)
+    $spJogo.Children.Clear(); $script:AuUi = $null; $fa = Get-AuFicha $j; if ($fa) { [void]$spJogo.Children.Add((New-CgVista)); if ($script:CgVis -eq 'audio') { Show-AuAba $j $fa; return } }
+    $t = Read-CgFicha $f; $it = @(Get-CgItens $f.Lista $t)
     if (-not $it.Count) { $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT 'Não reconheci o arquivo de opções deste jogo. Pode ter mudado numa atualização. Não mexi em nada.' 14 '#F5B83D')); [void]$spJogo.Children.Add($c.B); return }
     if (-not $script:CgE -or $script:CgE.Id -ne $j.Id) { $script:CgE = @{ Id = $j.Id; Pre = 'hoje'; Novo = (Get-CgPre $it '') } }
     $script:CgE.F = $f; $script:CgE.It = $it; $mu = @(Get-CgMudancas $it $script:CgE.Novo); $ab = Test-CgAberto $f
@@ -204,16 +206,17 @@ function Show-CgAba($j, $f) {
     $c = New-CjCartao; $s = New-Object Windows.Controls.StackPanel; [void]$s.Children.Add((New-CjT 'Opções de vídeo do jogo' 16 '#FFFFFF' 'SemiBold')); [void]$s.Children.Add((New-CjT $(if ($f.Sub) { $f.Sub } else { 'Lidas do arquivo do jogo agora. Em amarelo, o que vai mudar.' }) 13 '#9A9AA5'))
     $se = if ($mu.Count) { New-CjSelo "$(if ($script:CgE.Pre -eq 'meu') { 'do seu jeito · ' })$($mu.Count) mudança$(if ($mu.Count -gt 1) { 's' })" 'aviso' } else { New-CjSelo 'igual ao jogo' 'neutro' }; $d = New-CjLado $s $se; $d.Margin = '0,0,0,8'; [void]$c.S.Children.Add($d)
     $col = if ($spCjJogo.ActualWidth -gt 0 -and $spCjJogo.ActualWidth -lt 700) { 1 } else { 2 }
-    foreach ($tp in 'b', 's') {
-        $l = @($it | Where-Object { $_.T -eq $tp }); $g = New-Object Windows.Controls.Grid; $met = [math]::Ceiling($l.Count / $col); for ($k = 0; $k -lt $col; $k++) { $cd = New-Object Windows.Controls.ColumnDefinition; $g.ColumnDefinitions.Add($cd); $q = New-Object Windows.Controls.StackPanel; $q.Margin = $(if ($col -eq 1) { '0' } elseif ($k) { '20,0,0,0' } else { '0,0,20,0' }); [Windows.Controls.Grid]::SetColumn($q, $k); [void]$g.Children.Add($q) }
+    # com grupos (MW4), uma seção por grupo do menu, na ordem do jogo; sem grupos (Dota 2), chaves e depois escolhas
+    $gr = @($it | Where-Object { $_.G } | ForEach-Object { $_.G } | Select-Object -Unique); foreach ($sc in $(if ($gr.Count) { $gr } else { 'b', 's' })) {
+        $l = @($it | Where-Object { if ($gr.Count) { $_.G -eq $sc } else { $_.T -eq $sc } }); $g = New-Object Windows.Controls.Grid; $met = [math]::Ceiling($l.Count / $col); for ($k = 0; $k -lt $col; $k++) { $cd = New-Object Windows.Controls.ColumnDefinition; $g.ColumnDefinitions.Add($cd); $q = New-Object Windows.Controls.StackPanel; $q.Margin = $(if ($col -eq 1) { '0' } elseif ($k) { '20,0,0,0' } else { '0,0,20,0' }); [Windows.Controls.Grid]::SetColumn($q, $k); [void]$g.Children.Add($q) }
         for ($n = 0; $n -lt $l.Count; $n++) {
-            $i = $l[$n]; $v = "$($script:CgE.Novo[$i.K])"; $m = $v -ne $i.Hoje; $tx = New-CjT $i.N 13.5 $(if ($m) { '#F5B83D' } else { '#FFFFFF' }) $(if ($m) { 'SemiBold' } else { 'Normal' }); $tx.VerticalAlignment = 'Center'; if ($m) { $tx.ToolTip = "Hoje: $(Get-CgNome $i $i.Hoje)" }
+            $i = $l[$n]; $tp = $i.T; $v = "$($script:CgE.Novo[$i.K])"; $m = $v -ne $i.Hoje; $tx = New-CjT $i.N 13.5 $(if ($m) { '#F5B83D' } else { '#FFFFFF' }) $(if ($m) { 'SemiBold' } else { 'Normal' }); $tx.VerticalAlignment = 'Center'; if ($m) { $tx.ToolTip = "Hoje: $(Get-CgNome $i $i.Hoje)" }
             if ($tp -eq 'b') { $w = New-Object Windows.Controls.CheckBox; $w.Style = $win.FindResource('Switch'); $w.IsChecked = $v -eq '1'; $w.Tag = $i.K; $w.Margin = '0'; $w.VerticalAlignment = 'Center'; $w.Add_Click({ param($s) $script:CgE.Novo[[string]$s.Tag] = $(if ($s.IsChecked) { '1' } else { '0' }); $script:CgE.Pre = 'meu'; Show-CgAba $script:JogoSel $script:CgE.F }) }
             else { $w = New-Object Windows.Controls.ComboBox; $w.Width = 150; $w.Tag = $i.K; foreach ($o in $i.Ops) { $ci = New-Object Windows.Controls.ComboBoxItem; $ci.Content = $o[0]; $ci.Tag = $o[1]; [void]$w.Items.Add($ci); if ($o[1] -eq $v) { $w.SelectedItem = $ci } }
                 $w.Add_SelectionChanged({ param($s) if ($s.SelectedItem) { $script:CgE.Novo[[string]$s.Tag] = [string]$s.SelectedItem.Tag; $script:CgE.Pre = 'meu'; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-CgAba $script:JogoSel $script:CgE.F }) } }) }
-            $r = New-CjLado $tx $w; $r.Margin = '0,6,0,6'; [void]$g.Children[[math]::Floor($n / $met)].Children.Add($r)
+            if ($i.X) { $q = New-Object Windows.Controls.StackPanel; $q.VerticalAlignment = 'Center'; $q.Margin = '0,0,10,0'; [void]$q.Children.Add($tx); [void]$q.Children.Add((New-CjT $i.X 12 '#9A9AA5')); $tx = $q }; $r = New-CjLado $tx $w; $r.Margin = '0,6,0,6'; [void]$g.Children[[math]::Floor($n / $met)].Children.Add($r)
         }
-        if ($tp -eq 's') { $ln = New-Object Windows.Controls.Border; $ln.Height = 1; $ln.Background = Brush '#2A2A30'; $ln.Margin = '0,8,0,6'; [void]$c.S.Children.Add($ln) }; [void]$c.S.Children.Add($g)
+        if ($gr.Count) { $q = New-CjT $sc.ToUpper() 12.5 $AccentHex 'SemiBold'; $q.Margin = '0,12,0,4'; [void]$c.S.Children.Add($q); if ($sc -like 'Só no arquivo*') { [void]$c.S.Children.Add((New-CjT 'O jogo grava estas opções, mas elas não aparecem com esse nome no menu.' 12.5 '#9A9AA5')) } } elseif ($sc -eq 's') { $ln = New-Object Windows.Controls.Border; $ln.Height = 1; $ln.Background = Brush '#2A2A30'; $ln.Margin = '0,8,0,6'; [void]$c.S.Children.Add($ln) }; [void]$c.S.Children.Add($g)
     }
     $au = @($it | Where-Object { $null -ne $_.NoAuto }); if ($au.Count) { $x = New-CjT "Você tem um autoexec.cfg que manda mais que o menu em: $(($au | ForEach-Object { $_.N }) -join ', '). Ao mudar aqui, o ROdin atualiza os dois." 12.5 '#F5B83D'; $x.Margin = '0,8,0,0'; [void]$c.S.Children.Add($x) }
     $ln = New-Object Windows.Controls.Border; $ln.Height = 1; $ln.Background = Brush '#2A2A30'; $ln.Margin = '0,12,0,12'; [void]$c.S.Children.Add($ln)

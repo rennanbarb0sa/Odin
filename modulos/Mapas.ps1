@@ -190,7 +190,7 @@ $Handlers['MapaPronto'] = { param($v)
 }
 function Open-MpConfig($Sug) {
     $r = Get-MpAtual; $j = Get-CjPorId "$($r.JogoId)"; if (-not $j) { Show-Aviso 'Não achei este jogo na Central.' 'Teste de mapas'; return }; $f = Get-CgFicha $j; if (-not $f -or $f.Erro) { Show-Aviso 'Este jogo não tem as opções abertas no ROdin. Mude dentro do jogo.' 'Teste de mapas'; return }
-    $n = Get-CgPre (Get-MpItens $f) ''; if ($Sug -and $n.ContainsKey($Sug.K)) { $n[$Sug.K] = $Sug.Para }; $script:CgE = @{ Id = $j.Id; Pre = $(if ($Sug) { 'meu' } else { 'hoje' }); Novo = $n }; Go-Page 'pOtimizar'; Set-OtzTab 'Jogos'; $script:CjAba = 'Jogo'; Show-Jogo $j; $pOtimizar.ScrollToTop()
+    $n = Get-CgPre (Get-MpItens $f) ''; if ($Sug -and $n.ContainsKey($Sug.K)) { $n[$Sug.K] = $Sug.Para }; $script:CgE = @{ Id = $j.Id; Pre = $(if ($Sug) { 'meu' } else { 'hoje' }); Novo = $n }; $script:CgVis = 'video'; Go-Page 'pOtimizar'; Set-OtzTab 'Jogos'; $script:CjAba = 'Jogo'; Show-Jogo $j; $pOtimizar.ScrollToTop()
 }
 function Save-MpRelatorio {
     $r = Get-MpAtual; $l = @("ROdin - teste de mapas, $($r.Jogo)", "Rodada de $($r.Quando)", ''); foreach ($m in $r.Mapas) { $x = Get-MpResumo $m.Min; $l += "MAPA $($m.Nome) - $($x.Fps) FPS, 1% mais baixos $($x.Low), $($x.Trav) travadas$(if (-not $m.Ok) { ', incompleto' })"; foreach ($k in $m.Min) { $l += "  minuto $($k.N): $($k.Fps) FPS | 1% $($k.Low) | travadas $($k.Trav) | placa $($k.Gpu)% | processador $($k.Cpu)% | $($k.TG) °C | ping $($k.Ping) | limite: $($k.Lim)" }; $l += "  $(Get-MpFrase $m.Min)", '' }
