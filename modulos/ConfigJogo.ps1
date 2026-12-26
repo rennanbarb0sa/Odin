@@ -81,7 +81,9 @@ $script:CgMw4 = @(
     @{ A = 'cod'; K = 'VSync'; G = 'Tela'; N = 'V-Sync (jogabilidade)'; X = 'Evita imagem cortada, mas atrasa o controle'; T = 's'; Ops = @(@('Desligado', 'disabled'), @('100%', '100%'), @('50%', '50%')); D = 'disabled' }
     @{ A = 'cod'; K = 'CapFps'; G = 'Tela'; N = 'Limite personalizado de taxa de quadros'; X = 'Ligado aqui é Personalizado no jogo'; T = 'b' }
     @{ A = 'cod'; K = 'MaxFpsInGame'; G = 'Tela'; N = 'Limite personalizado de taxa de quadros do jogo'; X = 'Quantos FPS no máximo. Fica em Exibir mais'; T = 's'; Ops = @(@('60', '60'), @('120', '120'), @('144', '144'), @('165', '165'), @('180', '180'), @('240', '240'), @('300', '300')); Num = $true }
-    @{ A = 'cod'; K = 'DLSSFrameGeneration'; G = 'Qualidade'; N = 'Geração de Quadros'; X = 'Cria quadros extras; o controle não responde mais rápido'; T = 'b'; Se = @('GPUName@0', 'NVIDIA') }
+    @{ A = 'cod'; K = 'DLSSFrameGeneration'; G = 'Qualidade'; N = 'Geração de Quadros'; X = 'Cria quadros extras; o controle não responde mais rápido'; T = 's'; Larg = 236; Ops = @(@('Desligado', '0'), @('NVIDIA DLSS Frame Generation', '1'), @('AMD FSR Frame Generation', 'fsr'), @('Intel XeSS Frame Generation', 'xess'))
+        # uma escolha no menu, três chaves no arquivo. O '1' continua sendo o DLSS, para valer nas configurações já salvas
+        Uma = @(@('1', 'DLSSFrameGeneration'), @('fsr', 'FSRFrameInterpolation'), @('xess', 'IntelXeFG')); SeOp = @('1', 'GPUName@0', 'NVIDIA') }
     @{ A = 'cod'; K = 'DLSSPerfModeMP'; G = 'Qualidade'; N = 'Predefinições de NVIDIA DLSS'; X = 'Em Técnica de Escalonamento, dentro de Exibir mais'; T = 's'; Ops = @(@('Ultra desempenho', 'Ultra Performance'), @('Desempenho', 'Maximum Performance'), @('Equilibrado', 'Balanced'), @('Qualidade', 'Maximum Quality'), @('DLAA (nativo)', 'Native Resolution')); D = 'Maximum Quality'; E = 'Maximum Quality'; Q = 'Native Resolution'; Se = @('AATechniquePreferredMP@0', '^DLSS$') }
     @{ A = 'cod'; K = 'VRS'; G = 'Qualidade'; N = 'Sombreamento de taxa variável'; X = 'Poupa a placa onde não se nota'; T = 'b'; D = '1'; E = '1' }
     @{ A = 'cod'; K = 'MotionBlur'; G = 'Qualidade'; N = 'Perda de foco por movimento do mundo'; X = 'Borra a tela quando você vira'; T = 's'; Ops = @(@('Desligado', 'Off'), @('Apenas Cenas', 'Cinematic Only'), @('Ligado', 'On')) }
@@ -122,8 +124,14 @@ function Get-CgItens($Lista, $T) {
     }
 }
 # No Call of Duty a mesma opção pode ter duas linhas (@0 e @1): lê a primeira e muda as duas
+# Uma escolha guardada em várias chaves de liga/desliga: no máximo uma fica ligada
+function Get-CgItemUma($o, [string]$T) {
+    $par = @(foreach ($u in $o.Uma) { $k = "$($u[1])@0"; $b = Get-CgCod $T $k; if ($b -match '^(true|false)$') { @{ Chave = $k; Bruto = $b; Val = $u[0] } } }); if (-not $par.Count) { return }
+    $h = '0'; foreach ($p in $par) { if ($p.Bruto -eq 'true') { $h = $p.Val; break } }; $tem = @($par | ForEach-Object { $_.Val }); $nao = if ($o.SeOp -and "$(Get-CgCod $T $o.SeOp[1])" -notmatch $o.SeOp[2]) { $o.SeOp[0] } else { '' }
+    $x = $o.Clone(); $x.Arq = 'cod'; $x.Chave = $par[0].Chave; $x.Bruto = $par[0].Bruto; $x.Par = $par; $x.NoAuto = $null; $x.Hoje = $h; $x.Ops = @($o.Ops | Where-Object { $_[1] -eq '0' -or ($_[1] -in $tem -and ($_[1] -ne $nao -or $_[1] -eq $h)) }); $x
+}
 function Get-CgItemCod($o, [string]$T) {
-    if (-not $T) { return }; if ($o.Se) { if ("$(Get-CgCod $T $o.Se[0])" -notmatch $o.Se[1]) { return } }
+    if (-not $T) { return }; if ($o.Uma) { return (Get-CgItemUma $o $T) }; if ($o.Se) { if ("$(Get-CgCod $T $o.Se[0])" -notmatch $o.Se[1]) { return } }
     $par = @(foreach ($n in 0..3) { $l = Get-CgCodLinha $T "$($o.K)@$n"; if ($l) { @{ Chave = "$($o.K)@$n"; Bruto = $l.Groups[2].Value; Nota = $l.Groups[3].Value } } }); if (-not $par.Count) { return }
     $b = $par[0].Bruto; if ($o.T -eq 'b' -and @($par | Where-Object { $_.Bruto -notmatch '^(true|false)$' }).Count) { return }
     $h = ConvertTo-CgTela $o $b; $x = $o.Clone(); $x.Arq = 'cod'; $x.Chave = $par[0].Chave; $x.Bruto = $b; $x.Par = $par; $x.NoAuto = $null; $x.Hoje = $h
@@ -134,7 +142,7 @@ function Get-CgItemCod($o, [string]$T) {
     }
     $x
 }
-function Get-CgM($Mud, $Novo) { @(foreach ($i in $Mud) { $n = "$($Novo[$i.K])"; foreach ($p in $i.Par) { @{ K = $i.K; Arq = $i.Arq; Chave = $p.Chave; Bruto = (ConvertTo-CgBruto $i $n $p.Bruto); Auto = $(if ($null -ne $i.NoAuto) { ConvertTo-CgBruto $i $n $i.NoAuto }) } } }) }
+function Get-CgM($Mud, $Novo) { @(foreach ($i in $Mud) { $n = "$($Novo[$i.K])"; foreach ($p in $i.Par) { @{ K = $i.K; Arq = $i.Arq; Chave = $p.Chave; Bruto = $(if ($i.Uma) { if ($p.Val -eq $n) { 'true' } else { 'false' } } else { ConvertTo-CgBruto $i $n $p.Bruto }); Auto = $(if ($null -ne $i.NoAuto) { ConvertTo-CgBruto $i $n $i.NoAuto }) } } }) }
 function Get-CgPre($Itens, [string]$P) { $n = @{}; foreach ($i in $Itens) { $n[$i.K] = if ($P -and $null -ne $i[$P]) { [string]$i[$P] } else { $i.Hoje } }; $n }
 function Get-CgMudancas($Itens, $Novo) { @($Itens | Where-Object { $null -ne $Novo[$_.K] -and "$($Novo[$_.K])" -ne "$($_.Hoje)" }) }
 function Get-CgNome($I, [string]$V) { if ($I.T -eq 'b') { if ($V -eq '1') { 'Ligado' } else { 'Desligado' } } else { $o = @($I.Ops | Where-Object { $_[1] -eq $V })[0]; if ($o) { $o[0] } else { $V } } }
@@ -212,7 +220,7 @@ function Show-CgAba($j, $f) {
         for ($n = 0; $n -lt $l.Count; $n++) {
             $i = $l[$n]; $tp = $i.T; $v = "$($script:CgE.Novo[$i.K])"; $m = $v -ne $i.Hoje; $tx = New-CjT $i.N 13.5 $(if ($m) { '#F5B83D' } else { '#FFFFFF' }) $(if ($m) { 'SemiBold' } else { 'Normal' }); $tx.VerticalAlignment = 'Center'; if ($m) { $tx.ToolTip = "Hoje: $(Get-CgNome $i $i.Hoje)" }
             if ($tp -eq 'b') { $w = New-Object Windows.Controls.CheckBox; $w.Style = $win.FindResource('Switch'); $w.IsChecked = $v -eq '1'; $w.Tag = $i.K; $w.Margin = '0'; $w.VerticalAlignment = 'Center'; $w.Add_Click({ param($s) $script:CgE.Novo[[string]$s.Tag] = $(if ($s.IsChecked) { '1' } else { '0' }); $script:CgE.Pre = 'meu'; Show-CgAba $script:JogoSel $script:CgE.F }) }
-            else { $w = New-Object Windows.Controls.ComboBox; $w.Width = 150; $w.Tag = $i.K; foreach ($o in $i.Ops) { $ci = New-Object Windows.Controls.ComboBoxItem; $ci.Content = $o[0]; $ci.Tag = $o[1]; [void]$w.Items.Add($ci); if ($o[1] -eq $v) { $w.SelectedItem = $ci } }
+            else { $w = New-Object Windows.Controls.ComboBox; $w.Width = $(if ($i.Larg) { $i.Larg } else { 150 }); $w.Tag = $i.K; foreach ($o in $i.Ops) { $ci = New-Object Windows.Controls.ComboBoxItem; $ci.Content = $o[0]; $ci.Tag = $o[1]; [void]$w.Items.Add($ci); if ($o[1] -eq $v) { $w.SelectedItem = $ci } }
                 $w.Add_SelectionChanged({ param($s) if ($s.SelectedItem) { $script:CgE.Novo[[string]$s.Tag] = [string]$s.SelectedItem.Tag; $script:CgE.Pre = 'meu'; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-CgAba $script:JogoSel $script:CgE.F }) } }) }
             if ($i.X) { $q = New-Object Windows.Controls.StackPanel; $q.VerticalAlignment = 'Center'; $q.Margin = '0,0,10,0'; [void]$q.Children.Add($tx); [void]$q.Children.Add((New-CjT $i.X 12 '#9A9AA5')); $tx = $q }; $r = New-CjLado $tx $w; $r.Margin = '0,6,0,6'; [void]$g.Children[[math]::Floor($n / $met)].Children.Add($r)
         }
@@ -236,6 +244,6 @@ function Invoke-CgAplicar {
     try {
         $v = Save-CgFicha $f $m; $ref = ConvertTo-Json -InputObject @{ Id = $e.Id; V = @($v) } -Depth 5 -Compress
         Add-Mudanca 'Jogos' "$($f.Jogo): $($mu.Count) $(if ($mu.Count -gt 1) { 'opções' } else { 'opção' }) de vídeo" "$(($mu | Select-Object -First 3 | ForEach-Object { "$($_.N) $((Get-CgNome $_ $_.Hoje).ToLower())" }) -join ', ')$(if ($mu.Count -gt 3) { '...' })" $(switch ($e.Pre) { 'D' { 'Desempenho' } 'E' { 'Equilibrado' } 'Q' { 'Qualidade' } 'salva' { $e.Rot } default { 'do seu jeito' } }) 'cfgjogo' $ref
-        Log "$($f.Jogo): $($mu.Count) opção(ões) mudada(s) e conferida(s)."; $sv = $e.Pre -eq 'salva'; $script:CgE = $null; if ($sv) { Show-Jogo $script:JogoSel } else { Show-CgAba $script:JogoSel (Get-CgFicha $script:JogoSel) }; Show-Aviso "Pronto. Conferi o arquivo e as $($mu.Count) mudanças estão lá. Valem na próxima vez que o $($f.Jogo) abrir." $f.Jogo
+        Log "$($f.Jogo): $($mu.Count) opção(ões) mudada(s) e conferida(s)."; $sv = $e.Pre -eq 'salva'; $script:CgE = $null; if ($sv) { Show-Jogo $script:JogoSel } else { Show-CgAba $script:JogoSel (Get-CgFicha $script:JogoSel) }; Show-Aviso "Pronto. Conferi o arquivo e $(if ($mu.Count -gt 1) { "as $($mu.Count) mudanças estão lá. Valem" } else { 'a mudança está lá. Vale' }) na próxima vez que o $($f.Jogo) abrir." $f.Jogo
     } catch { Show-Aviso "Não mudei nada: $($_.Exception.Message)." $f.Jogo; if ($e.Pre -eq 'salva') { $script:CgE = $null; Show-Jogo $script:JogoSel } else { Show-CgAba $script:JogoSel $f } }
 }

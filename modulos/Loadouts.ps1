@@ -4,7 +4,22 @@
 
 # >>> loadouts
 $script:LdClasses = @{ AR = 'Fuzil'; SMG = 'Submetralhadora'; SR = 'Sniper'; LMG = 'Metralhadora leve'; MR = 'Fuzil de precisão'; BR = 'Fuzil de batalha'; SG = 'Escopeta'; Pistols = 'Pistola' }
-$script:LdPartes = @{ Muzzle = 'Boca'; Barrel = 'Cano'; Underbarrel = 'Acoplamento'; Magazine = 'Carregador'; 'Rear Grip' = 'Empunhadura traseira'; Stock = 'Coronha'; Laser = 'Laser'; Optic = 'Mira'; Ammunition = 'Munição'; Apex = 'Apex'; Bolt = 'Ferrolho'; Comb = 'Apoio de rosto'; 'Trigger Action' = 'Gatilho' }
+$script:LdPartes = @{ Muzzle = 'Boca'; Barrel = 'Cano'; Underbarrel = 'Acoplamento'; Magazine = 'Carregador'; 'Rear Grip' = 'Cabo'; Stock = 'Coronha'; Laser = 'Laser'; Optic = 'Lente'; Ammunition = 'Munição'; Apex = 'Apex'; Bolt = 'Ferrolho'; Comb = 'Apoio de rosto'; 'Trigger Action' = 'Gatilho' }
+# Nome do acessório em português, como nos Call of Duty anteriores (1.2.51). Marca e modelo não mudam; tipo que não está aqui fica em inglês
+$script:LdMuni = @(@('Overpressured', 'pressurizada'), @('High Velocity', 'alta velocidade'), @('High Grain', 'alta granularidade'), @('Low Grain', 'baixa granularidade'), @('Armor Piercing', 'perfurante'), @('Hollow Point', 'ponta oca'), @('Frangible', 'frangível'), @('Incendiary', 'incendiária'), @('Subsonic', 'subsônica'))
+$script:LdRegras = @{
+    Stock = @(@('^No Stock$', 'Sem coronha'), @('^Wire Stock$', 'Coronha de arame'), @('^(.+) Fixed Stock$', 'Coronha fixa $1'), @('^(.+) Retractable Stock$', 'Coronha retrátil $1'), @('^(.+) Stock$', 'Coronha $1'))
+    Grip = @(@('^(.+) Tac Grip$', 'Empunhadura tática $1'), @('^(.+) Grip$', 'Empunhadura $1')); Barrel = @(, @('^(.+) Barrel$', 'Cano $1')); Laser = @(, @('^(.+) Laser$', 'Laser $1')); Comb = @(, @('^(.+) Comb$', 'Apoio de rosto $1'))
+    Bolt = @(@('^(.+) Light Bolt$', 'Ferrolho leve $1'), @('^(.+) Quick Bolt$', 'Ferrolho rápido $1'), @('^(.+?)-? Bolt$', 'Ferrolho $1'))
+}
+function Get-LdPt([string]$Parte, [string]$Nome) {
+    if ($Parte -eq 'Magazine') { if ($Nome -match '^(\d+) Round (Mag|Drum)(?: Mag)?( [\d.]+)?$') { return "$(if ($Matches[2] -eq 'Drum') { 'Tambor' } else { 'Carregador' }) de $($Matches[1]) projéteis$("$($Matches[3])".Replace('.', ','))" }; return $Nome }
+    if ($Parte -eq 'Ammunition') {
+        if ($Nome -match '^(\S+) Slug Rounds$') { return "Balote $($Matches[1])" }
+        foreach ($m in $script:LdMuni) { if ($Nome -match "^(.+) $($m[0])$") { $c = $Matches[1] -replace '(?<=\d)\.(?=\d)', ','; if ($c -match '^(.+) NATO$') { $c = "Otan $($Matches[1])" } elseif ($c -match '^(.+) Cal$') { $c = "Calibre $($Matches[1])" }; return "$c $($m[1])" } }; return $Nome
+    }
+    $k = if ($Parte -in 'Underbarrel', 'Rear Grip') { 'Grip' } else { $Parte }; foreach ($r in @($script:LdRegras[$k] | Where-Object { $_ })) { if ($Nome -cmatch $r[0]) { return ($Nome -creplace $r[0], $r[1]) } }; $Nome
+}
 # texto que veio da internet: uma linha, sem controle, com tamanho limitado
 function Get-LdTx($V, [int]$Max = 60) { $x = ("$V" -replace '[\x00-\x1f\x7f]', ' ').Trim(); if ($x.Length -gt $Max) { $x.Substring(0, $Max) } else { $x } }
 function Get-LdCod($V) { $x = "$V".Trim().ToUpper(); if ($x -match '^[A-Z0-9]{2,6}(-[A-Z0-9]{1,8}){1,5}$') { $x } else { '' } }
@@ -138,7 +153,7 @@ function Show-Loadouts {
     $t = New-LdT "$($w.N)".ToUpper() $(if ($est) { 38 } else { 52 }) $script:LdOuro 'Bold'; $t.Margin = '0,4,0,0'; [void]$s.Children.Add($t); [void]$s.Children.Add((New-LdT "$(Get-LdPapel $w) · $($d[$m].Temp)" 14 '#C9D3E8')); $z = New-Object Windows.Controls.Border; $z.Height = 1; $z.Background = New-LdCor '#80F5C542'; $z.Margin = '50,12,50,14'; [void]$s.Children.Add($z)
     $meu = Join-Path $script:LdDir "meu-$($w.S).png"; $temMeu = Test-Path -LiteralPath $meu; $f = if ($temMeu) { Get-LdFigura $meu }; if (-not $f) { $f = Get-LdFigura (Get-LdArqImg $m $w) }
     if ($f) { $im = New-Object Windows.Controls.Image; $im.Source = $f; $im.Stretch = 'Uniform'; $im.StretchDirection = 'Both'; $im.MaxHeight = 190; $im.MaxWidth = [math]::Min(620, $f.PixelWidth * 1.6); $im.HorizontalAlignment = 'Center'; [Windows.Media.RenderOptions]::SetBitmapScalingMode($im, 'HighQuality'); [void]$s.Children.Add($im) } else { [void]$s.Children.Add((New-LdDesenho $k.Tipo)) }
-    $wa = New-Object Windows.Controls.StackPanel; $wa.Margin = '0,12,0,0'; $pf = if (@($w.A).Count -eq 4) { 2 } else { 3 }; $nf = 0; foreach ($a in @($w.A)) { if ($nf % $pf -eq 0) { $fi = New-Object Windows.Controls.StackPanel; $fi.Orientation = 'Horizontal'; $fi.HorizontalAlignment = 'Center'; [void]$wa.Children.Add($fi) }; $nf++; $q = New-Object Windows.Controls.StackPanel; $q.Width = $(if ($est) { 190 } else { 215 }); $q.Margin = '4,6'; [void]$q.Children.Add((New-LdT $(if ($script:LdPartes[$a.P]) { $script:LdPartes[$a.P] } else { $a.P }) 13 '#C9D3E8')); [void]$q.Children.Add((New-LdT $a.N 15 $script:LdOuro 'SemiBold')); [void]$fi.Children.Add($q) }; [void]$s.Children.Add($wa); [void]$po.Children.Add($bd)
+    $wa = New-Object Windows.Controls.StackPanel; $wa.Margin = '0,12,0,0'; $pf = if (@($w.A).Count -eq 4) { 2 } else { 3 }; $nf = 0; foreach ($a in @($w.A)) { if ($nf % $pf -eq 0) { $fi = New-Object Windows.Controls.StackPanel; $fi.Orientation = 'Horizontal'; $fi.HorizontalAlignment = 'Center'; [void]$wa.Children.Add($fi) }; $nf++; $q = New-Object Windows.Controls.StackPanel; $q.Width = $(if ($est) { 190 } else { 215 }); $q.Margin = '4,6'; [void]$q.Children.Add((New-LdT $(if ($script:LdPartes[$a.P]) { $script:LdPartes[$a.P] } else { $a.P }) 13 '#C9D3E8')); $pt = Get-LdPt $a.P $a.N; [void]$q.Children.Add((New-LdT $pt 15 $script:LdOuro 'SemiBold')); if ($pt -cne $a.N) { [void]$q.Children.Add((New-LdT $a.N 12 '#8F9BB8')) }; [void]$fi.Children.Add($q) }; [void]$s.Children.Add($wa); [void]$po.Children.Add($bd)
     $dir = New-Object Windows.Controls.StackPanel; [void]$dir.Children.Add($po)
     if ($script:LdEd) {
         $c = New-CjCartao; [void]$c.S.Children.Add((New-CjT "Do seu jeito: $($w.N)" 16 '#FFFFFF' 'SemiBold')); $e = @{ P = @() }; $script:LdUi.Ed = $e; $cx = { param($n, $v) $q = New-Object Windows.Controls.StackPanel; $q.Width = 200; $q.Margin = '0,10,12,0'; [void]$q.Children.Add((New-CjT $n 12.5 '#9A9AA5')); $b = New-Object Windows.Controls.TextBox; $b.Text = $v; $b.Padding = '10,6'; $b.Margin = '0,4,0,0'; [void]$q.Children.Add($b); $q }

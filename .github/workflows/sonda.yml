@@ -1,0 +1,26 @@
+name: sonda
+on: { push: { branches: [sonda-motores] } }
+jobs:
+  s:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - { shell: powershell, run: 'Set-Culture pt-BR' }
+      - { shell: powershell, run: 'try { .\testes\nvidia.ps1; .\testes\aviso.ps1; .\testes\configjogo.ps1; .\testes\boot.ps1; .\testes\inicio.ps1; .\testes\limpeza.ps1; .\testes\ficha.ps1; .\testes\montar.ps1; .\testes\mapas.ps1; .\testes\relogio.ps1; .\testes\apk.ps1; .\testes\loadouts.ps1; .\testes\analise.ps1 } catch { "NV FALHA: $_ $($_.InvocationInfo.PositionMessage)" }; gcc -shared -O0 -w -static -o C:\falsa.dll testes/nvapi-falsa.c; gcc -O1 -w -static -o C:\adbf.exe testes/adb-falso.c; gcc -O1 -w -static -mwindows -o C:\cod.exe testes/quadros.c -ld3d11 -ldxgi -lwinmm; exit 0' }
+      - { shell: powershell, run: 'try { .\testes\jogos.ps1 } catch { "BK FALHA: $_"; exit 0 }' }
+      - shell: powershell
+        run: |
+          $ErrorActionPreference='Continue'
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "$_" }
+          $d="$env:ProgramFiles\Odin"; md $d | Out-Null; Copy-Item Odin.ps1,NOVIDADES.txt,odin.ico,modulos $d -Recurse
+          $t=[IO.File]::ReadAllText("$d\Odin.ps1"); $g=[IO.File]::ReadAllText("$pwd\gancho.ps1"); $k='    [void]$app.Run()'; if ($t.IndexOf($k) -lt 0) { throw 'sem ponto' }
+          [IO.File]::WriteAllText("$d\Odin.ps1",$t.Replace($k,"$g`r`n$k"),(New-Object Text.UTF8Encoding $true))
+          md C:\ProgramData\Odin -Force | Out-Null; '{"Tema":"Neon","VidroMigrado":true,"Bemvindo":true,"UltVersaoVista":"1.2.51"}' | Set-Content C:\ProgramData\Odin\config.json -Encoding UTF8
+          $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -File `"$d\Odin.ps1`"" -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
+          for ($i=0;$i -lt 85 -and -not $p.HasExited;$i++) { Start-Sleep 3 }
+          "vivo: $(-not $p.HasExited)"
+          '=== r'; gc C:\gancho\r.txt; '=== log'; gc C:\gancho\log.txt -Encoding UTF8; '=== err'; gc err.txt | select -First 80
+          gci C:\gancho\*.jpg | % { 'JPG64:'+$_.BaseName+':'+[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }
+          Get-Process powershell,adb,winget -EA SilentlyContinue | ? { $_.Id -ne $PID } | Stop-Process -Force -EA SilentlyContinue
+          exit 0

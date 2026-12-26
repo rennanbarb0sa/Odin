@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.2.51 (26/12/2026)
+
+- MW4: Geração de Quadros agora tem as quatro escolhas do jogo: Desligado, NVIDIA DLSS, AMD FSR e Intel XeSS Frame Generation
+- Loadouts: acessórios das armas em português, com o nome em inglês pequeno embaixo
+
 ## 1.2.50 (26/12/2026)
 
 - Loadouts: aba nova na Central de jogos com as armas meta do MW4 Multiplayer e do Warzone, com acessórios, vantagens e equipamento
