@@ -9,18 +9,18 @@ static const char *pega(const char *k, const char *p) { for (int i = 0; i < n; i
 static void poe(const char *k, const char *v) { int i = 0; while (i < n && strcmp(ch[i], k)) i++; if (i == n) n++; strncpy(ch[i], k, 199); strncpy(va[i], v, 79); grava(); }
 int main(int c, char **v) {
     char s[4000] = "", a[200], b[200], ser[80] = ""; int i = 1; if (c > 2 && !strcmp(v[1], "-s")) { strncpy(ser, v[2], 79); i = 3; } for (; i < c; i++) { strcat(s, v[i]); strcat(s, " "); } if (*s) s[strlen(s) - 1] = 0;
-    if (!strcmp(ser, "FORA")) { fprintf(stderr, "adb: device 'FORA' not found\n"); return 1; } int tv = !strncmp(ser, "TV", 2); le(); char *q = s; if (!strncmp(q, "shell ", 6)) q += 6;
+    if (!strcmp(ser, "FORA")) { fprintf(stderr, "adb: device 'FORA' not found\n"); return 1; } int tv = !strncmp(ser, "TV", 2) || !strncmp(ser, "192.168.16.40", 13); le(); char *q = s; if (!strncmp(q, "shell ", 6)) q += 6;
 #define TEM(x) (strstr(q, x) != 0)
     /* sem aparelho escolhido: procurar, parear e conectar. O relogio (RELOGIO) so aparece depois de conectado */
 #define RELOGIO "192.168.16.20:41000"
     if (!*ser) {
-        if (TEM("devices")) { printf("List of devices attached\n"); if (!*pega("celcai", "")) printf("CEL1 device product:e3q model:SM_S928B transport_id:1\n"); if (*pega("celcon", "")) printf("192.168.16.30:5000 device product:e3q model:SM_S928B transport_id:3\n"); if (*pega("tvcon", "")) printf("192.168.16.40:5555 device product:t model:TV transport_id:4\n"); if (*pega("relcon", "")) printf(RELOGIO " device product:x model:SM_L705F transport_id:2\n"); }
+        if (TEM("devices")) { printf("List of devices attached\n"); if (!*pega("celcai", "")) printf("CEL1 device product:e3q model:SM_S928B transport_id:1\n"); if (*pega("celcon", "")) printf("192.168.16.30:5000 device product:e3q model:SM_S928B transport_id:3\n"); if (*pega("celmdns", "")) printf("adb-SNCEL-abc (2)._adb-tls-connect._tcp device product:e3q model:SM_S928B transport_id:7\n"); if (*pega("tvcon", "")) printf("192.168.16.40:5555 device product:t model:TV transport_id:4\n"); if (*pega("relcon", "")) printf(RELOGIO " device product:x model:SM_L705F transport_id:2\n"); }
         else if (!strncmp(s, "pair ", 5)) { if (strstr(s, "123456")) { poe("par", "1"); puts("Successfully paired to 192.168.16.20:37001 [guid=adb-SNREL-x]"); } else puts("Failed: Wrong password or connection was dropped."); }
         else if (TEM("mdns services")) { puts("List of discovered mdns services"); if (*pega("par", "")) puts("adb-SNREL-abc\t_adb-tls-connect._tcp\t" RELOGIO); }
         else if (!strncmp(s, "connect 192.168.16.30", 21) && !*pega("celoff", "")) { poe("celcon", "1"); puts("connected to 192.168.16.30:5000"); }
         else if (!strncmp(s, "connect 192.168.16.40", 21)) { poe("tvcon", "1"); puts("connected to 192.168.16.40:5555"); }
         else if (!strncmp(s, "connect ", 8)) { if (strstr(s, RELOGIO) && *pega("par", "")) { poe("relcon", "1"); puts("connected to " RELOGIO); } else printf("failed to connect to '%s'\n", s + 8); }
-        else if (!strncmp(s, "disconnect ", 11)) { poe("relcon", ""); puts("disconnected"); }
+        else if (!strncmp(s, "disconnect ", 11)) { if (strstr(s, "192.168.16.30")) poe("celcon", ""); else if (strstr(s, "adb-SNCEL")) poe("celmdns", *pega("teima", "") ? "1" : ""); else if (strstr(s, "192.168.16.40")) poe("tvcon", ""); else poe("relcon", ""); if (*pega("teima", "")) poe("teima", ""); puts("disconnected"); }
         return 0;
     }
     /* instalar APK: o nome do arquivo escolhe a resposta; "caiu" derruba o aparelho no meio */

@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.52'
+$OdinVersion = '1.2.53'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -763,7 +763,7 @@ $LogFile    = Join-Path $DataDir 'log.txt'
 # ---------------------------------------------------------------- Infra de tarefas em segundo plano
 $LogQ = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
 $ResQ = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
-$Sync = [hashtable]::Synchronized(@{ Run = $true; Stats = $null; Adb = $null; Serial = $null; Prog = [hashtable]::Synchronized(@{}); Comecou = [hashtable]::Synchronized(@{}); Criadas = [hashtable]::Synchronized(@{}); TickEtapa = ''; TickIni = $null })
+$Sync = [hashtable]::Synchronized(@{ Run = $true; Stats = $null; Adb = $null; Serial = $null; Prog = [hashtable]::Synchronized(@{}); Comecou = [hashtable]::Synchronized(@{}); CelDesl = [hashtable]::Synchronized(@{}); Criadas = [hashtable]::Synchronized(@{}); TickEtapa = ''; TickIni = $null })
 $script:Jobs = New-Object System.Collections.ArrayList
 $Handlers = @{}   # resultados das tarefas em segundo plano; cada parte do ROdin registra os seus
 
@@ -928,6 +928,13 @@ function Fmt([double]$b) {
     elseif ($b -ge 1GB) { '{0:N2} GB' -f ($b / 1GB) }
     elseif ($b -ge 1MB) { '{0:N1} MB' -f ($b / 1MB) }
     else { '{0:N0} KB' -f ($b / 1KB) }
+}
+# Nome de venda do celular. A Samsung não informa no sistema, então vem da lista; modelo fora dela usa o nome que está no aparelho
+$script:ModSam = 'S901=S22 S906=S22+ S908=S22_Ultra S911=S23 S916=S23+ S918=S23_Ultra S711=S23_FE S921=S24 S926=S24+ S928=S24_Ultra S721=S24_FE S931=S25 S936=S25+ S937=S25_Edge S938=S25_Ultra S731=S25_FE S942=S26 S947=S26+ S948=S26_Ultra G970=S10e G973=S10 G975=S10+ G980=S20 G981=S20_5G G985=S20+ G986=S20+_5G G988=S20_Ultra G780=S20_FE G781=S20_FE_5G G990=S21_FE G991=S21 G996=S21+ G998=S21_Ultra F711=Z_Flip3 F721=Z_Flip4 F731=Z_Flip5 F741=Z_Flip6 F766=Z_Flip7 F926=Z_Fold3 F936=Z_Fold4 F946=Z_Fold5 F956=Z_Fold6 F966=Z_Fold7 A035=A03 A037=A03s A045=A04 A047=A04s A055=A05 A057=A05s A065=A06 A125=A12 A127=A12 A135=A13 A136=A13_5G A145=A14 A146=A14_5G A155=A15 A156=A15_5G A165=A16 A166=A16_5G A217=A21s A225=A22 A235=A23 A236=A23_5G A245=A24 A256=A25_5G A266=A26_5G A315=A31 A325=A32 A326=A32_5G A336=A33_5G A346=A34_5G A356=A35_5G A366=A36_5G A515=A51 A525=A52 A526=A52_5G A528=A52s_5G A536=A53_5G A546=A54_5G A556=A55_5G A566=A56_5G A715=A71 A725=A72 A736=A73_5G M135=M13 M146=M14_5G M156=M15_5G M336=M33_5G M346=M34_5G M356=M35_5G M526=M52_5G M536=M53_5G M546=M54_5G M556=M55_5G'
+function Get-NomeModelo([string]$Mk, [string]$Md, [string]$Dn = '') {
+    if ($Md -match '^SM-([A-Z]\d{3})' -and $script:ModSam -match "(?:^| )$($matches[1])=(\S+)") { return ($matches[1] -replace '_', ' ') }
+    $x = "$Mk".Trim(); if (-not $x -and "$Dn".Trim() -notin '', 'null' -and $Dn -notmatch '[\r\n]|(?i)exception|error') { $x = "$Dn".Trim() }
+    if ($x) { $x -replace '^(?i)(samsung )?galaxy (?=(?:[SAMF]|Z|Note|Tab)\s?\w)', '' } else { $Md }
 }
 function A {
     $sr = $Sync.Serial; if ($Ser) { $sr = $Ser }
@@ -2869,6 +2876,7 @@ $xamlText = @'
                   <TextBlock x:Name="tPartidaStatus" Text="● Desligado" Foreground="#C5C5C5" FontSize="18" FontWeight="SemiBold"/>
                   <TextBlock x:Name="tPartidaResumo" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
                   <TextBlock x:Name="tPartidaAuto" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  <StackPanel x:Name="spPartidaFech" Orientation="Horizontal" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock x:Name="tPartidaFech" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,0,12,0"/><Button x:Name="btnPartidaReabrir" Content="Reabrir" Style="{StaticResource Ghost}" MinHeight="30" Padding="12,3" Margin="0" VerticalAlignment="Center"/></StackPanel>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -2877,7 +2885,7 @@ $xamlText = @'
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock Text="Fechar estes programas" Style="{StaticResource H2}"/>
-                  <TextBlock Text="Os marcados ficam salvos para a próxima partida." Style="{StaticResource Sub}" FontSize="11" Margin="0,0,0,8"/>
+                  <TextBlock Text="Marcar ou desmarcar já salva. O ROdin pede para fechar e nunca força: se houver algo para salvar, o programa fica aberto." TextWrapping="Wrap" Style="{StaticResource Sub}" FontSize="11" Margin="0,0,0,8"/>
                   <Button x:Name="btnPartidaLista" Content="Atualizar lista" Style="{StaticResource Ghost}" HorizontalAlignment="Left"/>
                   <WrapPanel x:Name="wpPartidaProcs"/>
                 </StackPanel>
@@ -5947,7 +5955,7 @@ function Show-Toast([string]$titulo, [string]$texto, [object[]]$botoes, [string]
 function Invoke-RodinLink([string]$l) {
     $l = "$l".Trim() -replace '^rodin:(//)?', '' -replace '/$', ''; if (-not $l) { return }
     $win.Show(); if ($win.WindowState -eq 'Minimized') { $win.WindowState = 'Normal' }; $win.Activate() | Out-Null
-    switch -Regex ($l) { '^acao/atualizar$' { Invoke-UpdLink 'atualizar'; return } '^acao/loadouts$' { Go-Page 'pOtimizar|load'; return } '^acao/novidades$' { Invoke-UpdLink 'novidades'; return } '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
+    switch -Regex ($l) { '^acao/atualizar$' { Invoke-UpdLink 'atualizar'; return } '^acao/reabrir$' { Invoke-PartidaReabrir; return } '^acao/loadouts$' { Go-Page 'pOtimizar|load'; return } '^acao/novidades$' { Invoke-UpdLink 'novidades'; return } '^acao/ram$' { try { [void][OdinNative.Mem]::PurgeStandby(); Log 'Memória em espera liberada.' } catch {} } '^acao/limpeza$' { try { Start-LimpezaRapida } catch {} } '^p[A-Za-z]+' { Go-Page $l } }
 }
 $script:AbrirTimer = New-Object Windows.Threading.DispatcherTimer; $script:AbrirTimer.Interval = [TimeSpan]::FromMilliseconds(700)
 $script:AbrirTimer.Add_Tick({
@@ -5993,7 +6001,7 @@ function Start-JogoSessao($j, $pr) {
             if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }
             $gp = $txtGameProc.Text; $gpath = $txtGamePath.Text; $l = $oLaunch.IsChecked
             $oLaunch.IsChecked = $false; $txtGameProc.Text = $pr.ProcessName
-            Start-Partida
+            Start-Partida -SemFechar:(Test-JogoAntes $pr)
             $oLaunch.IsChecked = $l; $txtGameProc.Text = $gp; $txtGamePath.Text = $gpath; $script:Cfg.GameProc = $gp; $script:Cfg.GamePath = $gpath; Save-Cfg
             if ($script:Partida) { $script:Partida.Perfil = $true; $script:Partida.Prio = $false; $s.Partida = $true; $s.Itens += 'Modo Partida' }
         }
@@ -7043,18 +7051,19 @@ $bdMobHero.Add_SizeChanged({ try { Set-LayoutAparelho 'Mob' 'btnApk' 340 } catch
 function Update-MobDevCard {
     $d = $script:MobAlvo; $v = $script:MobVisaoUlt
     if ($d) {
-        $tMobDevEstado.Text = 'Conectado'; $tMobDevEstado.Foreground = Brush '#6CCB5F'; $imgMobDev.Opacity = 1
+        $script:CelDeslNome = ''; $tMobDevEstado.Text = 'Conectado'; $tMobDevEstado.Foreground = Brush '#6CCB5F'; $imgMobDev.Opacity = 1
         $tMobDevNome.Text = "$($d.Nome)"
-        $sub = @(); if ($d.And) { $sub += "Android $($d.And)" }; if ($v -and $null -ne $v.Nv) { $sub += "bateria $($v.Nv)%" }
+        $sub = @(); if ($d.Mod -and $d.Mod -ne $d.Nome) { $sub += $d.Mod }; if ($d.And) { $sub += "Android $($d.And)" }; if ($v -and $null -ne $v.Nv) { $sub += "bateria $($v.Nv)%" }
         $tMobDevSub.Text = $sub -join ' · '
         $btnMobDesconectar.Content = 'Desconectar'
         $tMobHeroChip.Text = 'Dispositivo conectado'; $tMobHeroChip.Foreground = Brush '#FF4ADE80'; $elMobHeroChip.Fill = Brush '#FF22C55E'; $bdMobHeroChip.Background = Brush '#1F22C55E'; $bdMobHeroChip.BorderBrush = Brush '#5922C55E'
         $bdMobConIc.BorderBrush = Brush '#6CCB5F'; $tMobConIc.Foreground = Brush '#6CCB5F'
-        $via = if ("$($d.Serial)" -match ':\d+$') { 'pelo Wi-Fi' } else { 'via cabo USB' }
+        $via = if ($d.Via -eq 'Wi-Fi') { 'pelo Wi-Fi' } else { 'via cabo USB' }
         $tAdbStatus.Text = "ADB pronto. Conectado $via.`nDispositivo: $($d.Nome)$(if ($d.And) { "  |  Android $($d.And)" })"
     } else {
         $tMobDevEstado.Text = 'Nenhum celular'; $tMobDevEstado.Foreground = Brush '#9A9AA5'; $imgMobDev.Opacity = 0.45
-        $tMobDevNome.Text = ''; $tMobDevSub.Text = 'Conecte pelo cabo USB ou sem cabo, nos passos desta tela.'
+        $tMobDevNome.Text = ''; $tMobDevSub.Text = $(if ($script:CelDeslNome) { "$($script:CelDeslNome) desconectado. Só volta quando você clicar em Conectar." } else { 'Conecte pelo cabo USB ou sem cabo, nos passos desta tela.' })
+        if ($Sync.Adb) { $tAdbStatus.Text = 'ADB pronto. Nenhum celular conectado.' }
         $btnMobDesconectar.Content = 'Procurar celulares'
         $tMobHeroChip.Text = 'Nenhum celular conectado'; $tMobHeroChip.Foreground = Brush '#FFB7C8E4'; $elMobHeroChip.Fill = Brush '#FF8FA6C8'; $bdMobHeroChip.Background = Brush '#26B7C8E4'; $bdMobHeroChip.BorderBrush = Brush '#4DB7C8E4'
         $bdMobConIc.BorderBrush = Brush '#9A9AA5'; $tMobConIc.Foreground = Brush '#9A9AA5'
@@ -7079,7 +7088,7 @@ $jobDevs = {
     & $Sync.Adb start-server 2>&1 | Out-Null
     $vistos = @{}; $tvs = 0; $rels = New-Object System.Collections.ArrayList
     $devs = @(& $Sync.Adb devices -l 2>&1 | Select-Object -Skip 1 | Where-Object { "$_".Trim() -and "$_" -notmatch '^\*' } | ForEach-Object {
-        $p = "$_" -split '\s+'; $ser = $p[0]; $st = $p[1]
+        $p = if ("$_" -match '^(.+?)\s+(device|offline|unauthorized|authorizing|connecting|recovery|sideload)\b') { @($matches[1], $matches[2]) } else { "$_" -split '\s+' }; $ser = $p[0]; $st = $p[1]
         $model = if ("$_" -match 'model:(\S+)') { $matches[1] -replace '_', ' ' } else { '' }
         $via = if ($ser -match '^\d+\.\d+\.\d+\.\d+:\d+$') { 'Wi-Fi' } elseif ($ser -match '_adb-tls-connect') { 'Wi-Fi' } else { 'Cabo USB' }
         $nome = $model; $and = ''; $tv = $false; $rel = $false; $mk = ''; $md = ''; $sn = $ser; $ipw = ''; $ptw = ''
@@ -7089,12 +7098,15 @@ $jobDevs = {
             $car = & $q 'ro.build.characteristics'; $tv = ($car -match 'tv') -or ($ser -eq $Sync.TvSerial); $rel = $car -match 'watch'
             $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'
             $nome = if ($mk) { $mk } elseif ($md) { $md } else { $model }; $and = & $q 'ro.build.version.release'; $sn = & $q 'ro.serialno'; if (-not $sn) { $sn = $ser }
+            # a pessoa desconectou: se o Android ligou de novo sozinho, derruba e não mostra
+            if ($via -eq 'Wi-Fi' -and $Sync.CelDesl -and $Sync.CelDesl.ContainsKey($sn)) { & $Sync.Adb disconnect $ser 2>&1 | Out-Null; return }
+            if (-not $tv -and -not $rel) { $nome = Get-NomeModelo $mk $md; if ($nome -eq $md) { $nome = Get-NomeModelo $mk $md (& $Sync.Adb -s $ser shell settings get global device_name 2>&1 | Out-String).Trim() } }
         } elseif ($ser -eq $Sync.TvSerial) { $tv = $true }
         if ($tv) { $tvs++; return }
         if ($vistos[$sn]) { return }; $vistos[$sn] = $true
         if ($st -eq 'device' -and $via -eq 'Wi-Fi' -and -not $ipw) { foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln".Contains(($ser -replace '\._adb-tls-connect.*$', '')) -and "$ln" -match '(\d+\.\d+\.\d+\.\d+):(\d+)') { $ipw = $matches[1]; $ptw = $matches[2]; break } } }
         if ($rel) { [void]$rels.Add(@{ Serial = $ser; Nome = $nome; Mod = $md; Mk = $mk; Via = $(if ($via -eq 'Wi-Fi') { $via } else { 'cabo' }); And = $and; Ok = $true; Sn = $sn; Ip = $ipw; Porta = $ptw }); return }
-        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw }
+        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw; Mod = $md }
     })
     Log ("{0} celular(es) encontrado(s)." -f $devs.Count)
     Send 'AdbDevs' @{ Devs = $devs; Tvs = $tvs; Rels = @($rels) }
@@ -7125,7 +7137,7 @@ $jobConnect = {
         Send 'ConnRes' @{ Ok = $false; T = $m } }
 }
 $Handlers['PairRes'] = { param($v) if (Receive-RelPar $v) { return }; $tPairRes.Text = $v.T; $tPairRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#FF99A4' }; $btnPair.IsEnabled = $true }
-$Handlers['ConnRes'] = { param($v) if (Receive-RelCon $v) { return }; if ($v.Ok) { $script:CelEsquecido = @{} }; $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
+$Handlers['ConnRes'] = { param($v) if ($v.Ok) { Set-CelDesl '' }; if (Receive-RelCon $v) { return }; if ($v.Ok) { $script:CelEsquecido = @{} }; $tConnRes.Text = $v.T; $tConnRes.Foreground = if ($v.Ok) { Brush '#86EFAC' } else { Brush '#F5B83D' }; if ($v.Ip) { $txtWifiIp.Text = $v.Ip }; $btnConnect.IsEnabled = $true }
 $btnAdbProcurar.Add_Click({ if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs } else { Log 'Baixe o ADB primeiro.' } })
 function Start-MobVisao { Start-Task 'Visão geral do celular' $jobMobVisao @{ Bk = [string]$script:Cfg.MobBackupDir } }
 $cbDev.Add_SelectionChanged({ if ($cbDev.SelectedItem) { $Sync.Serial = $cbDev.SelectedItem.Tag; if ($Sync.Serial) { Start-MobVisao } else { $ugMobVisao.Children.Clear(); $bdMobAvisos.Visibility = 'Collapsed' } } })
@@ -7150,7 +7162,7 @@ function Show-MobDevs($devs, [int]$tvs) {
         [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
         $tx = New-Object Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
         $n = New-Object Windows.Controls.TextBlock; $n.Text = "$($d.Nome)"; $n.FontWeight = 'SemiBold'
-        $s2 = New-Object Windows.Controls.TextBlock; $s2.FontSize = 12; $s2.Foreground = Brush '#9A9AA5'; $s2.Text = (@($d.Via, $(if ($d.Serial -match ':\d+$') { $d.Serial }), $(if ($d.And) { "Android $($d.And)" })) | Where-Object { $_ }) -join ' · '
+        $s2 = New-Object Windows.Controls.TextBlock; $s2.FontSize = 12; $s2.Foreground = Brush '#9A9AA5'; $s2.Text = (@($(if ($d.Mod -and $d.Mod -ne $d.Nome) { $d.Mod }), $d.Via, $(if ($d.Serial -match ':\d+$') { $d.Serial }), $(if ($d.And) { "Android $($d.And)" })) | Where-Object { $_ }) -join ' · '
         [void]$tx.Children.Add($n); [void]$tx.Children.Add($s2); [void]$dp.Children.Add($tx)
         if ($d.Ok) { $dp.Add_MouseLeftButtonUp({ param($s) $cbDev.SelectedIndex = [array]::IndexOf(@($script:MobDevs), $s.Tag); Show-MobDevs $script:MobDevs $script:MobTvs }) }
         [void]$spMobDevs.Children.Add($dp) }
@@ -7960,14 +7972,35 @@ function Pick-Apk {
 }
 $btnShot.Add_Click({ Take-Shot 'And' })
 $btnMobSaibaMais.Add_Click({ Show-Aviso "Como conectar o celular ao ROdin:`n`n1. No celular: Configurações > Sobre o telefone > Informações do software. Toque 7 vezes em Número de compilação até aparecer 'Você é um desenvolvedor'.`n2. Volte e abra Opções do desenvolvedor. Ligue a Depuração USB.`n3. Pelo cabo: conecte o cabo, escolha 'Transferência de arquivos' e toque em Permitir no aviso do celular.`n4. Sem cabo (Android 11 ou mais novo): ligue a Depuração por Wi-Fi e siga os Passos 1 e 2 desta aba.`n5. Clique em Procurar celulares." -Titulo 'Conectar o celular' })
+# O mesmo aparelho pode estar ligado por duas conexões Wi-Fi: a do ROdin (IP e porta) e a que o Android abre sozinho. Derruba todas e confere (1.2.53)
+$jobCelDesl = {
+    $acha = { @(foreach ($ln in @(& $Sync.Adb devices 2>&1 | Select-Object -Skip 1)) {
+        if ("$ln" -notmatch '^(.+?)\s+(device|offline|unauthorized|authorizing|connecting)\b') { continue }; $x = $matches[1]; $st = $matches[2]
+        if ($x -notmatch '^\d+\.\d+\.\d+\.\d+:\d+$|_adb-tls-connect') { continue }
+        if ($x -eq $Arg.Serial -or ($Arg.Sn -and $x -like "adb-$($Arg.Sn)-*") -or ($Arg.Ip -and $x.StartsWith("$($Arg.Ip):")) -or ($Arg.Sn -and $st -eq 'device' -and ("$(& $Sync.Adb -s $x shell getprop ro.serialno 2>&1)").Trim() -eq $Arg.Sn)) { $x } }) }
+    $n = 0; $limpo = 0; $l = @()
+    for ($i = 0; $i -lt 8 -and $limpo -lt 2; $i++) { $l = @(& $acha); if ($l.Count) { $limpo = 0; foreach ($x in $l) { & $Sync.Adb disconnect $x 2>&1 | Out-Null; $n++; Log "Desconectado: $x" }; Start-Sleep -Milliseconds 400 } else { $limpo++; if ($limpo -lt 2) { Start-Sleep -Milliseconds 1000 } } }
+    if ($Arg.Rel) { Send 'AdbPath' $null } else { Send 'CelDesl' @{ Ok = ($limpo -ge 2); Nome = $Arg.Nome; N = $n } }
+}
+function Set-CelDesl([string]$Id, $Ip) {   # quem a pessoa desconectou, lembrado até ela clicar em Conectar
+    if (-not $Id) { $Sync.CelDesl.Clear() } elseif ($null -ne $Ip) { $Sync.CelDesl[$Id] = "$Ip" } else { $Sync.CelDesl.Remove($Id) }
+    $script:Cfg.CelDeslig = @(foreach ($k in @($Sync.CelDesl.Keys)) { @{ Id = $k; Ip = "$($Sync.CelDesl[$k])" } }); Save-Cfg
+}
+function Stop-Celular($d) {
+    if (-not $d) { return }; if ($d.Via -ne 'Wi-Fi') { Show-Aviso 'Este celular está conectado pelo cabo USB. Para desconectar, é só tirar o cabo.' 'Desconectar'; return }
+    if ($d.Sn) { Set-CelDesl "$($d.Sn)" "$($d.Ip)" }; $script:CelAutoTentou = $true; $c = @((Get-CelSalvos) | ForEach-Object { $_ } | Where-Object { $_ -and "$($_.Id)" -eq "$($d.Sn)" })[0]
+    $tMobSalvosRes.Text = 'Desconectando...'; $tMobSalvosRes.Foreground = Brush '#B9B9C2'; $tMobSalvosRes.Visibility = 'Visible'
+    Start-Task 'Desconectar o celular' $jobCelDesl @{ Serial = "$($d.Serial)"; Sn = "$($d.Sn)"; Ip = "$($d.Ip)"; Nome = $(if ($c) { Get-CelNome $c } else { "$($d.Nome)" }) }
+    if ($script:MobAlvo -and $script:MobAlvo.Sn -eq $d.Sn) { $script:MobAlvo = $null; $Sync.Serial = $null; try { Update-MobDevCard } catch {} }
+}
+$Handlers['CelDesl'] = { param($v)
+    $script:CelDeslNome = $(if ($v.Ok) { "$($v.Nome)" } else { '' }); try { Update-MobDevCard } catch {}
+    $tMobSalvosRes.Text = $(if ($v.Ok) { "✓ $($v.Nome) desconectado. Só volta quando você clicar em Conectar." } else { "O $($v.Nome) continua se conectando sozinho. Desligue a Depuração por Wi-Fi nele." }); $tMobSalvosRes.Foreground = Brush $(if ($v.Ok) { '#86EFAC' } else { '#F5B83D' }); $tMobSalvosRes.Visibility = 'Visible'
+    Start-Task 'Procurar celulares' $jobDevs; if ($pDispositivos.Visibility -eq 'Visible') { Start-Hub } }
 $btnMobDesconectar.Add_Click({
     $d = $script:MobAlvo
     if (-not $d) { Invoke-Clique $btnAdbProcurar; return }
-    if ("$($d.Serial)" -match ':\d+$') {
-        Start-Task 'Desconectar o celular' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "Celular desconectado ($Arg)." } "$($d.Serial)"
-        $script:MobAlvo = $null; $Sync.Serial = $null; try { Update-MobDevCard } catch {}
-        Start-Task 'Procurar celulares' $jobDevs
-    } else { Show-Aviso 'Este celular está conectado pelo cabo USB. Para desconectar, é só tirar o cabo.' 'Desconectar' }
+    Stop-Celular $d
 })
 $btnMobRodDiag.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $gdMobGeral.BringIntoView() } catch {}; Invoke-Clique $btnAndDiag })
 $btnMobRodLimpeza.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $btnAndLimpar.BringIntoView() } catch {} })
@@ -8656,9 +8689,14 @@ $Handlers['PingJogos'] = { param($v)
 
 # ================================================================= MODO PARTIDA
 $CfgFile = $CfgPath
-$script:Cfg = @{ Fechar = @('msedge', 'chrome', 'WhatsApp', 'WhatsApp.Root', 'OneDrive', 'Teams', 'ms-teams', 'Spotify'); GamePath = ''; GameProc = '' }
+$script:Cfg = @{ Fechar = @('WhatsApp', 'WhatsApp.Root', 'OneDrive', 'Teams', 'ms-teams', 'Spotify'); GamePath = ''; GameProc = '' }
 if (Test-Path $CfgFile) { try { $o = Get-Content $CfgFile -Raw | ConvertFrom-Json; foreach ($p in $o.PSObject.Properties) { $script:Cfg[$p.Name] = $p.Value } } catch {} }
+foreach ($c in @($script:Cfg.CelDeslig)) { if ($c -and $c.Id) { $Sync.CelDesl["$($c.Id)"] = "$($c.Ip)" } }
 function Save-Cfg { try { $script:Cfg | ConvertTo-Json -Depth 4 | Set-Content $CfgFile -Encoding UTF8 } catch {} }
+# Navegador só fecha se a pessoa marcar: quem já tinha a lista perde os navegadores dela uma vez (1.2.53)
+$script:Navegadores = @('msedge', 'chrome', 'firefox', 'brave', 'opera', 'vivaldi')
+if (-not $script:Cfg.NavFora) { $script:Cfg.NavFora = $true; $script:Cfg.Fechar = @(@($script:Cfg.Fechar) | Where-Object { $_ -and $_ -notin $script:Navegadores }); Save-Cfg }
+$script:RodinIni = try { (Get-Process -Id $PID).StartTime } catch { Get-Date }
 # Fechar no X manda para a bandeja (padrão desde a 1.2.12; quem desligar em Configurações continua desligado)
 if ($null -eq $script:Cfg.Bandeja) { $script:Cfg.Bandeja = $true }
 # Passa para o visual de vidro uma única vez (depois disso vale o que a pessoa escolher em Configurações)
@@ -8676,12 +8714,12 @@ function Load-PartidaProcs {
     $names = @($running + @($script:Cfg.Fechar)) | Where-Object { $_ -and $SkipProcs -notcontains $_ } | Sort-Object -Unique
     $mem = @{}; foreach ($pr in @(Get-Process)) { $mem[$pr.ProcessName] = [double]$mem[$pr.ProcessName] + $pr.WorkingSet64 }
     $leves = @('Spotify', 'Discord')  # voz e música costumam ficar abertos
-    $sugere = @('msedge', 'chrome', 'firefox', 'WhatsApp', 'Teams', 'ms-teams', 'OneDrive', 'AcroCEF', 'Acrobat', 'EpicGamesLauncher', 'Battle.net', 'EADesktop', 'Telegram', 'Code')
+    $sugere = @('WhatsApp', 'Teams', 'ms-teams', 'OneDrive', 'AcroCEF', 'Acrobat', 'EpicGamesLauncher', 'Battle.net', 'EADesktop', 'Telegram', 'Code')
     foreach ($n in ($names | Sort-Object { -[double]$mem[$_] })) {
         $cb = New-Object Windows.Controls.CheckBox; $cb.Tag = $n; $cb.Margin = '0,2,16,2'; $cb.MinWidth = 220
         $cb.Content = if ($bg -contains $n) { "$n  ·  $(Fmt $mem[$n])" } else { "$n (fechado)" }
-        $cb.IsChecked = if ($script:Cfg.Fechar) { @($script:Cfg.Fechar) -contains $n } else { $sugere -contains $n }
-        $cb.Add_Click({ Update-PartidaResumo })
+        $cb.IsChecked = if ($null -ne $script:Cfg.Fechar) { @($script:Cfg.Fechar) -contains $n } else { $sugere -contains $n }
+        $cb.Add_Click({ $script:Cfg.Fechar = @($wpPartidaProcs.Children | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag }); Save-Cfg; Update-PartidaResumo })
         [void]$wpPartidaProcs.Children.Add($cb)
     }
     $script:PartidaMem = $mem
@@ -8714,10 +8752,20 @@ function Get-MaxPlan {
     if ($g) { return $g }
     '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
 }
-function Start-Partida {
+# o jogo já estava aberto quando o ROdin abriu (ou atualizou)? Então não fecha nada no meio da partida
+function Test-JogoAntes($pr) { try { $pr.StartTime -lt $script:RodinIni } catch { $true } }
+function Get-NomeProg([string]$n) { switch ($n) { 'msedge' { 'Edge' } 'chrome' { 'Chrome' } 'ms-teams' { 'Teams' } 'AcroCEF' { 'Leitor de PDF' } 'WhatsApp.Root' { 'WhatsApp' } default { $n } } }
+function Open-ProgFechado([string]$p) { try { if ([IO.Path]::GetFileNameWithoutExtension($p) -in 'msedge', 'chrome', 'brave') { Start-Process $p -ArgumentList '--restore-last-session' } else { Start-Process $p }; Log "  Reaberto: $(Split-Path $p -Leaf)" } catch { Log "  Não reabriu: $(Split-Path $p -Leaf)" } }
+function Show-PartidaFech {
+    $pt = $script:Partida; $n = @(if ($pt) { $pt.Nomes }) | Where-Object { $_ }; $a = @(if ($pt) { $pt.Ficou }) | Where-Object { $_ }
+    $tPartidaFech.Text = (@($(if ($n) { "Fechei: $(($n | ForEach-Object { Get-NomeProg $_ }) -join ', ')." }), $(if ($a) { "Continua aberto: $(($a | ForEach-Object { Get-NomeProg $_ }) -join ', ') (pode ter algo para salvar)." })) | Where-Object { $_ }) -join ' '
+    $spPartidaFech.Visibility = $(if ($tPartidaFech.Text) { 'Visible' } else { 'Collapsed' }); $btnPartidaReabrir.Visibility = $(if ($pt -and @($pt.Closed | Where-Object { $_ }).Count) { 'Visible' } else { 'Collapsed' })
+}
+function Invoke-PartidaReabrir { $pt = $script:Partida; if (-not $pt) { return }; foreach ($p in @($pt.Closed | Where-Object { $_ })) { Open-ProgFechado $p }; $pt.Closed = @(); $pt.Nomes = @(); Show-PartidaFech }
+function Start-Partida([switch]$SemFechar) {
     if ($script:Partida) { Log 'O Modo Partida já está ativo.'; return }
     $sel = @($wpPartidaProcs.Children | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag })
-    $script:Cfg.Fechar = $sel; $script:Cfg.GamePath = $txtGamePath.Text.Trim(); $script:Cfg.GameProc = $txtGameProc.Text.Trim(); Save-Cfg
+    $script:Cfg.Fechar = @($sel); if ($SemFechar) { $sel = @(); Log 'O jogo já estava aberto quando o ROdin abriu: não fechei nenhum programa.' }; $script:Cfg.GamePath = $txtGamePath.Text.Trim(); $script:Cfg.GameProc = $txtGameProc.Text.Trim(); Save-Cfg
     $script:Partida = @{ Plan = $null; Closed = @(); Overlay = $false; Rec = $false; Prio = [bool]$oPrio.IsChecked; Proc = $script:Cfg.GameProc; PrioOk = $false; Servicos = @() }
     if ($oPower.IsChecked) {
         $cur = [regex]::Match(((powercfg /getactivescheme) -join ' '), '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}').Value
@@ -8733,7 +8781,7 @@ function Start-Partida {
         try { if (-not (Test-Path $kn)) { New-Item $kn -Force | Out-Null }; Set-ItemProperty $kn -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED -Value 0 -Type DWord; Log 'Notificações do Windows silenciadas.' } catch {}
     }
     if ($oPausar.IsChecked) {
-        $od = Get-Process OneDrive -EA SilentlyContinue | Select-Object -First 1
+        $od = if ($SemFechar) { $null } else { Get-Process OneDrive -EA SilentlyContinue | Select-Object -First 1 }
         if ($od) { $script:Partida.OneDrive = $od.Path; $od | Stop-Process -Force -EA SilentlyContinue; Log 'OneDrive pausado.' }
         foreach ($sv in 'wuauserv', 'BITS', 'UsoSvc') { try { $x = Get-Service $sv -EA Stop; if ($x.Status -eq 'Running') { Stop-Service $sv -Force -EA Stop; $script:Partida.Servicos += @($sv) } } catch {} }
         if ($script:Partida.Servicos) { Log 'Windows Update pausado durante o jogo.' }
@@ -8741,17 +8789,22 @@ function Start-Partida {
     if ($oOverlay.IsChecked) { Start-OdinOverlay; $script:Partida.Overlay = $true }
     if ($oRec.IsChecked -and $null -eq $script:Rec) { Start-Rec; $script:Partida.Rec = $true }
     Start-Task 'Preparar partida' {
-        $closed = @()
+        $closed = @(); $nomes = @(); $ficou = @()
         foreach ($n in $Arg.Fechar) {
             $ps = @(Get-Process -Name $n -EA SilentlyContinue); if (-not $ps.Count) { continue }
             $path = ($ps | Where-Object { $_.Path } | Select-Object -First 1).Path
-            foreach ($p in $ps) { try { [void]$p.CloseMainWindow() } catch {} }
-            Start-Sleep -Milliseconds 1500
-            Get-Process -Name $n -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue
-            if ($path -and $path -notmatch '\\WindowsApps\\') { $closed += $path }
+            $jan = @($ps | Where-Object { $_.MainWindowHandle -ne 0 }); if (-not $jan.Count) { Log "  $n está só em segundo plano: deixei como está."; continue }
+            # pede uma vez a cada janela e espera; nunca força
+            $ja = @{}; $lim = (Get-Date).AddSeconds(6)
+            while ($jan.Count -and (Get-Date) -lt $lim) {
+                foreach ($p in $jan) { $k = "$($p.MainWindowHandle)"; if (-not $ja[$k]) { $ja[$k] = 1; try { [void]$p.CloseMainWindow() } catch {} } }
+                Start-Sleep -Milliseconds 400; $jan = @(Get-Process -Name $n -EA SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
+            }
+            if ($jan.Count) { $ficou += $n; Log "  $n não quis fechar e continua aberto (pode ter algo para salvar)."; continue }
+            $nomes += $n; if ($path -and $path -notmatch '\\WindowsApps\\') { $closed += $path }
             Log "  Fechado: $n"
         }
-        Send 'PartidaClosed' $closed
+        Send 'PartidaClosed' @{ P = $closed; N = $nomes; F = $ficou }
         if ($Arg.Ram) {
             $mb = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory
             $st = [OdinNative.Mem]::PurgeStandby()
@@ -8770,7 +8823,7 @@ if ($pt.Overlay) { Stop-OdinOverlay }
     if ($pt.Plan) { powercfg /setactive $pt.Plan | Out-Null; Log 'Plano de energia restaurado.' }
     if ($pt.Overlay) { Show-Overlay $false }
     if ($pt.Rec) { Stop-Rec }
-    if ($oReabrir.IsChecked) { foreach ($p in @($pt.Closed)) { try { Start-Process $p; Log "  Reaberto: $(Split-Path $p -Leaf)" } catch {} } }
+    if ($oReabrir.IsChecked) { foreach ($p in @($pt.Closed | Where-Object { $_ })) { Open-ProgFechado $p } }; Show-PartidaFech
     if ($null -ne $pt.Notif) { $kn = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'; try { if ($pt.Notif -eq 'nada') { Remove-ItemProperty $kn -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED -EA SilentlyContinue } else { Set-ItemProperty $kn -Name NOC_GLOBAL_SETTING_TOASTS_ENABLED -Value $pt.Notif -Type DWord } } catch {} }
     foreach ($sv in @($pt.Servicos)) { try { Start-Service $sv -EA SilentlyContinue } catch {} }
     if ($pt.OneDrive) { try { Start-Process $pt.OneDrive -ArgumentList '/background' } catch {} }
@@ -8791,6 +8844,7 @@ function Watch-Partida {
 }
 $btnPartidaOn.Add_Click({ Start-Partida })
 $btnPartidaOff.Add_Click({ Stop-Partida })
+$btnPartidaReabrir.Add_Click({ Invoke-PartidaReabrir })
 $btnPartidaLista.Add_Click({ Load-PartidaProcs })
 foreach ($o in @($oPower, $oOverlay, $oNotif)) { $o.Add_Click({ Update-PartidaResumo }) }
 Add-Montar 'pOverlay' { Add-OdinOverlayAjustes $btnPartidaOn }
@@ -10114,7 +10168,7 @@ $jobHub = {
     if (-not $Sync.Adb) { Send 'HubDevs' @{ SemAdb = $true }; return }
     & $Sync.Adb start-server 2>&1 | Out-Null
     # reconecta pela rede os aparelhos conhecidos que estão ligados (testa a porta antes, para não travar esperando)
-    $ips = @($Arg.Ips | Where-Object { $_ } | Select-Object -Unique)
+    $fora = @(if ($Sync.CelDesl) { $Sync.CelDesl.Values }); $ips = @($Arg.Ips | Where-Object { $_ -and ("$_" -split ':')[0] -notin $fora } | Select-Object -Unique)
     if ($ips.Count) {
         $ten = @(foreach ($ip in $ips) { $h = ($ip -split ':')[0]; $pt = if ($ip -match ':(\d+)$') { [int]$matches[1] } else { 5555 }; $c = New-Object Net.Sockets.TcpClient; @{ C = $c; T = $c.ConnectAsync($h, $pt); Ip = "$($h):$pt" } })
         Start-Sleep -Milliseconds 500
@@ -10132,12 +10186,13 @@ $jobHub = {
         if ($st -ne 'device') { [void]$lst.Add(@{ Serial = $ser; Id = $ser; Nome = $(if ($mdl) { $mdl } else { 'Aparelho' }); Estado = $st; Ok = $false; Via = $via; Ip = $ip; Tipo = '' }); continue }
         $q = { param($k) ("$(& $Sync.Adb -s $ser shell getprop $k 2>&1)").Trim() }
         $sn = & $q 'ro.serialno'; if (-not $sn) { $sn = $ser }
+        if ($via -eq 'Wi-Fi' -and $Sync.CelDesl -and $Sync.CelDesl.ContainsKey($sn)) { & $Sync.Adb disconnect $ser 2>&1 | Out-Null; continue }
         if ($vistos[$sn]) { continue }; $vistos[$sn] = 1
         $car = & $q 'ro.build.characteristics'
         $feat = "$(& $Sync.Adb -s $ser shell pm list features 2>&1)"
         $tipo = if ($car -match 'tv' -or $feat -match 'android\.software\.leanback\b') { 'tv' } elseif ($feat -match 'android\.hardware\.type\.automotive' -or $car -match 'automotive|car') { 'carro' } elseif ($feat -match 'android\.hardware\.type\.watch' -or $car -match 'watch') { 'relogio' } elseif ($car -match 'tablet') { 'tablet' } else { 'celular' }
         $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'; $fab = & $q 'ro.product.manufacturer'
-        $nome = if ($mk) { $mk } elseif ($md) { $md } else { $mdl }
+        $nome = if ($tipo -in 'celular', 'tablet') { Get-NomeModelo $mk $md } elseif ($mk) { $mk } elseif ($md) { $md } else { $mdl }; if (-not $nome) { $nome = $mdl }
         if ($fab -and $nome -and $nome -notmatch [regex]::Escape($fab) -and $tipo -eq 'tv') { $nome = "$((Get-Culture).TextInfo.ToTitleCase($fab.ToLower())) $nome" }
         $and = & $q 'ro.build.version.release'
         $bat = $null; $saude = $null
@@ -12137,10 +12192,10 @@ $oAuto.IsChecked = [bool]$script:Cfg.PartidaAuto
 $oAuto.Add_Click({ $script:Cfg.PartidaAuto = [bool]$oAuto.IsChecked; $script:Cfg.GameProc = $txtGameProc.Text.Trim(); Save-Cfg })
 function Watch-AutoPartida {
     if (-not $script:Cfg.PartidaAuto -or -not $script:Cfg.GameProc) { return }
-    $run = [bool](Get-Process -Name $script:Cfg.GameProc -EA SilentlyContinue)
+    $gp = @(Get-Process -Name $script:Cfg.GameProc -EA SilentlyContinue)[0]; $run = [bool]$gp
     if ($run -and -not $script:Partida) {
         if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }
-        $l = $oLaunch.IsChecked; $oLaunch.IsChecked = $false; Start-Partida; $oLaunch.IsChecked = $l
+        $l = $oLaunch.IsChecked; $oLaunch.IsChecked = $false; Start-Partida -SemFechar:(Test-JogoAntes $gp); $oLaunch.IsChecked = $l
         if ($script:Partida) { $script:Partida.Auto = $true }
         Notify 'Modo Partida ativado' "Detectei o $($script:Cfg.GameProc). Bom jogo!"
     } elseif (-not $run -and $script:Partida -and $script:Partida.Auto) {
@@ -12260,7 +12315,7 @@ function New-CartaoSalvo($o) {
     [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
     $tx = New-Object Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
     foreach ($l in @(@($o.Nome, 13.5, '#FFFFFF'), @($o.Linha, 11.5, '#9A9AA5'), @($(if ($o.Conectado) { "● conectad$($o.Gen) agora" } elseif ($o.Uso) { "usad$($o.Gen) $($o.Uso)" } else { '' }), 11.5, $(if ($o.Conectado) { '#6CCB5F' } else { '#9A9AA5' })))) {
-        if (-not $l[0]) { continue }; $t = New-Object Windows.Controls.TextBlock; $t.Text = [string]$l[0]; $t.FontSize = $l[1]; $t.Foreground = Brush $l[2]; $t.TextTrimming = 'CharacterEllipsis'; if ($l[1] -gt 13) { $t.FontWeight = 'SemiBold' }; [void]$tx.Children.Add($t) }
+        if (-not $l[0]) { continue }; $t = New-Object Windows.Controls.TextBlock; $t.Text = [string]$l[0]; $t.FontSize = $l[1]; $t.Foreground = Brush $l[2]; $t.TextTrimming = 'CharacterEllipsis'; if ($l[1] -gt 13) { $t.FontWeight = 'SemiBold'; if ($o.Mod) { $rn = New-Object Windows.Documents.Run "  $($o.Mod)"; $rn.FontSize = 11; $rn.FontWeight = 'Normal'; $rn.Foreground = Brush '#9A9AA5'; [void]$t.Inlines.Add($rn) } }; [void]$tx.Children.Add($t) }
     [void]$dp.Children.Add($tx); $bd.Child = $dp; $bd.ToolTip = "$($o.Nome)`n$($o.Linha)`nBotão direito: renomear ou esquecer"
     $m = New-Object Windows.Controls.ContextMenu
     foreach ($a in @(@('Renomear', $o.Renomear), @('Esquecer', $o.Esquecer))) { $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $a[0]; $mi.Tag = @{ F = $a[1]; D = $o.Dado }; $mi.Add_Click({ param($x) & $x.Tag.F $x.Tag.D }); [void]$m.Items.Add($mi) }
@@ -12269,13 +12324,16 @@ function New-CartaoSalvo($o) {
 # Celulares: Cfg.CelSalvos = Id (número de série), Nome, Apelido, Ip, Porta, Uso
 $script:CelOcupado = ''; $script:CelEsquecido = @{}
 function Get-CelSalvos { , @(@($script:Cfg.CelSalvos) | Where-Object { $_ -and $_.Id }) }
+function Get-CelNome($c) { if ($c.Apelido) { "$($c.Apelido)" } else { "$($c.Nome)" } }
+# os salvos antes da 1.2.53 tinham o código no lugar do nome
+foreach ($c in @(@($script:Cfg.CelSalvos) + @($script:Cfg.Aparelhos) | Where-Object { $_ -and "$($_.Nome)" -match '^SM-[SGFAM]\d{3}' })) { try { $c | Add-Member -NotePropertyName Mod -NotePropertyValue "$($c.Nome)" -Force; $c.Nome = Get-NomeModelo '' "$($c.Nome)" } catch {} }
 function Test-CelConectado($c) { @($script:MobDevs | Where-Object { $_ -and $_.Ok -and $_.Via -eq 'Wi-Fi' -and "$($_.Sn)" -eq "$($c.Id)" })[0] }
 function Save-CelSalvos($devs) {
     $l = Get-CelSalvos; $mudou = $false
     foreach ($d in @($devs)) {
         if (-not $d -or -not $d.Ok -or $d.Via -ne 'Wi-Fi' -or -not $d.Sn -or -not $d.Ip -or $script:CelEsquecido["$($d.Sn)"]) { continue }
         $a = @($l | Where-Object { "$($_.Id)" -eq "$($d.Sn)" })[0]
-        $novo = [pscustomobject]@{ Id = "$($d.Sn)"; Nome = "$($d.Nome)"; Apelido = "$(if ($a) { $a.Apelido })"; Ip = "$($d.Ip)"; Porta = "$($d.Porta)"; Uso = (Get-Date -Format 's') }
+        $novo = [pscustomobject]@{ Id = "$($d.Sn)"; Nome = "$($d.Nome)"; Apelido = "$(if ($a) { $a.Apelido })"; Ip = "$($d.Ip)"; Porta = "$($d.Porta)"; Uso = (Get-Date -Format 's'); Mod = "$($d.Mod)" }
         $l = @(@($novo) + @($l | Where-Object { "$($_.Id)" -ne "$($d.Sn)" }) | Select-Object -First 8); $mudou = $true
     }
     if ($mudou) { $script:Cfg.CelSalvos = @($l); Save-Cfg }
@@ -12284,8 +12342,8 @@ function Show-CelSalvos {
     $l = Get-CelSalvos; $wpMobSalvos.Children.Clear()
     $spMobSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tMobNovoTit.Text = $(if ($l.Count) { 'Conectar um celular novo (Android 11 ou mais novo)' } else { 'Conectar sem cabo (Android 11 ou mais novo)' })
     foreach ($c in $l) {
-        [void]$wpMobSalvos.Children.Add((New-CartaoSalvo @{ Nome = $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); Linha = "$($c.Ip) · porta $($c.Porta)"; Uso = (Format-Uso $c.Uso); Conectado = [bool](Test-CelConectado $c); Ocupado = ($script:CelOcupado -eq "$($c.Id)"); Icone = 0xE8EA; Gen = 'o'; Dado = $c
-            Clique = { param($c, $con) if ($con) { $d = Test-CelConectado $c; if ($d) { Start-Task 'Desconectar o celular' { & $Sync.Adb disconnect $Arg 2>&1 | Out-Null; Log "Celular desconectado ($Arg)."; Send 'AdbPath' $null } "$($d.Serial)" } } else { Start-CelSalvo $c } }
+        [void]$wpMobSalvos.Children.Add((New-CartaoSalvo @{ Nome = (Get-CelNome $c); Mod = $(if ("$($c.Mod)" -ne "$($c.Nome)") { "$($c.Mod)" }); Linha = "$($c.Ip) · porta $($c.Porta)"; Uso = (Format-Uso $c.Uso); Conectado = [bool](Test-CelConectado $c); Ocupado = ($script:CelOcupado -eq "$($c.Id)"); Icone = 0xE8EA; Gen = 'o'; Dado = $c
+            Clique = { param($c, $con) if ($con) { $d = Test-CelConectado $c; if ($d) { Stop-Celular $d } } else { Start-CelSalvo $c } }
             Renomear = { param($c) $n = Ask-Texto 'Nome para este celular (só aparece no ROdin):' 'Renomear celular' $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); if ($n) { foreach ($x in (Get-CelSalvos)) { if ("$($x.Id)" -eq "$($c.Id)") { $x.Apelido = "$n".Trim() } }; Save-Cfg; Show-CelSalvos } }
             Esquecer = { param($c) $script:CelEsquecido["$($c.Id)"] = $true; $script:Cfg.CelSalvos = @((Get-CelSalvos) | Where-Object { "$($_.Id)" -ne "$($c.Id)" }); Save-Cfg; Show-CelSalvos; Log "Celular esquecido: $($c.Nome). O pareamento continua valendo no celular." } }))
     }
@@ -12293,7 +12351,7 @@ function Show-CelSalvos {
 }
 function Start-CelSalvo($c, [bool]$Auto = $false) {
     if (-not $Sync.Adb) { Log 'Baixe o ADB primeiro.'; return }; if ($script:CelOcupado) { return }
-    $script:CelOcupado = "$($c.Id)"; $tMobSalvosRes.Visibility = 'Collapsed'; Show-CelSalvos
+    Set-CelDesl "$($c.Id)"; $script:CelOcupado = "$($c.Id)"; $tMobSalvosRes.Visibility = 'Collapsed'; Show-CelSalvos
     Start-Task "Conectar $(if ($c.Apelido) { $c.Apelido } else { $c.Nome })" $jobCelSalvo @{ Id = "$($c.Id)"; Ip = "$($c.Ip)"; Porta = "$($c.Porta)"; Nome = $(if ($c.Apelido) { "$($c.Apelido)" } else { "$($c.Nome)" }); Auto = $Auto }
 }
 $jobCelSalvo = {
@@ -12323,7 +12381,7 @@ $Handlers['CelConn'] = { param($v)
 }
 function Start-CelAuto {
     if ($script:CelAutoTentou -or $script:Cfg.MobAuto -eq $false -or -not $Sync.Adb -or $Sync.Serial) { return }
-    $l = Get-CelSalvos; if ($l.Count) { $script:CelAutoTentou = $true; Start-CelSalvo $l[0] $true }
+    $l = @((Get-CelSalvos) | ForEach-Object { $_ } | Where-Object { $_ -and -not $Sync.CelDesl.ContainsKey("$($_.Id)") }); if ($l.Count) { $script:CelAutoTentou = $true; Start-CelSalvo $l[0] $true }
 }
 $chkMobAuto.IsChecked = ($script:Cfg.MobAuto -ne $false); $chkMobAuto.Add_Click({ $script:Cfg.MobAuto = [bool]$chkMobAuto.IsChecked; Save-Cfg })
 $chkTvAuto.IsChecked = ($script:Cfg.TvAuto -ne $false); $chkTvAuto.Add_Click({ $script:Cfg.TvAuto = [bool]$chkTvAuto.IsChecked; Save-Cfg })
@@ -13105,7 +13163,7 @@ $HandlersBase = @{
         $tSpIsp.Text = if ($v.Isp) { "$($v.Isp)" } else { 'Provedor' }; $tSpIp.Text = "$($v.Ip)"
         if ($v.Colo) { $tSpServer.Text = 'Cloudflare'; $tSpCity.Text = $(if ($Colos[$v.Colo]) { $Colos[$v.Colo] } else { $v.Colo }) + $(if ($v.ClientCity) { "  (você: $($v.ClientCity))" } else { '' }) }
         else { $tSpServer.Text = "$($v.Server)"; $tSpCity.Text = "$($v.City)" } }
-    'PartidaClosed' = { param($v) if ($script:Partida) { $script:Partida.Closed = @($v); try { $script:Partida.RamLiberada = [math]::Max([double]0, [double]([double](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB - [double]$script:Partida.RamAntes)) } catch {} } }
+    'PartidaClosed' = { param($v) if ($script:Partida) { $script:Partida.Closed = @($v.P); $script:Partida.Nomes = @($v.N); $script:Partida.Ficou = @($v.F); $script:Partida.NFechar = @($v.N).Count; try { Show-PartidaFech; if (@($v.N).Count) { Notify-Acao 'Fechei programas para o jogo' "$((@($v.N) | ForEach-Object { Get-NomeProg $_ }) -join ', '). Eles voltam quando a partida acabar, ou clique em Reabrir." { Invoke-PartidaReabrir } 'rodin:acao/reabrir' 'Reabrir' } } catch { Log "Modo Partida: $($_.Exception.Message)" }; try { $script:Partida.RamLiberada = [math]::Max([double]0, [double]([double](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB - [double]$script:Partida.RamAntes)) } catch {} } }
     'Mapa'        = { param($v) $lvMapa.ItemsSource = $v.Rows; $tMapa.Text = "$($v.Root)  —  $(Fmt $v.Total) no total. Clique duas vezes numa pasta para entrar." }
     'Dup'         = { param($v) $lvDup.ItemsSource = $v.Rows; $tDup.Text = if ($v.Groups) { "$($v.Groups) grupo(s) de arquivos iguais. Dá para liberar $(Fmt $v.Waste) apagando as cópias." } else { 'Nenhum duplicado encontrado.' } }
     'Bench'       = { param($v)

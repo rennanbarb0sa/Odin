@@ -1,4 +1,12 @@
-﻿ROdin 1.2.52 (26/12/2026)
+﻿ROdin 1.2.53 (28/12/2026)
+
+- Celular: Desconectar derruba todas as conexões Wi-Fi do aparelho, e ele só volta quando você clicar em Conectar
+- Celular: o nome agora é o do modelo, como S24 Ultra e A34 5G, com o código pequeno ao lado
+- Modo Partida: navegadores não fecham mais, a não ser que você marque; marcar ou desmarcar já salva
+- Modo Partida: não fecha nada se o jogo já estava aberto quando o ROdin abriu ou atualizou
+- Modo Partida: nunca força um programa a fechar, mostra o que fechou e tem um botão para reabrir
+
+ROdin 1.2.52 (26/12/2026)
 
 - Loadouts: vantagens e equipamento em português, com os nomes do jogo
 - Loadouts: partes da arma com os nomes oficiais (Bocal, Protetor, Ação de Gatilho)
