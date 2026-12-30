@@ -35,6 +35,7 @@ foreach ($c in @(@('', 'celular', $false), @('tablet', 'tablet', $false), @('tab
 Est 'tablet'; Ok ((@((Ach (Roda $jh @{ Ips = @() } '') 'HubDevs').Devs)[0]).Nome -eq 'Tab S9') 'tablet: usa o nome do aparelho, não o código'
 $Sync.TipoFixo = @{ SNCEL = 'tvbox' }; $h = @((Ach (Roda $jh @{ Ips = @() } '') 'HubDevs').Devs)[0]; $d = Ach (Roda $jd $null '') 'AdbDevs'; Ok ($h.Tipo -eq 'tv' -and $h.Box -and $d.Tvs -eq 1) 'tipo escolhido pela pessoa vale mais'
 $Sync.TipoFixo = @{ SNCEL = 'tablet' }; $Sync.TvSerial = 'CEL1'; $d = Ach (Roda $jd $null '') 'AdbDevs'; Ok (@($d.Devs | Where-Object { $_ }).Count -eq 1 -and $d.Devs[0].Tipo -eq 'tablet') 'marcado como tablet, sai da página da TV'; $Sync.TipoFixo = @{}; $Sync.TvSerial = $null
+Est 'caixa'; $h = @((Ach (Roda $jh @{ Ips = @(); TvSerial = 'CEL1' } '') 'HubDevs').Devs)[0]; Ok ($h.Tipo -eq 'tv' -and -not $h.Ip) 'TV Box pelo cabo USB: o código dela não vira endereço de rede'
 # diagnóstico da TV Box com Android antigo: temperatura pelos sensores do sistema
 Est 'caixa'; $t = Ach (Roda (Bloco 'jobTvDiag') $null 'CEL1') 'TvInfo'; Ok ($t.Text -match 'soc-thermal\s+86[.,]5' -and $t.Text -match 'deixe o aparelho ventilado' -and $t.Text -notmatch 'quebrado') 'TV Box: lê a temperatura e avisa quando está quente'
 # abrir app: menu de TV primeiro, tela comum quando o app não tem menu de TV
