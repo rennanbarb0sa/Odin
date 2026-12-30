@@ -1,4 +1,11 @@
-﻿ROdin 1.2.55 (30/12/2026)
+﻿ROdin 1.2.56 (30/12/2026)
+
+- Tablet: o ROdin reconhece o tablet e mostra as mesmas funções do celular, como backup, arquivos, apps e espelhar a tela
+- TV Box: aparece separada da TV, com controle, limpeza e apps, pela rede ou pelo cabo USB
+- Dispositivos: botão Tipo para corrigir o aparelho quando o ROdin errar; a escolha fica guardada
+- Dispositivos: nome, estado e memória de cada aparelho não ficam mais cortados em janela pequena
+
+ROdin 1.2.55 (30/12/2026)
 
 - Por dentro: o código do ROdin foi dividido em arquivos menores, um para cada parte do programa. As telas e as funções continuam as mesmas
 - Modo seguro: também abre quando um dos arquivos do programa está faltando ou cortado, e diz qual é
