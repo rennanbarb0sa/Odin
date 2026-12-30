@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference='Continue'; Set-Culture pt-BR; New-Item -ItemType Directory -Force C:\fotos | Out-Null
+﻿param([string]$Cena)
+$ErrorActionPreference='Continue'; Set-Culture pt-BR; New-Item -ItemType Directory -Force C:\fotos | Out-Null
 try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { "resolucao: $_" }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }'
@@ -23,6 +24,10 @@ function Cena($n,[string]$estado,$cfg,$pgs){
   Stop-Process -Id $p.Id -Force; Start-Sleep 2
 }
 $base=@{ Bemvindo=$true; UltVersaoVista=$ver; Apelido='Visitante' }
-Cena 'escuro' "tvcon`t1`n" $base @(@{P='pPainel';N='painel';S=45},@{P='pMeuPC';N='meupc';S=20},@{P='pOtimizar';N='jogos';S=20},@{P='pLimpeza';N='limpeza';S=25},@{P='pLuz';N='luz'},@{P='pLinha';N='linha';S=20},@{P='pConversor|conv';N='converter'},@{P='pConversor|pdf';N='pdf'},@{P='pGravar';N='gravar'},@{P='pProgramas';N='programas';S=20},@{P='pDispositivos';N='disp';S=15},@{P='pTv';N='tv';S=15},@{P='pOverlay';N='overlay'},@{P='pPainel';N='painel2';S=30})
-$claro=$base.Clone(); $claro.Tema='Vidro claro'
-Cena 'claro' "tvcon`t1`n" $claro @(@{P='pPainel';N='painel';S=45},@{P='pConversor|conv';N='converter'})
+$claro=$base.Clone(); $claro.Tema='Vidro claro'; $e="tvcon`t1`n"
+switch($Cena){
+ 'a' { Cena 'escuro' $e $base @(@{P='pPainel';N='painel';S=40},@{P='pMeuPC';N='meupc';S=20},@{P='pLimpeza';N='limpeza';S=20},@{P='pLuz';N='luz'}) }
+ 'b' { Cena 'escuro' $e $base @(@{P='pConversor|conv';N='converter'},@{P='pConversor|pdf';N='pdf'},@{P='pGravar';N='gravar'},@{P='pOverlay';N='overlay'},@{P='pLinha';N='linha';S=20}) }
+ 'c' { Cena 'escuro' $e $base @(@{P='pDispositivos';N='disp';S=20},@{P='pTv';N='tv';S=15},@{P='pOtimizar';N='jogos';S=20},@{P='pProgramas';N='programas';S=20}) }
+ 'd' { Cena 'claro' $e $claro @(@{P='pPainel';N='painel';S=40},@{P='pGravar';N='gravar'}) }
+}

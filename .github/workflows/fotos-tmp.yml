@@ -4,11 +4,24 @@ permissions: { contents: read }
 jobs:
   fotos:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { cena: [a, b, c, d] } }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
-        run: .\fotos.ps1
+        run: .\fotos.ps1 ${{ matrix.cena }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: fotos, path: 'C:\fotos' }
+        with: { name: 'fotos-${{ matrix.cena }}', path: 'C:\fotos' }
+  guardar:
+    needs: fotos
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fotos, merge-multiple: true }
+      - run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add fotos; git commit -m "Fotos geradas"; git push origin HEAD:claude/fotos-readme
