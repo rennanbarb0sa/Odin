@@ -188,6 +188,11 @@ jobs:
         shell: powershell
         run: .\testes\analise.ps1
 
+      - name: Conferir as correcoes de backup, atualizacao, limpeza e discos
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\correcoes.ps1
+
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'
         shell: powershell

@@ -14,13 +14,21 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $abArq = Join-Path $DataDir 'abertura.json'; $script:Saida = 10
 # >>> modo-seguro
 function Reset-ConfigRodin([string]$Dados, [string]$Cfg) {
-    # volta às configurações de fábrica, guardando as atuais. Histórico, backups e a lista do Desfazer não são mexidos
+    # volta às configurações de fábrica, guardando as atuais. Históricos, backups e a lista do Desfazer continuam
     $bk = Join-Path $Dados ('config-antiga-' + (Get-Date -Format 'yyyyMMdd-HHmmss')); New-Item -ItemType Directory -Path $bk -Force -EA Stop | Out-Null
-    $exc = $null; try { $exc = @((Get-Content -LiteralPath (Join-Path $Dados 'config.json') -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json).AvExc | Where-Object { $_ -and $_.Dir }) } catch {}
-    foreach ($f in 'config.json', 'avisos.json') { $p = Join-Path $Dados $f; if (Test-Path -LiteralPath $p) { Move-Item -LiteralPath $p -Destination $bk -Force -EA Stop } }
+    $arq = Join-Path $Dados 'config.json'; if (-not (Test-Path -LiteralPath $arq) -and (Test-Path -LiteralPath (Join-Path $Cfg 'config.json'))) { $arq = Join-Path $Cfg 'config.json' }   # no pendrive as configurações ficam em dados
+    $fica = @{}
+    try {
+        $c = Get-Content -LiteralPath $arq -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json
+        # o que a Central Desfazer mostra (Mudancas, Perfis dos jogos, teste de bateria) e os históricos continuam
+        foreach ($k in 'Mudancas', 'Perfis', 'LimpezaHist', 'DrvHist', 'BootsRodin') { $l = @($c.$k | Where-Object { $_ }); if ($l.Count) { $fica[$k] = $l } }
+        if ($c.BatTeste) { $fica.BatTeste = $c.BatTeste }
+        # as exceções do antivírus continuam na conta do ROdin, para ele tirar no prazo
+        $l = @($c.AvExc | Where-Object { $_ -and $_.Dir }); if ($l.Count) { $fica.AvExc = $l }
+    } catch {}
+    foreach ($p in $arq, "$arq.bak", (Join-Path $Dados 'avisos.json')) { if (Test-Path -LiteralPath $p) { Move-Item -LiteralPath $p -Destination $bk -Force -EA Stop } }
     foreach ($f in 'conversor.json', 'gravar.json', 'perifericos.json', 'overlay.json') { $p = Join-Path $Cfg $f; if (Test-Path -LiteralPath $p) { Move-Item -LiteralPath $p -Destination $bk -Force -EA Stop } }
-    # as exceções do antivírus continuam na conta do ROdin, para ele tirar no prazo
-    if ($exc -and $exc.Count) { @{ AvExc = @($exc) } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Dados 'config.json') -Encoding UTF8 }
+    if ($fica.Count) { $fica | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $arq -Encoding UTF8 }
     $bk
 }
 # >>> modo-seguro-fim

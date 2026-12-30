@@ -943,8 +943,41 @@ function A {
     try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
     try { (& $Sync.Adb @a 2>&1 | Out-String) } finally { try { [Console]::OutputEncoding = $old } catch {} }
 }
+# >>> temp-velho
+# Temporários que podem sair: fica tudo o que foi criado ou mudou nas últimas 24 horas (instalação em andamento, programa aberto).
+# Uma pasta com um arquivo recente dentro fica inteira. A data de criação conta: arquivo extraído de um pacote guarda a data antiga de alteração.
+function Get-TempVelho([string[]]$Pastas, [int]$Horas = 24) {
+    $lim = (Get-Date).AddHours(-$Horas)
+    foreach ($p in $Pastas) { foreach ($x in @(Get-ChildItem -LiteralPath $p -Force -EA Ignore)) {
+        if ($x.LastWriteTime -gt $lim -or $x.CreationTime -gt $lim) { continue }
+        if ($x.PSIsContainer -and -not ($x.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Get-ChildItem -LiteralPath $x.FullName -Recurse -Force -EA Ignore | Where-Object { $_.LastWriteTime -gt $lim -or $_.CreationTime -gt $lim } | Select-Object -First 1)) { continue }
+        $x } }
+}
+function Get-TempArquivos([string[]]$Pastas) { foreach ($x in @(Get-TempVelho $Pastas)) { if ($x.PSIsContainer) { Get-ChildItem -LiteralPath $x.FullName -Recurse -Force -File -EA Ignore } else { $x } } }
+# >>> temp-velho-fim
 '@
 . ([scriptblock]::Create($Prelude))
+# >>> gravar-seguro
+# Grava num arquivo ao lado e só troca no fim: se a energia cair no meio, o arquivo de antes continua inteiro. A versão anterior fica em .bak
+function Save-ArquivoSeguro([string]$Arq, [string]$Txt) {
+    $novo = "$Arq.novo"; $b = (New-Object Text.UTF8Encoding $true); $by = $b.GetPreamble() + $b.GetBytes($Txt)
+    $fs = New-Object IO.FileStream($novo, [IO.FileMode]::Create, [IO.FileAccess]::Write)
+    try { $fs.Write($by, 0, $by.Length); $fs.Flush($true) } finally { $fs.Dispose() }
+    if (-not (Test-Path -LiteralPath $Arq)) { [IO.File]::Move($novo, $Arq); return }
+    try { [IO.File]::Replace($novo, $Arq, "$Arq.bak", $true) }
+    catch { Copy-Item -LiteralPath $Arq -Destination "$Arq.bak" -Force -EA Stop; Move-Item -LiteralPath $novo -Destination $Arq -Force -EA Stop }   # pendrive que não aceita a troca direta
+}
+function Read-JsonSeguro([string]$Arq) {
+    # $null quando não há arquivo. Danificado: guarda em .ruim, usa a cópia .bak e avisa no log
+    if (-not (Test-Path -LiteralPath $Arq)) { return $null }
+    $ler = { param($p) $t = "$(Get-Content -LiteralPath $p -Raw -Encoding UTF8 -EA Stop)".Trim([char]0, ' ', "`r", "`n", "`t"); if (-not $t) { throw 'vazio' }; $t | ConvertFrom-Json -EA Stop }
+    try { return (& $ler $Arq) } catch {}
+    $nome = Split-Path $Arq -Leaf
+    try { Copy-Item -LiteralPath $Arq -Destination "$Arq.ruim" -Force -EA Stop } catch {}
+    try { $r = & $ler "$Arq.bak"; Copy-Item -LiteralPath "$Arq.bak" -Destination $Arq -Force -EA Stop; Log "$nome estava danificado: voltei para a cópia anterior. O arquivo com problema ficou em $nome.ruim."; return $r }
+    catch { Log "$nome estava danificado e não havia cópia boa. O arquivo com problema ficou em $nome.ruim."; $null }
+}
+# >>> gravar-seguro-fim
 
 # ---------------------------------------------------------------- Modos automáticos (sem janela)
 # ---------------------------------------------------------------- Erros que não aparecem na tela (1.2.25)
@@ -1016,7 +1049,8 @@ if ($Manutencao) {
         Checkpoint-Computer -Description ("ROdin - manutenção {0:dd/MM/yyyy}" -f (Get-Date)) -RestorePointType MODIFY_SETTINGS -EA Stop; Say 'ponto de restauração criado'
     } catch { Say "ponto de restauração não criado: $($_.Exception.Message)" }
     $antes = (Get-PSDrive C).Free
-    foreach ($p in @($env:TEMP, "$env:SystemRoot\Temp", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache_*.db", "$env:LOCALAPPDATA\CrashDumps")) { Get-ChildItem -Path $p -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }
+    @(Get-TempVelho @($env:TEMP, "$env:SystemRoot\Temp")) | Remove-Item -Recurse -Force -EA SilentlyContinue
+    foreach ($p in @("$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache_*.db", "$env:LOCALAPPDATA\CrashDumps")) { Get-ChildItem -Path $p -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }
     Say ("limpeza: {0} liberados" -f (Fmt ([math]::Max(0, (Get-PSDrive C).Free - $antes))))
     if (Get-Command winget -EA SilentlyContinue) {
         Say 'atualizando os programas (winget)...'
@@ -1048,8 +1082,8 @@ function Start-Task([string]$Nome, [scriptblock]$Code, $Arg = $null, [string]$Se
     try { $Sync.Criadas[$tid] = @{ Nome = $Nome; Ini = (Get-Date) } } catch {}
 }
 
-function Start-Console([string]$Title, [string]$Cmd) {
-    $full = "`$Host.UI.RawUI.WindowTitle = '$Title'; $Cmd; Write-Host ''; Write-Host 'Concluído. Pressione Enter para fechar.' -ForegroundColor Green; [void](Read-Host)"
+function Start-Console([string]$Title, [string]$Cmd, [string]$Fim = 'Concluído. Pressione Enter para fechar.') {
+    $full = "`$Host.UI.RawUI.WindowTitle = '$Title'; $Cmd; Write-Host ''; Write-Host '$Fim' -ForegroundColor Green; [void](Read-Host)"
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($full))
     Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc"
     Log "Abrindo janela: $Title"
@@ -1804,12 +1838,12 @@ $xamlText = @'
                     <Border x:Name="li_temp" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_temp" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
                       <Border x:Name="tg_temp" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
-                      <CheckBox x:Name="cTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do usuário" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras que os programas deixam" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                      <CheckBox x:Name="cTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do usuário" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras dos programas com mais de 1 dia" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                     <Border x:Name="li_wintemp" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_wintemp" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
                       <Border x:Name="tg_wintemp" DockPanel.Dock="Right" Background="#1F2F25" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="seguro" Foreground="#86EFAC" FontSize="11.5"/></Border>
-                      <CheckBox x:Name="cWinTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do Windows" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras do próprio sistema" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                      <CheckBox x:Name="cWinTemp" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Temporários do Windows" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Sobras do sistema com mais de 1 dia" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                     <Border x:Name="li_wu" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_wu" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
@@ -3432,7 +3466,7 @@ $xamlText = @'
                 <TextBlock Text="Modo" Style="{StaticResource Sub}" FontSize="12" Margin="0,12,0,4"/>
                 <RadioButton x:Name="rbCopAdd" GroupName="cop" IsChecked="True" Foreground="#FFFFFF" Content="Só adicionar: copia o que é novo ou mudou e nunca apaga nada no destino (recomendado)"/>
                 <RadioButton x:Name="rbCopMir" GroupName="cop" Foreground="#FFFFFF" Margin="0,6,0,0" Content="Espelhar: o destino fica idêntico à origem, apagando no destino o que você apagou na origem"/>
-                <CheckBox x:Name="chkCopAuto" Content="Fazer este backup sozinho sempre que esta unidade for conectada" Margin="0,10,0,0" IsEnabled="False"/>
+                <CheckBox x:Name="chkCopAuto" Content="Fazer este backup sozinho quando esta unidade for conectada (nunca apaga nada do backup)" Margin="0,10,0,0" IsEnabled="False"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
                   <Button x:Name="btnCopSim" Content="Simular" Style="{StaticResource Ghost}" ToolTip="Mostra o que seria copiado (e apagado, no modo Espelhar) sem mexer em nada"/>
                   <Button x:Name="btnCopIniciar" Content="Iniciar backup"/>
@@ -4542,6 +4576,10 @@ function Check-Usb {
 $CopHistFile = Join-Path $DataDir 'copias.json'
 $jobCopia = {
     $a = $Arg; $Sync.CopCancel = $false
+    # >>> cop-erro
+    # linha de erro do robocopy, em qualquer idioma: "2026/12/30 10:00:00 ERRO 32 (0x00000020) Copiando arquivo C:\x". O nome do arquivo não conta
+    function Test-CopErro([string]$l) { $script:CopM = [regex]::Match($l, '^\s*\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \S+ \d+ \(0x[0-9A-Fa-f]{8}\)\s*(.*)$'); $script:CopM.Success }
+    # >>> cop-erro-fim
     $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
     function Q([string]$p) { if ($p -match '^[A-Za-z]:\\?$') { return '"' + $p.Substring(0, 2) + '\."' }; '"' + $p.TrimEnd('\') + '"' }
     function RC([string]$extra, [scriptblock]$porLinha) {
@@ -4558,14 +4596,16 @@ $jobCopia = {
     }
     $destRaiz = ($a.Dest.TrimEnd('\') + '\').ToLower()
     # Contadores num objeto compartilhado (os blocos de leitura de linha alteram os valores)
-    $E = @{ Cnt = 0; Bytes = 0.0; Del = 0; Feitos = 0; Bf = 0.0; Atual = $null; Erros = 0; Ult = [datetime]::MinValue; T0 = $null }
+    $E = @{ ErrArq = @{}; Cnt = 0; Bytes = 0.0; Del = 0; Feitos = 0; Bf = 0.0; Atual = $null; Erros = 0; Ult = [datetime]::MinValue; T0 = $null }
     [void](RC '/L' { param($ln) if ($ln -match '^\s*(\d+)\s+(.+?)\s*$') { if ($matches[2].ToLower().StartsWith($destRaiz)) { $E.Del++ } else { $E.Cnt++; $E.Bytes += [double]$matches[1] } } })
     if ($a.Sim -or $Sync.CopCancel) { Send 'CopFim' @{ Sim = [bool]$a.Sim; Cancelado = [bool]$Sync.CopCancel; Cnt = $E.Cnt; Bytes = $E.Bytes; Del = $E.Del; Feitos = 0; Bf = 0; Seg = 0; Erros = 0; Codigo = 0 }; return }
+    # sozinho (ao conectar a unidade) nunca apaga: o que sumiu da origem continua no backup, e o aviso do fim conta quantos são
+    $mant = 0; if ($a.Auto) { $a.Mir = $false; $mant = $E.Del; $E.Del = 0 }
     $E.T0 = Get-Date
     Send 'CopProg' @{ Pct = 0; Feitos = 0; Total = $E.Cnt; Bf = 0; Bt = $E.Bytes; Vel = 0; Eta = $null; Agora = '' }
     $cod = RC '' {
         param($ln)
-        if ($ln -match '(?i)\bERRO') { $E.Erros++; return }
+        if (Test-CopErro $ln) { $E.ErrArq[$script:CopM.Groups[1].Value] = 1; $E.Erros = $E.ErrArq.Count; return }
         if ($ln -match '^\s*(\d+)\s+(.+?)\s*$') {
             if ($matches[2].ToLower().StartsWith($destRaiz)) { return }
             if ($E.Atual) { $E.Feitos++; $E.Bf += $E.Atual[0] }
@@ -4580,7 +4620,7 @@ $jobCopia = {
         }
     }
     if ($E.Atual -and -not $Sync.CopCancel -and $cod -lt 8) { $E.Feitos++; $E.Bf += $E.Atual[0] }
-    Send 'CopFim' @{ Sim = $false; Cancelado = [bool]$Sync.CopCancel; Cnt = $E.Cnt; Bytes = $E.Bytes; Del = $E.Del; Feitos = $E.Feitos; Bf = $E.Bf; Seg = ((Get-Date) - $E.T0).TotalSeconds; Erros = $E.Erros; Codigo = $cod }
+    Send 'CopFim' @{ Sim = $false; Cancelado = [bool]$Sync.CopCancel; Cnt = $E.Cnt; Bytes = $E.Bytes; Del = $E.Del; Feitos = $E.Feitos; Bf = $E.Bf; Seg = ((Get-Date) - $E.T0).TotalSeconds; Erros = $E.Erros; Codigo = $cod; Mantidos = $mant }
 }
 function Get-DriveInfo([string]$p) {
     if ($p -notmatch '^([A-Za-z]:)\\?$') { return $null }
@@ -4620,9 +4660,21 @@ function Set-SubAba($wp, [string]$nome) {
     if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $ugMobVisao, $gdMobBase, $bdMobRodape, $spApkMob) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) }; $spApkRel.Visibility = $(if ($nome -eq 'Relógio') { 'Visible' } else { 'Collapsed' }) }
 }
 function Get-CopTarefa { "Odin - Backup semanal" }
+# >>> cop-semanal
+# "C:" sozinho é a pasta atual da unidade, não a raiz: a raiz vai como "C:\."
+function Format-RoboCaminho([string]$p) { if ($p -match '^[A-Za-z]:\\?$') { return '"' + $p.Substring(0, 2) + '\."' }; '"' + $p.TrimEnd('\') + '"' }
+function Test-CopDentro([string]$o, [string]$d) { $x = $o.TrimEnd('\').ToLower() + '\'; $y = $d.TrimEnd('\').ToLower() + '\'; $y.StartsWith($x) -or $x.StartsWith($y) }
+function Get-CopSemanalArgs([string]$o, [string]$d, [string]$log) { "$(Format-RoboCaminho $o) $(Format-RoboCaminho $d) /E /XO /R:1 /W:1 /XJ /NP /NFL /NDL /XD `"`$RECYCLE.BIN`" `"System Volume Information`" /LOG:`"$log`"" }
+# tarefa criada até a 1.2.53 com a raiz errada: devolve a origem e o destino para refazer; $null quando está certa
+function Get-CopSemanalVelha([string]$ar) { if ($ar -match '^"([^"]*)" "([^"]*)"') { $o = $matches[1]; $d = $matches[2]; if ($o -match '^[A-Za-z]:$' -or $d -match '^[A-Za-z]:$') { return @{ O = $o; D = $d } } }; $null }
+# >>> cop-semanal-fim
 function Update-CopAuto {
     $t = Get-ScheduledTask -TaskName (Get-CopTarefa) -EA SilentlyContinue; $chkCopSemanal.IsChecked = [bool]$t
     $log = Join-Path $DataDir 'backup-semanal.log'
+    $vl = if ($t) { Get-CopSemanalVelha "$(@($t.Actions)[0].Arguments)" }
+    if ($vl) { try {
+        if (Test-CopDentro $vl.O $vl.D) { Unregister-ScheduledTask -TaskName (Get-CopTarefa) -Confirm:$false -EA Stop; $chkCopSemanal.IsChecked = $false; $tCopAuto.Text = 'Backup semanal desligado: o destino ficava dentro da origem. Escolha outro destino e ligue de novo.'; Log $tCopAuto.Text; return }
+        Set-ScheduledTask -TaskName (Get-CopTarefa) -Action (New-ScheduledTaskAction -Execute 'robocopy.exe' -Argument (Get-CopSemanalArgs $vl.O $vl.D $log)) -EA Stop | Out-Null; Log "Backup semanal corrigido: agora copia $($vl.O)\ inteiro." } catch { Log "Não consegui corrigir o backup semanal: $($_.Exception.Message)" } }
     if ($t -and (Test-Path $log)) { $l = Get-Content $log -Tail 14 -EA SilentlyContinue | Out-String; $q = (Get-Item $log).LastWriteTime
         $ok = if ($l -match '(?m)^\s*(Arquivos|Files)\s*:\s*(\d+)\s+(\d+)\s+\d+\s+\d+\s+(\d+)') { "$($matches[3]) arquivo(s) copiado(s), $($matches[4]) com erro" } else { 'terminou' }
         $tCopAuto.Text = "Última cópia automática: $($q.ToString('dd/MM HH:mm')) · $ok. Próxima: $(try { ($t | Get-ScheduledTaskInfo).NextRunTime.ToString('dd/MM HH:mm') } catch { '—' })" }
@@ -4631,9 +4683,10 @@ function Update-CopAuto {
 $chkCopSemanal.Add_Click({
     if ($chkCopSemanal.IsChecked) {
         $o = $txtCopOrig.Text.Trim(); $d = $txtCopDest.Text.Trim(); if (-not $o -or -not $d) { Show-Aviso 'Escolha a origem e o destino primeiro.'; $chkCopSemanal.IsChecked = $false; return }
+        if (Test-CopDentro $o $d) { Show-Aviso 'O destino não pode ficar dentro da origem (nem o contrário).' 'Backup semanal'; $chkCopSemanal.IsChecked = $false; return }
         $dias = @('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'); $h = [datetime]::Today; try { $h = [datetime]::ParseExact($tbCopHora.Text.Trim(), 'HH:mm', $null) } catch {}
         try { $log = Join-Path $DataDir 'backup-semanal.log'
-            $ac = New-ScheduledTaskAction -Execute 'robocopy.exe' -Argument "`"$($o.TrimEnd('\'))`" `"$($d.TrimEnd('\'))`" /E /XO /R:1 /W:1 /XJ /NP /NFL /NDL /LOG:`"$log`""
+            $ac = New-ScheduledTaskAction -Execute 'robocopy.exe' -Argument (Get-CopSemanalArgs $o $d $log)
             $tr = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $dias[$cbCopDia.SelectedIndex] -At $h
             $st = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries
             Register-ScheduledTask -TaskName (Get-CopTarefa) -Action $ac -Trigger $tr -Settings $st -RunLevel Highest -Force | Out-Null
@@ -4669,11 +4722,11 @@ function Start-Copia([bool]$sim, [string]$orig, [string]$dest, [bool]$mir, [bool
         if (-not (Confirm "Modo Espelhar: arquivos que estão em`n$dest`ne não estão em`n$orig`nserão APAGADOS do destino.`n`nSe não tem certeza, cancele e use Simular antes. Continuar?")) { return }
     }
     if (-not $sim -and -not (Test-Path -LiteralPath $dest)) { try { New-Item -ItemType Directory -Path $dest -Force | Out-Null } catch { Log "Não foi possível criar o destino: $($_.Exception.Message)"; return } }
-    $script:CopRodando = @{ Orig = $orig; Dest = $dest; Inicio = (Get-Date); Sim = $sim; Mir = $mir; Auto = $auto }
+    $script:CopRodando = @{ Orig = $orig; Dest = $dest; Inicio = (Get-Date); Sim = $sim; Mir = ($mir -and -not $auto); Auto = $auto }
     $bdCopProg.Visibility = 'Visible'; $btnCopCancelar.Visibility = 'Visible'
     $tCopTitulo.Text = $(if ($sim) { 'Simulando: ' } else { 'Analisando: ' }) + "$orig  →  $dest"
     $tCopPct.Text = '...'; $tCopInfo.Text = 'Comparando origem e destino...'; $pbCop.Value = 0; $tCopVel.Text = ''; $tCopEta.Text = ''; $tCopAgora.Text = ''
-    Start-Task $(if ($sim) { 'Simular cópia' } else { 'Copiar unidade' }) $jobCopia @{ Orig = $orig; Dest = $dest; Mir = $mir; Sim = $sim }
+    Start-Task $(if ($sim) { 'Simular cópia' } else { 'Copiar unidade' }) $jobCopia @{ Orig = $orig; Dest = $dest; Mir = $mir; Sim = $sim; Auto = $auto }
 }
 $btnCopSim.Add_Click({ Start-Copia $true $txtCopOrig.Text.Trim() $txtCopDest.Text.Trim() ([bool]$rbCopMir.IsChecked) })
 $btnCopIniciar.Add_Click({ Start-Copia $false $txtCopOrig.Text.Trim() $txtCopDest.Text.Trim() ([bool]$rbCopMir.IsChecked) })
@@ -4705,6 +4758,7 @@ $Handlers['CopFim'] = { param($v)
     $tCopPct.Text = if ($v.Cancelado) { '{0:N0}%' -f $pbCop.Value } else { '100%' }; if (-not $v.Cancelado) { $pbCop.Value = 100 }
     $tCopInfo.Text = if ($v.Cnt -eq 0 -and -not $v.Cancelado) { 'Tudo já estava em dia: nada novo para copiar.' } else { "$($v.Feitos) arquivo(s), $(Fmt $v.Bf) em $(Format-Tempo $v.Seg)" + $(if ($v.Cancelado) { '. Na próxima vez, o ROdin continua de onde parou.' } else { '' }) }
     if ($res -ne 'OK' -and -not $v.Cancelado) { $tCopInfo.Text += '. Alguns arquivos não foram copiados (geralmente estavam abertos). Tente de novo com eles fechados.' }
+    if ($v.Mantidos -and -not $v.Cancelado) { $tCopInfo.Text += " $($v.Mantidos) arquivo(s) que não estão mais na origem continuam no backup. Para apagar, use Espelhar na página Backup." }
     $tCopVel.Text = ''; $tCopEta.Text = ''; $tCopAgora.Text = ''
     if ($c) {
         try {
@@ -4846,7 +4900,7 @@ $jobScore = {
     $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
     $free = 100 * $d.FreeSpace / $d.Size
     if ($free -lt 10) { Pen 20 ("Disco C: quase cheio ({0:N0}% livre)" -f $free) 'pLimpeza' } elseif ($free -lt 20) { Pen 10 ("Disco C: com pouco espaço ({0:N0}% livre)" -f $free) 'pLimpeza' }
-    $tmp = 0; foreach ($p in @($env:TEMP, "$env:SystemRoot\Temp")) { $tmp += (Get-ChildItem $p -Recurse -Force -File -EA SilentlyContinue | Measure-Object Length -Sum).Sum }
+    $tmp = 0; foreach ($p in @($env:TEMP, "$env:SystemRoot\Temp")) { $tmp += [double](Get-TempArquivos $p | Measure-Object Length -Sum).Sum }
     if ($tmp -gt 2GB) { Pen 10 "Temporários ocupando $(Fmt $tmp)" 'pLimpeza' } elseif ($tmp -gt 500MB) { Pen 5 "Temporários ocupando $(Fmt $tmp)" 'pLimpeza' }
     $bad = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 -and $_.ConfigManagerErrorCode -ne 22 })
     if ($bad.Count) { Pen ([math]::Min(20, 5 * $bad.Count)) "$($bad.Count) dispositivo(s) com problema de driver" 'pRede' }
@@ -5174,11 +5228,21 @@ $jobLimpeza = {
     $dl = [Environment]::GetFolderPath('UserProfile') + '\Downloads'
     # >>> arqs
     function Arqs($c) {
+        if ($c.Id -in 'temp', 'wintemp') { return @(Get-TempArquivos $c.Paths) }
+        # Clear-RecycleBin esvazia a Lixeira desta conta em todas as unidades: a medida olha as mesmas pastas
+        if ($c.Id -eq 'lixeira') { $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $c = @{ Id = 'lixeira'; Paths = @([IO.DriveInfo]::GetDrives() | Where-Object { "$($_.DriveType)" -in 'Fixed', 'Removable' -and $_.IsReady } | ForEach-Object { Join-Path $_.Name "`$Recycle.Bin\$sid" }) } }
         if ($c.Id -eq 'downloads') { return @(Get-ChildItem -LiteralPath $dl -File -Force -EA SilentlyContinue | Where-Object { $_.Extension -match '^\.(exe|msi|iso|msix|appx)$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) }) }
         # Resolve antes de entrar: com -Path e -Recurse, uma pasta que não existe faz o PowerShell procurar o nome dela na pasta de cima inteira (minutos no C:\Windows)
         $r = @(); foreach ($p in $c.Paths) { foreach ($q in @(Resolve-Path -Path $p -EA Ignore)) { $r += @(Get-ChildItem -LiteralPath $q.ProviderPath -Recurse -Force -File -EA Ignore) } }; $r   # pasta negada é normal aqui: não vai para o erros.txt
     }
     # >>> arqs-fim
+    # >>> takeown-sim
+    # a letra do "sim" do takeown muda com o idioma do Windows (Y, S, J, O): descobre numa pasta vazia
+    function Get-TakeownSim {
+        $t = Join-Path $env:TEMP ('rodin-sim-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $t -Force | Out-Null
+        try { foreach ($r in 'Y', 'S', 'J', 'O') { & takeown.exe /F $t /R /A /D $r 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { return $r } }; 'Y' } finally { Remove-Item -LiteralPath $t -Recurse -Force -EA SilentlyContinue }
+    }
+    # >>> takeown-sim-fim
     function Size($c) { [double](@(Arqs $c) | Measure-Object Length -Sum).Sum }
     foreach ($c in $Arg.Cats) {
         $antes = Size $c
@@ -5186,7 +5250,8 @@ $jobLimpeza = {
         if ($c.Id -eq 'wu') { Stop-Service wuauserv, bits -Force -EA SilentlyContinue }
         if ($c.Id -eq 'lixeira') { Clear-RecycleBin -Force -EA SilentlyContinue }
         elseif ($c.Id -eq 'downloads') { Arqs $c | Remove-Item -Force -EA SilentlyContinue }
-        elseif ($c.Id -eq 'winold') { $wo = "$env:SystemDrive\Windows.old"; if (Test-Path -LiteralPath $wo) { & takeown.exe /F $wo /R /A /D Y 2>&1 | Out-Null; & icacls.exe $wo /grant '*S-1-5-32-544:F' /T /C /Q 2>&1 | Out-Null; Remove-Item -LiteralPath $wo -Recurse -Force -EA SilentlyContinue } }
+        elseif ($c.Id -eq 'winold') { $wo = "$env:SystemDrive\Windows.old"; if (Test-Path -LiteralPath $wo) { & takeown.exe /F $wo /R /A /D (Get-TakeownSim) 2>&1 | Out-Null; & icacls.exe $wo /grant '*S-1-5-32-544:F' /T /C /Q 2>&1 | Out-Null; Remove-Item -LiteralPath $wo -Recurse -Force -EA SilentlyContinue; if (Test-Path -LiteralPath $wo) { Log '  Windows.old: uma parte não saiu. Termine em Configurações > Sistema > Armazenamento > Arquivos temporários.' } } }
+        elseif ($c.Id -in 'temp', 'wintemp') { @(Get-TempVelho $c.Paths) | Remove-Item -Recurse -Force -EA SilentlyContinue }
         else { foreach ($p in $c.Paths) { Get-ChildItem -Path $p -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue } }
         if ($c.Id -eq 'wu') { Start-Service wuauserv, bits -EA SilentlyContinue; try { Delete-DeliveryOptimizationCache -Force -EA Stop } catch {} }
         $lib = [math]::Max(0, $antes - (Size $c)); $total += $lib
@@ -5221,7 +5286,7 @@ function Show-LimpItens {
 function Show-LimpAuto {
     $l = [bool]$script:Cfg.Manut; $tLimpAuto.Text = if ($l) { 'ligada' } else { 'desligada' }; $bdLimpAuto.Background = Brush $(if ($l) { '#1F2F25' } else { '#1E1E22' }); $tLimpAuto.Foreground = Brush $(if ($l) { '#86EFAC' } else { '#C5C5C5' })
     $d = @{ Sunday = 'Todo domingo'; Monday = 'Toda segunda'; Tuesday = 'Toda terça'; Wednesday = 'Toda quarta'; Thursday = 'Toda quinta'; Friday = 'Toda sexta'; Saturday = 'Todo sábado' }["$($script:Cfg.ManutDia)"]
-    $tLimpAutoInfo.Text = if ($l) { "$d às $($script:Cfg.ManutHora), só os itens seguros." } else { 'Uma vez por semana, só os itens seguros.' }
+    $tLimpAutoInfo.Text = if ($l) { "$d às $($script:Cfg.ManutHora), limpa os itens seguros e atualiza os programas." } else { 'Uma vez por semana, limpa os itens seguros e atualiza os programas.' }
 }
 function Show-LimpHist {
     $h = @(@($script:Cfg.LimpezaHist) | Where-Object { $_ })
@@ -5262,8 +5327,8 @@ $Tweaks = @(
        Apply = { $prev = [regex]::Match(((powercfg /getactivescheme) -join ' '), '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}').Value
                  $new = [regex]::Match(((powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61) -join ' '), '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}').Value
                  if (-not $new) { $new = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' }
-                 powercfg /setactive $new | Out-Null; "$prev|$new" }
-       Undo  = { param($d) $p = $d -split '\|'; powercfg /setactive $p[0] | Out-Null; if ($p[1] -ne '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c') { powercfg /delete $p[1] | Out-Null } }
+                 powercfg /setactive $new | Out-Null; if (((powercfg /getactivescheme) -join ' ') -notmatch $new) { throw 'o Windows não trocou o plano de energia.' }; "$prev|$new" }
+       Undo  = { param($d) $p = $d -split '\|'; powercfg /setactive $p[0] | Out-Null; if (((powercfg /getactivescheme) -join ' ') -notmatch $p[0]) { throw 'o Windows não voltou ao plano de energia de antes.' }; if ($p[1] -ne $p[0] -and $p[1] -ne '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c') { powercfg /delete $p[1] | Out-Null } }
        Check = { $b = $script:Backup['power']; if (-not $b) { return $false }; ((powercfg /getactivescheme) -join ' ') -match ($b.Custom -split '\|')[1] } }
     @{ Id = 'gamemode'; Nome = 'Modo de Jogo do Windows'; Risco = 'Baixo'; Rec = $true; Aviso = ''
        Desc = 'Prioriza o jogo aberto e segura o Windows Update durante a partida.'
@@ -5301,22 +5366,38 @@ $Tweaks = @(
        Reg = @(@{ P = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'; N = 'GlobalUserDisabled'; V = 1; T = 'DWord' }) }
     @{ Id = 'hiber'; Nome = 'Desligar hibernação'; Risco = 'Médio'; Rec = $false; Aviso = 'Também desliga a Inicialização rápida.'
        Desc = 'Apaga o hiberfil.sys e libera vários GB no disco C:.'
-       Apply = { powercfg /h off | Out-Null; 'on' }
-       Undo  = { param($d) powercfg /h on | Out-Null }
+       Apply = { powercfg /h off | Out-Null; if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -EA SilentlyContinue).HibernateEnabled -ne 0) { throw 'o Windows não desligou a hibernação.' }; 'on' }
+       Undo  = { param($d) powercfg /h on | Out-Null; if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -EA SilentlyContinue).HibernateEnabled -eq 0) { throw 'o Windows não ligou a hibernação.' } }
        Check = { (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -EA SilentlyContinue).HibernateEnabled -eq 0 } }
 )
 
 function Load-Backup {
     $script:Backup = @{}
     if (Test-Path $BackupFile) {
-        try { $o = Get-Content $BackupFile -Raw | ConvertFrom-Json; foreach ($p in $o.PSObject.Properties) { $script:Backup[$p.Name] = $p.Value } } catch {}
+        try { $o = Read-JsonSeguro $BackupFile; if ($o) { foreach ($p in $o.PSObject.Properties) { $script:Backup[$p.Name] = $p.Value } } } catch {}
     }
 }
-function Save-Backup { $script:Backup | ConvertTo-Json -Depth 6 | Set-Content $BackupFile -Encoding UTF8 }
+function Save-Backup { Save-ArquivoSeguro $BackupFile ($script:Backup | ConvertTo-Json -Depth 6) }
+# >>> ajustes-reg
+# -EA Stop: sem ele, uma recusa do Windows passa em silêncio e o ROdin diria que deu certo
 function Set-Reg($P, $N, $V, $T) {
-    if (-not (Test-Path $P)) { New-Item -Path $P -Force | Out-Null }
-    New-ItemProperty -Path $P -Name $N -Value $V -PropertyType $T -Force | Out-Null
+    if (-not (Test-Path $P)) { New-Item -Path $P -Force -EA Stop | Out-Null }
+    if ($T -eq 'Binary') { $V = [byte[]]@($V) } elseif ($T -eq 'MultiString') { $V = [string[]]@($V) }   # do JSON voltam como lista comum
+    New-ItemProperty -Path $P -Name $N -Value $V -PropertyType $T -Force -EA Stop | Out-Null
 }
+function Get-RegAtual($P, $N) {
+    if (Test-Path $P) { $k = Get-Item $P -EA Stop; if ($k.GetValueNames() -contains $N) { return @{ Exists = $true; Value = $k.GetValue($N, $null, 'DoNotExpandEnvironmentNames'); Kind = "$($k.GetValueKind($N))" } } }
+    @{ Exists = $false; Value = $null; Kind = '' }
+}
+# devolve os valores guardados; o que já está como era não é tocado. Dá erro se algum não voltar
+function Restore-RegOriginal($Lista) {
+    foreach ($e in @($Lista)) {
+        $c = Get-RegAtual $e.P $e.N
+        if ($e.Exists) { if (-not $c.Exists -or $c.Kind -ne "$($e.Kind)" -or "$($c.Value)" -ne "$($e.Value)") { Set-Reg $e.P $e.N $e.Value $e.Kind } }
+        elseif ($c.Exists) { Remove-ItemProperty -Path $e.P -Name $e.N -EA Stop }
+    }
+}
+# >>> ajustes-reg-fim
 function Test-Tweak($t) {
     if ($t.Check) { return [bool](& $t.Check) }
     foreach ($r in $t.Reg) {
@@ -5329,20 +5410,18 @@ function Apply-Tweak($id) {
     $t = $Tweaks | Where-Object { $_.Id -eq $id }
     if ($script:Backup.ContainsKey($id)) { Log "$($t.Nome): já aplicado (original preservado)."; return }
     try {
-        if ($t.Apply) { $script:Backup[$id] = @{ Custom = (& $t.Apply); Data = (Get-Date -Format 'dd/MM HH:mm') } }
+        if ($t.Apply) { $script:Backup[$id] = @{ Custom = (& $t.Apply); Data = (Get-Date -Format 'dd/MM HH:mm') }; Save-Backup }
         else {
-            $prev = foreach ($r in $t.Reg) {
-                $exists = $false; $val = $null; $kind = $r.T
-                if (Test-Path $r.P) {
-                    $k = Get-Item $r.P
-                    if ($k.GetValueNames() -contains $r.N) { $exists = $true; $val = $k.GetValue($r.N, $null, 'DoNotExpandEnvironmentNames'); $kind = "$($k.GetValueKind($r.N))" }
-                }
-                @{ P = $r.P; N = $r.N; Exists = $exists; Value = $val; Kind = $kind }
-            }
+            $prev = foreach ($r in $t.Reg) { $c = Get-RegAtual $r.P $r.N; @{ P = $r.P; N = $r.N; Exists = $c.Exists; Value = $c.Value; Kind = $(if ($c.Exists) { $c.Kind } else { $r.T }) } }
             $script:Backup[$id] = @{ Reg = @($prev); Data = (Get-Date -Format 'dd/MM HH:mm') }
-            foreach ($r in $t.Reg) { Set-Reg $r.P $r.N $r.V $r.T }
+            try { Save-Backup } catch { $script:Backup.Remove($id); throw }   # sem guardar o original, não muda nada
+            try { foreach ($r in $t.Reg) { Set-Reg $r.P $r.N $r.V $r.T } }
+            catch {
+                $m = $_.Exception.Message
+                try { Restore-RegOriginal $prev; $script:Backup.Remove($id); Save-Backup } catch { $m += ' Uma parte mudou: use Desfazer para voltar.' }
+                throw "o Windows recusou a mudança. $m"
+            }
         }
-        Save-Backup
         Log "Aplicado: $($t.Nome) $($t.Aviso)"
     } catch { Log "Erro em $($t.Nome): $($_.Exception.Message)" }
 }
@@ -5352,15 +5431,10 @@ function Undo-Tweak($id) {
     if (-not $b) { Log "$($t.Nome): nada para desfazer."; return }
     try {
         if ($t.Undo) { & $t.Undo $b.Custom }
-        else {
-            foreach ($e in @($b.Reg)) {
-                if ($e.Exists) { Set-Reg $e.P $e.N $e.Value $e.Kind }
-                else { Remove-ItemProperty -Path $e.P -Name $e.N -EA SilentlyContinue }
-            }
-        }
+        else { Restore-RegOriginal $b.Reg }
         $script:Backup.Remove($id); Save-Backup
         Log "Desfeito: $($t.Nome)"
-    } catch { Log "Erro ao desfazer $($t.Nome): $($_.Exception.Message)" }
+    } catch { Log "Erro ao desfazer $($t.Nome): $($_.Exception.Message) O valor original continua guardado." }
 }
 
 # Hardware para recomendações sob medida
@@ -5874,7 +5948,7 @@ function Set-PerfilOpcao($j, [string]$k, $val) {
         if ($k -eq 'Prio') { $rk = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$(Split-Path $exe -Leaf)\PerfOptions"; if ($val) { Set-Reg $rk 'CpuPriorityClass' 3 'DWord' } else { Remove-Item -Path $rk -Recurse -EA SilentlyContinue } }
         if ($k -eq 'Av') { $p.Av = $false; $p.Av = [bool](Set-ExcecaoAv $p ([bool]$val)) }
         if ($k -in 'Gpu', 'Fso', 'Prio', 'Partida') { Log ("{0}: {1} {2}" -f $j.Nome, $(if ($val) { 'ligado' } else { 'desligado' }), @{ Gpu = '(placa de vídeo dedicada)'; Fso = '(otimizações de tela cheia desligadas)'; Prio = '(prioridade alta)'; Partida = '(Modo Partida automático)' }[$k]) }
-    } catch { Log "Erro ao ajustar $($j.Nome): $($_.Exception.Message)" }
+    } catch { if ($k -in 'Gpu', 'Fso', 'Prio') { $p[$k] = -not [bool]$val }; Log "Erro ao ajustar $($j.Nome): $($_.Exception.Message)" }
     if (-not ($p.Gpu -or $p.Prio -or $p.Fso -or $p.Partida -or $p.Av) -and $p.Fonte -ne 'Manual' -and -not $p.ExeManual) { $script:Perfis.Remove($j.Id) }
     Save-Perfis
     Show-Jogos
@@ -6353,19 +6427,19 @@ $btnRemoverBloat.Add_Click({
     if (-not $sel.Count) { Log 'Marque os apps para remover.'; return }
     $todos = [bool]$chkBloatTodos.IsChecked
     if (-not (Confirm ("Remover {0} app(s)?`n`n{1}`n`nDá para reinstalar pela Microsoft Store e fica registrado na Central Desfazer." -f $sel.Count, (($sel | ForEach-Object { '• ' + $_.Nome }) -join "`n")) -Titulo 'Remover apps' -Botao 'Remover')) { return }
-    foreach ($x in $sel) { Add-Mudanca 'Desinstalador' "$($x.Nome) removido" 'instalado' 'removido' 'app' $x.Pacote }
     $tBloatRes.Text = 'Removendo...'
     Start-Task 'Remover bloatware' {
-        $ok = @(); $falha = @()
+        $ok = @(); $falha = @(); $itens = @()
         foreach ($x in $Arg.Itens) {
             Log "Removendo $($x.Nome)"
-            try { Get-AppxPackage -Name $x.Pacote | Remove-AppxPackage -EA Stop; $ok += $x.Nome } catch { $falha += $x.Nome }
+            try { Get-AppxPackage -Name $x.Pacote | Remove-AppxPackage -EA Stop; if (Get-AppxPackage -Name $x.Pacote) { throw 'continua instalado' }; $ok += $x.Nome; $itens += $x } catch { $falha += $x.Nome }
             if ($Arg.Todos) { try { Get-AppxProvisionedPackage -Online -EA Stop | Where-Object { $_.DisplayName -eq $x.Pacote } | Remove-AppxProvisionedPackage -Online -EA Stop | Out-Null } catch {} }
         }
-        Send 'BloatRes' @{ Ok = $ok; Falha = $falha }
+        Send 'BloatRes' @{ Ok = $ok; Falha = $falha; Itens = $itens }
     } @{ Itens = @($sel | ForEach-Object { @{ Nome = $_.Nome; Pacote = $_.Pacote } }); Todos = $todos }
 })
 $Handlers['BloatRes'] = { param($v)
+    foreach ($x in @($v.Itens)) { if ($x) { Add-Mudanca 'Desinstalador' "$($x.Nome) removido" 'instalado' 'removido' 'app' $x.Pacote } }   # só o que saiu mesmo
     $txt = @(); if (@($v.Ok).Count) { $txt += "✓ Removidos: $(@($v.Ok) -join ', ')" }; if (@($v.Falha).Count) { $txt += "⚠ O Windows recusou: $(@($v.Falha) -join ', ') (tente de novo depois de reiniciar)." }
     $tBloatRes.Text = $txt -join '   '; Load-Bloat
 }
@@ -7326,21 +7400,27 @@ function Show-MobAvisos {
 }
 # o cartão de avisos só aparece na sub-aba Visão geral
 function Test-MobAbaGeral { $a = [string]$script:Cfg.AbaMobile; (-not $a) -or $a -eq 'Visão geral' }
+# >>> mob-repetidas
+# Um comando por cópia: no aparelho, só apaga se o original ainda existe, é outro arquivo e tem o mesmo conteúdo agora. Escreve ROK quando apagou
+function Get-MobApagarCmd([string]$Manter, [string]$Copia) {
+    $m, $c = @($Manter, $Copia | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
+    "if [ -f $m ] && [ -f $c ] && ! [ $m -ef $c ] && cmp -s $m $c; then rm -f $c; [ -e $c ] || echo ROK; fi"
+}
+# >>> mob-repetidas-fim
 # Lista das cópias repetidas, com opção de apagar (fica sempre um arquivo de cada)
 function Show-MobRepetidas {
     $d = $script:MobAvisos.Dup; if (-not $d) { return }
     $linhas = @($d.Lista | Select-Object -First 25 | ForEach-Object { "• $(Split-Path $_.Manter -Leaf)  ($(Fmt $_.Tam))`n   fica: $($_.Manter)`n   cópia: $((@($_.Copias) | ForEach-Object { $_ -replace '^/sdcard/', '' }) -join ' | ')" })
     $txt = ($linhas -join "`n") + $(if (@($d.Lista).Count -gt 25) { "`n... e mais $(@($d.Lista).Count - 25) grupos." } else { '' })
     if (-not (Confirm "$txt`n`nApagar as $($d.Copias) cópias e liberar $(Fmt $d.Bytes)? O original de cada uma fica no celular. Isso não tem como desfazer." -Titulo 'Mídias repetidas no celular' -Botao 'Apagar cópias' -Perigo)) { return }
-    $todas = @($d.Lista | ForEach-Object { @($_.Copias) })
+    $todas = @(foreach ($g in @($d.Lista)) { foreach ($c in @($g.Copias)) { Get-MobApagarCmd $g.Manter $c } })
     Start-Task 'Apagar mídias repetidas do celular' {
         $ok = 0
-        for ($i = 0; $i -lt $Arg.Count; $i += 30) {
-            $lote = @($Arg[$i..([math]::Min($Arg.Count, $i + 30) - 1)])
-            [void](A shell ('rm -f ' + ((@($lote | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })) -join ' ')))
-            $ok += $lote.Count
+        for ($i = 0; $i -lt $Arg.Count; $i += 10) {
+            $lote = @($Arg[$i..([math]::Min($Arg.Count, $i + 10) - 1)])
+            $ok += [regex]::Matches((A shell ($lote -join '; ')), '(?m)^ROK\s*$').Count
         }
-        Log "Mídias repetidas: $ok cópia(s) apagada(s) do celular."
+        Log "Mídias repetidas: $ok cópia(s) apagada(s) do celular.$(if ($ok -lt $Arg.Count) { " $($Arg.Count - $ok) ficaram, porque o original mudou ou não deu para conferir." })"
         Send 'MobAvisosRefazer' $null
     } $todas
 }
@@ -8690,9 +8770,9 @@ $Handlers['PingJogos'] = { param($v)
 # ================================================================= MODO PARTIDA
 $CfgFile = $CfgPath
 $script:Cfg = @{ Fechar = @('WhatsApp', 'WhatsApp.Root', 'OneDrive', 'Teams', 'ms-teams', 'Spotify'); GamePath = ''; GameProc = '' }
-if (Test-Path $CfgFile) { try { $o = Get-Content $CfgFile -Raw | ConvertFrom-Json; foreach ($p in $o.PSObject.Properties) { $script:Cfg[$p.Name] = $p.Value } } catch {} }
+if (Test-Path $CfgFile) { try { $o = Read-JsonSeguro $CfgFile; if ($o) { foreach ($p in $o.PSObject.Properties) { $script:Cfg[$p.Name] = $p.Value } } } catch {} }
 foreach ($c in @($script:Cfg.CelDeslig)) { if ($c -and $c.Id) { $Sync.CelDesl["$($c.Id)"] = "$($c.Ip)" } }
-function Save-Cfg { try { $script:Cfg | ConvertTo-Json -Depth 4 | Set-Content $CfgFile -Encoding UTF8 } catch {} }
+function Save-Cfg { try { Save-ArquivoSeguro $CfgFile ($script:Cfg | ConvertTo-Json -Depth 4) } catch {} }
 # Navegador só fecha se a pessoa marcar: quem já tinha a lista perde os navegadores dela uma vez (1.2.53)
 $script:Navegadores = @('msedge', 'chrome', 'firefox', 'brave', 'opera', 'vivaldi')
 if (-not $script:Cfg.NavFora) { $script:Cfg.NavFora = $true; $script:Cfg.Fechar = @(@($script:Cfg.Fechar) | Where-Object { $_ -and $_ -notin $script:Navegadores }); Save-Cfg }
@@ -8999,12 +9079,22 @@ $btnDupAuto.Add_Click({
     $lvDup.Items.Refresh()
     Log ("{0} cópia(s) marcada(s). Confira antes de apagar." -f $lvDup.SelectedItems.Count)
 })
+# >>> dup-apagar
+# grupos em que não sobraria nenhum arquivo (conta só o que ainda existe no disco)
+function Get-DupSemSobra($Todos, $Sel) { $ap = @{}; foreach ($x in @($Sel)) { $ap[$x.Arquivo] = 1 }; @(@($Todos) | Group-Object Grupo | Where-Object { @($_.Group | Where-Object { $ap[$_.Arquivo] }).Count -and -not @($_.Group | Where-Object { -not $ap[$_.Arquivo] -and (Test-Path -LiteralPath $_.Arquivo) }).Count }) }
+# pendrive, cartão e pasta de rede não têm Lixeira: o Windows apaga de vez
+function Test-SemLixeira([string]$Arq) { if ($Arq.StartsWith('\\')) { return $true }; try { "$((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Arq))).DriveType)" -ne 'Fixed' } catch { $true } }
+# >>> dup-apagar-fim
 $btnDupDel.Add_Click({
     $sel = @($lvDup.SelectedItems); if (-not $sel.Count) { Log 'Selecione os arquivos (ou use Marcar cópias).'; return }
-    if (-not (Confirm ("Enviar {0} arquivo(s) para a Lixeira?" -f $sel.Count))) { return }
+    $av = @(); $ss = @(Get-DupSemSobra $lvDup.ItemsSource $sel); $sl = @($sel | Where-Object { Test-SemLixeira $_.Arquivo }).Count
+    if ($ss.Count) { $av += "ATENÇÃO: em $($ss.Count) grupo(s) não vai sobrar nenhuma cópia, por exemplo:`n$((@($ss | Select-Object -First 3 | ForEach-Object { '• ' + (Split-Path $_.Group[0].Arquivo -Leaf) })) -join "`n")" }
+    if ($sl) { $av += "ATENÇÃO: $sl arquivo(s) estão num pendrive ou na rede, que não têm Lixeira. Eles serão apagados de vez." }
+    if ($av.Count) { if (-not (Confirm (("Apagar {0} arquivo(s)?" -f $sel.Count) + "`n`n" + ($av -join "`n`n")) -Titulo 'Duplicados' -Botao 'Apagar mesmo assim' -Perigo)) { return } }
+    elseif (-not (Confirm ("Enviar {0} arquivo(s) para a Lixeira?" -f $sel.Count))) { return }
     $ok = 0
     foreach ($i in $sel) { try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($i.Arquivo, 'OnlyErrorDialogs', 'SendToRecycleBin'); $ok++ } catch { Log "  Erro: $($i.Arquivo)" } }
-    Log "$ok arquivo(s) enviados para a Lixeira."
+    Log $(if ($sl) { "$ok arquivo(s) apagados ($sl sem passar pela Lixeira)." } else { "$ok arquivo(s) enviados para a Lixeira." })
     $lvDup.ItemsSource = @(@($lvDup.ItemsSource) | Where-Object { Test-Path -LiteralPath $_.Arquivo })
 })
 
@@ -9232,6 +9322,34 @@ $Handlers['CofreFeito'] = { param($v)
     } else { $script:BkResumo += @{ Ok = $false; T = "Wi-Fi e chave do Windows não foram salvos: $($v.Msg)" } }
     Start-BackupResto $v.Dest
 }
+# >>> backup-formatar
+# texto entre aspas simples para o PowerShell, com qualquer nome de pasta (d'Ávila)
+function Format-PsTexto([string]$t) { "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($t) + "'" }
+# Começo da janela do backup: cada etapa anota o que falhou
+$script:BkInicio = @'
+$falhas = New-Object Collections.ArrayList
+function Falhou($t) { [void]$falhas.Add($t); Write-Host "   !! $t" -ForegroundColor Red }
+function Etapa($n, [scriptblock]$b) { Write-Host ">> $n..." -ForegroundColor Cyan; try { & $b } catch { Falhou "${n}: $($_.Exception.Message)" } }
+function Copiar($n, $de, $para, $filtro = @('/E')) {
+    if (-not $de -or -not (Test-Path -LiteralPath $de)) { Write-Host '   Esta pasta não existe neste PC.' -ForegroundColor Yellow; return }
+    $o = @(& robocopy.exe $de $para @filtro /R:1 /W:1 /XJ /NFL /NDL /NP); $c = $LASTEXITCODE
+    $o | Select-Object -Last 12
+    if ($c -ge 8) { $o | Where-Object { $_ -match '\(0x[0-9A-F]{8}\)' } | Select-Object -First 10 | ForEach-Object { Write-Host "   $_" -ForegroundColor Yellow }; Falhou "${n}: nem tudo foi copiado (robocopy $c)" }
+}
+try { New-Item -ItemType Directory -Path $D -Force -EA Stop | Out-Null; if (-not (Test-Path -LiteralPath $D -PathType Container)) { throw 'não foi criada.' } } catch { Falhou "Pasta do backup: $($_.Exception.Message)" }
+'@
+# Fim da janela: só diz "salvo" quando nenhuma etapa falhou
+$script:BkFim = @'
+Write-Host ''
+if ($falhas.Count) {
+    Write-Host "BACKUP INCOMPLETO: $($falhas.Count) parte(s) falharam. Não formate o PC ainda." -ForegroundColor Red
+    foreach ($f in $falhas) { Write-Host " - $f" -ForegroundColor Red }
+    Write-Host "O que deu certo está em: $D" -ForegroundColor Yellow
+} else { Write-Host "Backup salvo em: $D" -ForegroundColor Green }
+if (Test-Path -LiteralPath $D) { Start-Process explorer.exe "`"$D`"" }
+'@
+function New-ScriptBackup([string]$Dest, [string[]]$Etapas) { (@("`$D = $(Format-PsTexto $Dest)", $script:BkInicio) + @($Etapas) + @($script:BkFim)) -join "`n" }
+# >>> backup-formatar-fim
 function Start-BackupResto([string]$dest) {
     $resto = @($bkDrivers, $bkApps, $bkPessoal, $bkSaves, $bkFav, $bkRodin | Where-Object { $_.IsChecked }).Count
     if (-not $resto) {   # só Wi-Fi e chave: não precisa da janela preta, e sem nada salvo não cria pasta
@@ -9240,22 +9358,21 @@ function Start-BackupResto([string]$dest) {
         return
     }
     $c = New-Object System.Collections.ArrayList
-    [void]$c.Add("New-Item -ItemType Directory -Path '__D__' -Force | Out-Null")
-    if ($bkDrivers.IsChecked) { [void]$c.Add("Write-Host '>> Drivers...' -ForegroundColor Cyan; `$n = @(Export-WindowsDriver -Online -Destination '__D__\Drivers').Count; Write-Host `"   `$n drivers salvos`"") }
+    if ($bkDrivers.IsChecked) { [void]$c.Add("Etapa 'Drivers' { `$n = @(Export-WindowsDriver -Online -Destination `"`$D\Drivers`" -EA Stop).Count; Write-Host `"   `$n drivers salvos`" }") }
     if ($bkApps.IsChecked) {
-        [void]$c.Add("Write-Host '>> Lista de programas...' -ForegroundColor Cyan; winget export -o '__D__\programas-winget.json' --accept-source-agreements | Out-Null")
-        [void]$c.Add("Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -EA SilentlyContinue | Where-Object DisplayName | Sort-Object DisplayName -Unique | Select-Object DisplayName, DisplayVersion, Publisher | Format-Table -AutoSize | Out-File '__D__\programas-instalados.txt' -Width 300")
+        [void]$c.Add("Etapa 'Lista de programas' { winget export -o `"`$D\programas-winget.json`" --accept-source-agreements | Out-Null; if (-not (Test-Path -LiteralPath `"`$D\programas-winget.json`")) { throw 'o winget não gerou a lista.' } }")
+        [void]$c.Add("Etapa 'Programas instalados' { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -EA SilentlyContinue | Where-Object DisplayName | Sort-Object DisplayName -Unique | Select-Object DisplayName, DisplayVersion, Publisher | Format-Table -AutoSize | Out-File -LiteralPath `"`$D\programas-instalados.txt`" -Width 300 -EA Stop }")
     }
+    $copiar = { param($n, $de, $sub) $q = Format-PsTexto $n; [void]$c.Add("Etapa $q { Copiar $q $(Format-PsTexto $de) `"`$D\$sub`" }") }
     if ($bkPessoal.IsChecked) {
         $pastas = [ordered]@{ 'Area de Trabalho' = [Environment]::GetFolderPath('Desktop'); 'Documentos' = [Environment]::GetFolderPath('MyDocuments'); 'Imagens' = [Environment]::GetFolderPath('MyPictures'); 'Videos' = [Environment]::GetFolderPath('MyVideos'); 'Downloads' = (Join-Path $env:USERPROFILE 'Downloads') }
-        foreach ($k in $pastas.Keys) { [void]$c.Add("Write-Host '>> $k...' -ForegroundColor Cyan; robocopy '$($pastas[$k])' '__D__\Pessoal\$k' /E /R:1 /W:1 /XJ /NFL /NDL /NP | Select-Object -Last 12") }
+        foreach ($k in $pastas.Keys) { & $copiar $k $pastas[$k] "Pessoal\$k" }
     }
-    if ($bkSaves.IsChecked) { foreach ($sv in @(@('Saved Games', (Join-Path $env:USERPROFILE 'Saved Games')), @('My Games', (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games')))) { if (Test-Path $sv[1]) { [void]$c.Add("Write-Host '>> Saves: $($sv[0])...' -ForegroundColor Cyan; robocopy '$($sv[1])' '__D__\Saves\$($sv[0])' /E /R:1 /W:1 /XJ /NFL /NDL /NP | Select-Object -Last 4") } } }
-    if ($bkFav.IsChecked) { foreach ($bf in @(@('Chrome', "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks"), @('Edge', "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Bookmarks"))) { if (Test-Path $bf[1]) { [void]$c.Add("Write-Host '>> Favoritos do $($bf[0])...' -ForegroundColor Cyan; New-Item -ItemType Directory -Path '__D__\Favoritos\$($bf[0])' -Force | Out-Null; Copy-Item '$($bf[1])' '__D__\Favoritos\$($bf[0])\Bookmarks' -Force") } } }
-    if ($bkRodin.IsChecked) { [void]$c.Add("Write-Host '>> Configurações do ROdin...' -ForegroundColor Cyan; robocopy '$DataDir' '__D__\ROdin' *.json *.rodintheme *.odintheme /R:1 /W:1 /NFL /NDL /NP | Out-Null") }
-    foreach ($l in @($script:BkResumo)) { if ($l) { [void]$c.Add("Write-Host '$(if ($l.Ok) { 'OK ' } else { '!! ' }) $("$($l.T)" -replace "'", "''")' -ForegroundColor $(if ($l.Ok) { 'Green' } else { 'Yellow' })") } }
-    [void]$c.Add("Write-Host ''; Write-Host 'Backup salvo em: __D__' -ForegroundColor Green; Start-Process explorer.exe '__D__'")
-    Start-Console 'ROdin - Backup para formatar' (($c -join '; ').Replace('__D__', $dest))
+    if ($bkSaves.IsChecked) { foreach ($sv in @(@('Saved Games', (Join-Path $env:USERPROFILE 'Saved Games')), @('My Games', (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games')))) { if (Test-Path -LiteralPath $sv[1]) { & $copiar "Saves: $($sv[0])" $sv[1] "Saves\$($sv[0])" } } }
+    if ($bkFav.IsChecked) { foreach ($bf in @(@('Chrome', "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks"), @('Edge', "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Bookmarks"))) { if (Test-Path -LiteralPath $bf[1]) { [void]$c.Add("Etapa 'Favoritos do $($bf[0])' { New-Item -ItemType Directory -Path `"`$D\Favoritos\$($bf[0])`" -Force -EA Stop | Out-Null; Copy-Item -LiteralPath $(Format-PsTexto $bf[1]) -Destination `"`$D\Favoritos\$($bf[0])\Bookmarks`" -Force -EA Stop }") } } }
+    if ($bkRodin.IsChecked) { [void]$c.Add("Etapa 'Configurações do ROdin' { Copiar 'Configurações do ROdin' $(Format-PsTexto $DataDir) `"`$D\ROdin`" @('*.json', '*.rodintheme', '*.odintheme') | Out-Null }") }
+    foreach ($l in @($script:BkResumo)) { if ($l) { [void]$c.Add("Write-Host $(Format-PsTexto "$(if ($l.Ok) { 'OK ' } else { '!! ' }) $($l.T)") -ForegroundColor $(if ($l.Ok) { 'Green' } else { 'Yellow' })") } }
+    Start-Console 'ROdin - Backup para formatar' (New-ScriptBackup $dest $c) 'Pressione Enter para fechar.'
 }
 function Test-RestoBackup([string]$src) { [bool](@('WiFi', 'Drivers', 'programas-winget.json', 'programas-instalados.txt', 'Saves', 'Favoritos', 'ROdin', 'chave-windows.txt', 'Pessoal') | Where-Object { Test-Path -LiteralPath (Join-Path $src $_) } | Select-Object -First 1) }
 $btnRestaurarPC.Add_Click({
@@ -9292,7 +9409,7 @@ if (Test-Path '__S__\ROdin') { Write-Host '>> Configurações do ROdin...' -Fore
 if (Test-Path '__S__\chave-windows.txt') { Write-Host ''; Get-Content '__S__\chave-windows.txt' }
 if (Test-Path '__S__\Pessoal') { Write-Host 'Seus arquivos pessoais estão em __S__\Pessoal' -ForegroundColor Yellow }
 '@
-    Start-Console 'ROdin - Restaurar após formatar' (($cmd -split "`r?`n" | Where-Object { $_ }) -join '; ').Replace('__S__', $src).Replace('__DATA__', $DataDir)
+    Start-Console 'ROdin - Restaurar após formatar' (($cmd -split "`r?`n" | Where-Object { $_ }) -join '; ').Replace('__S__', [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($src)).Replace('__DATA__', [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($DataDir))
 }
 
 # ================================================================= ÍCONE E ATALHO
@@ -12114,13 +12231,13 @@ $cm.Add_Opening({
     $s = $Sync.Stats
     $script:TrayResumo.Text = if ($s) { "ROdin  ·  CPU $($s.Cpu)%  ·  GPU $([int]$s.Gpu)%" + $(if ($s.CpuTemp) { "  ·  CPU $($s.CpuTemp)°C" } elseif ($s.GpuTemp) { "  ·  GPU $($s.GpuTemp)°C" } else { '' }) + "  ·  RAM $([int](100 * [double]$s.RamUsed / [math]::Max(1.0, [double]$s.RamTotal)))%" } else { 'ROdin' }
 })
-# Limpeza rápida pela bandeja: só os itens seguros (temporários do usuário e do Windows)
+# Limpeza rápida pela bandeja: só os itens seguros (temporários do usuário e do Windows com mais de 1 dia)
 function Start-LimpezaRapida {
     Start-Task 'Limpeza rápida' {
         $antes = 0; $pastas = @($env:TEMP, "$env:SystemRoot\Temp")
-        foreach ($p in $pastas) { $antes += [double](Get-ChildItem -LiteralPath $p -Recurse -Force -EA SilentlyContinue | Measure-Object Length -Sum).Sum }
-        foreach ($p in $pastas) { Get-ChildItem -LiteralPath $p -Force -EA SilentlyContinue | Remove-Item -Recurse -Force -EA SilentlyContinue }
-        $depois = 0; foreach ($p in $pastas) { $depois += [double](Get-ChildItem -LiteralPath $p -Recurse -Force -EA SilentlyContinue | Measure-Object Length -Sum).Sum }
+        $antes = [double](Get-TempArquivos $pastas | Measure-Object Length -Sum).Sum
+        @(Get-TempVelho $pastas) | Remove-Item -Recurse -Force -EA SilentlyContinue
+        $depois = [double](Get-TempArquivos $pastas | Measure-Object Length -Sum).Sum
         Send 'LimpezaRapida' ([math]::Max(0, $antes - $depois))
     }
 }
@@ -12810,31 +12927,38 @@ if ($Modo -eq 'voltar') {
             $rel = $fl.FullName.Substring($base.Length).TrimStart('\'); $d = Join-Path $App $rel
             New-Item -ItemType Directory -Path (Split-Path $d) -Force | Out-Null; Copy-Item -LiteralPath $fl.FullName -Destination $d -Force
         }
+        # arquivos que só existem na versão nova saem junto
+        foreach ($n in @($info.Novos)) { if ($n -and $n -notmatch '(^|[\\/])\.\.([\\/]|$)' -and -not [IO.Path]::IsPathRooted($n)) { Remove-Item -LiteralPath (Join-Path $App $n) -Force -EA SilentlyContinue } }
         Remove-Item -LiteralPath $Bak -Recurse -Force -EA SilentlyContinue
         $msg = "voltou|$($info.Versao)"; L "Voltou para a versão $($info.Versao)."
     } catch { $ok = $false; $msg = "erro-voltar|$($_.Exception.Message)"; L "Erro ao voltar: $($_.Exception.Message)" }
 } else {
-    $copiados = New-Object System.Collections.ArrayList
+    $copiados = New-Object System.Collections.ArrayList; $novos = @()
+    function Igual($a, $b) { try { (Get-FileHash -LiteralPath $a).Hash -eq (Get-FileHash -LiteralPath $b).Hash } catch { $x = Get-Item -LiteralPath $a; $y = Get-Item -LiteralPath $b; $x.Length -eq $y.Length -and $x.LastWriteTimeUtc -eq $y.LastWriteTimeUtc } }
     try {
         if (Test-Path -LiteralPath $Bak) { Remove-Item -LiteralPath $Bak -Recurse -Force }
         $base = Join-Path $Bak 'arquivos'; New-Item -ItemType Directory -Path $base -Force | Out-Null
         $lista = @(Get-ChildItem -LiteralPath $Src -Recurse -File | ForEach-Object { $_.FullName.Substring($Src.Length).TrimStart('\') })
+        $novos = @($lista | Where-Object { -not (Test-Path -LiteralPath (Join-Path $App $_)) })
         foreach ($rel in $lista) {
             $d = Join-Path $App $rel
             if (Test-Path -LiteralPath $d) { $b = Join-Path $base $rel; New-Item -ItemType Directory -Path (Split-Path $b) -Force | Out-Null; Copy-Item -LiteralPath $d -Destination $b -Force }
         }
-        @{ Versao = $VerAntiga; Nova = $VerNova; Data = (Get-Date).ToString('dd/MM/yyyy HH:mm'); Pasta = $App } | ConvertTo-Json | Set-Content (Join-Path $Bak 'anterior.json') -Encoding UTF8
+        @{ Versao = $VerAntiga; Nova = $VerNova; Data = (Get-Date).ToString('dd/MM/yyyy HH:mm'); Pasta = $App; Novos = @($novos) } | ConvertTo-Json | Set-Content (Join-Path $Bak 'anterior.json') -Encoding UTF8
         $bat = "@echo off`r`necho Voltando o ROdin para a versao $VerAntiga...`r`npowershell -NoProfile -ExecutionPolicy Bypass -File ""$(Join-Path (Split-Path $Bak) 'atualizar.ps1')"" -Modo voltar -App ""$App"" -Bak ""$Bak"" -Res ""$Res""`r`n"
         Set-Content -Path (Join-Path $Bak 'Voltar para a versao anterior.bat') -Value $bat -Encoding ASCII
         foreach ($rel in $lista) {
-            $d = Join-Path $App $rel; New-Item -ItemType Directory -Path (Split-Path $d) -Force | Out-Null
-            Copy-Item -LiteralPath (Join-Path $Src $rel) -Destination $d -Force; [void]$copiados.Add($rel)
+            $d = Join-Path $App $rel; [void]$copiados.Add($rel)   # antes de copiar: um arquivo cortado no meio também precisa voltar
+            New-Item -ItemType Directory -Path (Split-Path $d) -Force | Out-Null; Copy-Item -LiteralPath (Join-Path $Src $rel) -Destination $d -Force
         }
         $msg = "ok|$VerNova"; L "Atualizado de $VerAntiga para $VerNova ($($lista.Count) arquivos)."
     } catch {
         $ok = $false; $erro = $_.Exception.Message; L "Erro ao atualizar: $erro. Devolvendo os arquivos antigos."
-        foreach ($rel in $copiados) { try { $b = Join-Path (Join-Path $Bak 'arquivos') $rel; if (Test-Path -LiteralPath $b) { Copy-Item -LiteralPath $b -Destination (Join-Path $App $rel) -Force } } catch {} }
-        $msg = "erro|$erro"
+        $faltou = @()
+        # primeiro saem os arquivos novos (abre espaço se o disco encheu), depois voltam os antigos
+        foreach ($rel in @($copiados | Where-Object { $novos -contains $_ })) { try { $d = Join-Path $App $rel; if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Force } } catch { L "Não apaguei $rel`: $($_.Exception.Message)" } }
+        foreach ($rel in @($copiados | Where-Object { $novos -notcontains $_ })) { try { $b = Join-Path (Join-Path $Bak 'arquivos') $rel; $d = Join-Path $App $rel; if (-not (Test-Path -LiteralPath $d) -or -not (Igual $b $d)) { Copy-Item -LiteralPath $b -Destination $d -Force } } catch { $faltou += $rel; L "Não devolvi $rel`: $($_.Exception.Message)" } }
+        $msg = if ($faltou.Count) { "erro-parcial|$erro Arquivos que não voltaram: $($faltou -join ', ')" } else { "erro|$erro" }
     }
     if ($ok -and $Zip -and (Test-Path -LiteralPath $Zip)) { Remove-Item -LiteralPath $Zip -Force -EA SilentlyContinue }
     try { Remove-Item -LiteralPath (Split-Path $Src) -Recurse -Force -EA SilentlyContinue } catch {}
@@ -13017,6 +13141,7 @@ function Show-ResultadoAtualizacao {
             'ok'           { Log "ROdin atualizado para a versão $OdinVersion. A versão anterior ficou guardada (Configurações > Sobre)."; Notify 'ROdin atualizado' "Agora você está na versão $OdinVersion." }
             'voltou'       { Log "ROdin voltou para a versão $OdinVersion." ; Notify 'ROdin' "Voltou para a versão $OdinVersion." }
             'erro'         { Show-Aviso "A atualização não deu certo e o ROdin continuou na versão $OdinVersion.`nMotivo: $($p[1])" 'Atualização' }
+            'erro-parcial' { Show-Aviso "A atualização falhou no meio e alguns arquivos não voltaram para a versão $OdinVersion. Baixe o instalador na página oficial e instale por cima: suas configurações continuam.`nMotivo: $($p[1])" 'Atualização' }
             'erro-voltar'  { Show-Aviso "Não consegui voltar para a versão anterior.`nMotivo: $($p[1])" 'Atualização' }
         }
     } catch {}
@@ -13182,6 +13307,8 @@ foreach ($k in @($HandlersBase.Keys)) { $Handlers[$k] = $HandlersBase[$k] }
 $script:OdinPath = $PSCommandPath
 # Funções usadas dentro das tarefas em segundo plano (cada tarefa roda num runspace separado)
 $DiscoLib = @'
+# identidade do disco: o número e a letra podem passar para outro aparelho enquanto a confirmação está aberta
+function Get-DiscoId($d) { if (-not $d) { return '' }; (@($d.UniqueId, $d.SerialNumber, $d.Size, $d.FriendlyName) | ForEach-Object { "$_".Trim() }) -join '|' }
 function Get-DiscosOdin([string]$odinPath) {
     $winL = $env:SystemDrive.Substring(0, 1).ToUpper()
     $odinL = @($odinPath, $env:ProgramData) | Where-Object { $_ } | ForEach-Object { ([string]$_).Substring(0, 1).ToUpper() }
@@ -13206,6 +13333,7 @@ function Get-DiscosOdin([string]$odinPath) {
             Tamanho = Fmt $v.Size; Livre = Fmt $v.SizeRemaining; Usado = Fmt ($v.Size - $v.SizeRemaining)
             Uso = if ($v.Size) { '{0:N0}%' -f (100 * ($v.Size - $v.SizeRemaining) / $v.Size) } else { '' }
             UsoPct = if ($v.Size) { [double](100 * ($v.Size - $v.SizeRemaining) / $v.Size) } else { 0 }; Removivel = ("$($v.DriveType)" -eq 'Removable' -or "$($d.BusType)" -eq 'USB')
+            Ident = "$($v.UniqueId)|$(Get-DiscoId $d)"
             Protecao = if ($motivo) { "Bloqueado: $motivo" } else { '' }; Protegido = [bool]$motivo
         }
     }
@@ -13232,6 +13360,7 @@ try {
     $u = Get-DiscosOdin $a.Odin | Where-Object Letra -eq $a.Letra
     if (-not $u) { throw "A unidade $($a.Letra): não foi encontrada." }
     if ($u.Protegido) { throw "$($a.Letra): está protegido ($($u.Protecao))." }
+    if ($u.Ident -ne $a.Ident) { throw "a letra $($a.Letra): agora é de outro disco. Nada foi formatado. Atualize a lista e escolha de novo." }
     if ($a.Fs -notin 'NTFS', 'exFAT') { throw 'Sistema de arquivos inválido.' }
     $lim = if ($a.Fs -eq 'exFAT') { 11 } else { 32 }
     $rot = ($a.Rotulo -replace '[*?/\\|.,;:+=\[\]<>"'']', '').Trim(); if ($rot.Length -gt $lim) { $rot = $rot.Substring(0, $lim) }
@@ -13260,7 +13389,7 @@ $btnFormatar.Add_Click({
     $r = Ask-Texto $msg "Formatar $($i.Unidade)?" '' -Perigo
     if ("$r".Trim().TrimEnd(':').ToUpper() -ne $i.Letra) { Log 'Formatação cancelada: a letra digitada não confere.'; return }
     $btnFormatar.IsEnabled = $false; $tDiscos.Text = "Formatando $($i.Unidade)... não feche o ROdin."
-    Start-Task "Formatar $($i.Unidade)" $jobFormatar @{ Letra = $i.Letra; Fs = $fs; Rotulo = $txtFormatoRotulo.Text; Odin = $script:OdinPath }
+    Start-Task "Formatar $($i.Unidade)" $jobFormatar @{ Letra = $i.Letra; Fs = $fs; Rotulo = $txtFormatoRotulo.Text; Odin = $script:OdinPath; Ident = $i.Ident }
 })
 $Handlers['Jogos'] = { param($v) Invoke-Montar 'hw'; $script:Jogos = @($v | Where-Object { $_ }); try { Repair-ExeJogos } catch { Log "Conferir .exe dos jogos: $($_.Exception.Message)" }; Show-Jogos }
 Add-Montar 'jogos' { Start-Task 'Procurar jogos' $jobJogos }
@@ -13273,16 +13402,30 @@ $Handlers['Discos'] = { param($v)
     $btnFmtAbrir.IsEnabled = [bool]$form.Count
     Show-DiscoCards
     foreach ($dn in @($v | Where-Object { $_.Disco -ge 0 } | ForEach-Object { $_.Disco } | Sort-Object -Unique)) { Start-Task 'Saúde do disco' $jobSmart $dn }
-    Start-Task 'Procurar disco novo' { $raw = @(Get-Disk -EA SilentlyContinue | Where-Object { $_.PartitionStyle -eq 'RAW' }); Send 'DiscoNovo' @($raw | ForEach-Object { @{ N = [int]$_.Number; Nome = "$($_.FriendlyName)"; Tam = [double]$_.Size } }) }
+    Start-Task 'Procurar disco novo' ([scriptblock]::Create($DiscoLib + "`n" + { $raw = @(Get-Disk -EA SilentlyContinue | Where-Object { $_.PartitionStyle -eq 'RAW' }); Send 'DiscoNovo' @($raw | ForEach-Object { @{ N = [int]$_.Number; Nome = "$($_.FriendlyName)"; Tam = [double]$_.Size; Id = (Get-DiscoId $_) } }) }.ToString()))
 }
+# "RAW" quer dizer que o Windows não reconheceu a tabela de partições: pode ser um disco novo ou um disco com defeito e cheio de arquivos
+$jobPrepararDisco = [scriptblock]::Create($DiscoLib + @'
+
+try {
+    $d = Get-Disk -Number $Arg.N -EA Stop
+    if ((Get-DiscoId $d) -ne $Arg.Id) { throw 'agora há outro disco nesta posição. Atualize a lista e escolha de novo.' }
+    if ("$($d.PartitionStyle)" -ne 'RAW' -or $d.IsSystem -or $d.IsBoot) { throw 'o disco já tem partições.' }
+    Initialize-Disk -Number $Arg.N -PartitionStyle GPT -EA Stop
+    New-Partition -DiskNumber $Arg.N -UseMaximumSize -AssignDriveLetter -EA Stop | Format-Volume -FileSystem NTFS -Confirm:$false -EA Stop | Out-Null; Log 'Disco pronto para usar.'
+} catch { Log "Não foi possível preparar o disco: $($_.Exception.Message)" }
+'@)
 $Handlers['DiscoNovo'] = { param($v)
     $spDiscoNovo.Children.Clear()
     foreach ($d in @($v)) { if (-not $d) { continue }
         $bd = New-Object Windows.Controls.Border; $bd.Style = $win.FindResource('Card'); $dp = New-Object Windows.Controls.DockPanel
-        $b = New-Object Windows.Controls.Button; $b.Content = 'Preparar disco novo'; $b.Tag = $d; [Windows.Controls.DockPanel]::SetDock($b, 'Right')
-        $b.Add_Click({ param($s) $dd = $s.Tag; if (Confirm "Preparar o disco $($dd.Nome) ($(Fmt $dd.Tam))? Ele ganha uma partição NTFS e uma letra. O disco está vazio (sem partição)." -Titulo 'Disco novo' -Botao 'Preparar') { Start-Task 'Preparar disco novo' { try { Initialize-Disk -Number $Arg -PartitionStyle GPT -EA Stop; New-Partition -DiskNumber $Arg -UseMaximumSize -AssignDriveLetter -EA Stop | Format-Volume -FileSystem NTFS -Confirm:$false -EA Stop | Out-Null; Log 'Disco novo pronto.' } catch { Log "Não foi possível preparar o disco: $($_.Exception.Message)" } } $dd.N } })
+        $b = New-Object Windows.Controls.Button; $b.Content = 'Preparar disco'; $b.Tag = $d; [Windows.Controls.DockPanel]::SetDock($b, 'Right')
+        $b.Add_Click({ param($s) $dd = $s.Tag
+            $r = Ask-Texto "O Windows não reconhece nenhuma partição em $($dd.Nome) ($(Fmt $dd.Tam)). Isso é normal num disco novo.`n`nSe este disco já teve arquivos, cancele: ele pode estar com defeito, e preparar apaga o que ainda daria para recuperar.`n`nPara preparar mesmo assim, digite PREPARAR:" 'Preparar disco' '' -Perigo
+            if ("$r".Trim().ToUpper() -ne 'PREPARAR') { Log 'Disco não preparado: a confirmação não foi digitada.'; return }
+            Start-Task 'Preparar disco' $jobPrepararDisco @{ N = $dd.N; Id = $dd.Id } })
         [void]$dp.Children.Add($b)
-        $tx = New-Object Windows.Controls.TextBlock; $tx.Text = "Disco novo sem partição: $($d.Nome) · $(Fmt $d.Tam). O Windows não mostra ele no Explorador até ser preparado."; $tx.TextWrapping = 'Wrap'; $tx.VerticalAlignment = 'Center'; [void]$dp.Children.Add($tx)
+        $tx = New-Object Windows.Controls.TextBlock; $tx.Text = "Disco sem partição reconhecida: $($d.Nome) · $(Fmt $d.Tam). Se for novo, prepare para usar. Se já teve arquivos, não prepare: ele pode estar com defeito."; $tx.TextWrapping = 'Wrap'; $tx.VerticalAlignment = 'Center'; [void]$dp.Children.Add($tx)
         $bd.Child = $dp; [void]$spDiscoNovo.Children.Add($bd) }
 }
 function Show-DiscoCards {
