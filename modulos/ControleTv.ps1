@@ -47,18 +47,18 @@ function Save-CelSalvos($devs) {
     foreach ($d in @($devs)) {
         if (-not $d -or -not $d.Ok -or $d.Via -ne 'Wi-Fi' -or -not $d.Sn -or -not $d.Ip -or $script:CelEsquecido["$($d.Sn)"]) { continue }
         $a = @($l | Where-Object { "$($_.Id)" -eq "$($d.Sn)" })[0]
-        $novo = [pscustomobject]@{ Id = "$($d.Sn)"; Nome = "$($d.Nome)"; Apelido = "$(if ($a) { $a.Apelido })"; Ip = "$($d.Ip)"; Porta = "$($d.Porta)"; Uso = (Get-Date -Format 's'); Mod = "$($d.Mod)" }
+        $novo = [pscustomobject]@{ Id = "$($d.Sn)"; Nome = "$($d.Nome)"; Apelido = "$(if ($a) { $a.Apelido })"; Ip = "$($d.Ip)"; Porta = "$($d.Porta)"; Uso = (Get-Date -Format 's'); Mod = "$($d.Mod)"; Tipo = "$($d.Tipo)" }
         $l = @(@($novo) + @($l | Where-Object { "$($_.Id)" -ne "$($d.Sn)" }) | Select-Object -First 8); $mudou = $true
     }
     if ($mudou) { $script:Cfg.CelSalvos = @($l); Save-Cfg }
 }
 function Show-CelSalvos {
     $l = Get-CelSalvos; $wpMobSalvos.Children.Clear()
-    $spMobSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tMobNovoTit.Text = $(if ($l.Count) { 'Conectar um celular novo (Android 11 ou mais novo)' } else { 'Conectar sem cabo (Android 11 ou mais novo)' })
+    $spMobSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tMobNovoTit.Text = $(if ($l.Count) { 'Conectar um celular ou tablet novo (Android 11 ou mais novo)' } else { 'Conectar sem cabo (Android 11 ou mais novo)' })
     foreach ($c in $l) {
-        [void]$wpMobSalvos.Children.Add((New-CartaoSalvo @{ Nome = (Get-CelNome $c); Mod = $(if ("$($c.Mod)" -ne "$($c.Nome)") { "$($c.Mod)" }); Linha = "$($c.Ip) · porta $($c.Porta)"; Uso = (Format-Uso $c.Uso); Conectado = [bool](Test-CelConectado $c); Ocupado = ($script:CelOcupado -eq "$($c.Id)"); Icone = 0xE8EA; Gen = 'o'; Dado = $c
+        [void]$wpMobSalvos.Children.Add((New-CartaoSalvo @{ Nome = (Get-CelNome $c); Mod = $(if ("$($c.Mod)" -ne "$($c.Nome)") { "$($c.Mod)" }); Linha = "$($c.Ip) · porta $($c.Porta)"; Uso = (Format-Uso $c.Uso); Conectado = [bool](Test-CelConectado $c); Ocupado = ($script:CelOcupado -eq "$($c.Id)"); Icone = $(if ($c.Tipo -eq 'tablet') { 0xE70A } else { 0xE8EA }); Gen = 'o'; Dado = $c
             Clique = { param($c, $con) if ($con) { $d = Test-CelConectado $c; if ($d) { Stop-Celular $d } } else { Start-CelSalvo $c } }
-            Renomear = { param($c) $n = Ask-Texto 'Nome para este celular (só aparece no ROdin):' 'Renomear celular' $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); if ($n) { foreach ($x in (Get-CelSalvos)) { if ("$($x.Id)" -eq "$($c.Id)") { $x.Apelido = "$n".Trim() } }; Save-Cfg; Show-CelSalvos } }
+            Renomear = { param($c) $n = Ask-Texto 'Nome para este aparelho (só aparece no ROdin):' 'Renomear aparelho' $(if ($c.Apelido) { $c.Apelido } else { $c.Nome }); if ($n) { foreach ($x in (Get-CelSalvos)) { if ("$($x.Id)" -eq "$($c.Id)") { $x.Apelido = "$n".Trim() } }; Save-Cfg; Show-CelSalvos } }
             Esquecer = { param($c) $script:CelEsquecido["$($c.Id)"] = $true; $script:Cfg.CelSalvos = @((Get-CelSalvos) | Where-Object { "$($_.Id)" -ne "$($c.Id)" }); Save-Cfg; Show-CelSalvos; Log "Celular esquecido: $($c.Nome). O pareamento continua valendo no celular." } }))
     }
     if ($l.Count -and -not $txtPairIp.Text.Trim()) { $txtPairIp.Text = "$($l[0].Ip):" }
@@ -103,7 +103,7 @@ $chkTvAuto.IsChecked = ($script:Cfg.TvAuto -ne $false); $chkTvAuto.Add_Click({ $
 $script:TvOcupada = ''
 function Show-TvUsadas {
     $l = @(@($script:Cfg.TvsUsadas) | Where-Object { $_ -and $_.Ip }); $wpTvSalvos.Children.Clear()
-    $spTvSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tTvNovoTit.Text = $(if ($l.Count) { 'Conectar uma TV nova (Android TV / Google TV)' } else { 'Conectar à TV (Android TV / Google TV)' })
+    $spTvSalvos.Visibility = $(if ($l.Count) { 'Visible' } else { 'Collapsed' }); $tTvNovoTit.Text = $(if ($l.Count) { 'Conectar uma TV ou TV Box nova' } else { 'Conectar à TV ou TV Box' })
     foreach ($t in $l) {
         $con = $Sync.TvSerial -and ("$($Sync.TvSerial)" -replace ':5555$', '') -eq "$($t.Ip)"
         [void]$wpTvSalvos.Children.Add((New-CartaoSalvo @{ Nome = $(if ($t.Apelido) { $t.Apelido } else { $t.Nome }); Linha = "$($t.Ip)"; Uso = (Format-Uso "$($t.Uso)"); Conectado = [bool]$con; Ocupado = ($script:TvOcupada -eq "$($t.Ip)"); Icone = 0xE7F4; Gen = 'a'; Dado = $t
@@ -132,7 +132,7 @@ $btnTvProcurar.Add_Click({
 })
 $Handlers['TvAchadas'] = { param($v)
     $btnTvProcurar.IsEnabled = $true; $btnTvProcurar.Content = 'Procurar TVs na rede'
-    $l = @($v | Where-Object { $_ }); if (-not $l.Count) { Show-Aviso 'Nenhuma TV com depuração ligada foi encontrada na rede. Confira se a TV está ligada, na mesma rede e com a Depuração de rede (ou ADB) ativada.'; return }
+    $l = @($v | Where-Object { $_ }); if (-not $l.Count) { Show-Aviso 'Nenhuma TV ou TV Box com depuração ligada foi encontrada na rede. Confira se o aparelho está ligado, na mesma rede e com a Depuração de rede (ou ADB) ativada.'; return }
     $txtTvIp.Text = $l[0]; Log "TV(s) encontrada(s): $($l -join ', ')"
     if ($l.Count -eq 1) { $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } else { foreach ($i in $l) { Add-TvUsada $i '' } }
 }

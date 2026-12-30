@@ -27,11 +27,9 @@ $jobHub = {
         $sn = & $q 'ro.serialno'; if (-not $sn) { $sn = $ser }
         if ($via -eq 'Wi-Fi' -and $Sync.CelDesl -and $Sync.CelDesl.ContainsKey($sn)) { & $Sync.Adb disconnect $ser 2>&1 | Out-Null; continue }
         if ($vistos[$sn]) { continue }; $vistos[$sn] = 1
-        $car = & $q 'ro.build.characteristics'
-        $feat = "$(& $Sync.Adb -s $ser shell pm list features 2>&1)"
-        $tipo = if ($car -match 'tv' -or $feat -match 'android\.software\.leanback\b') { 'tv' } elseif ($feat -match 'android\.hardware\.type\.automotive' -or $car -match 'automotive|car') { 'carro' } elseif ($feat -match 'android\.hardware\.type\.watch' -or $car -match 'watch') { 'relogio' } elseif ($car -match 'tablet') { 'tablet' } else { 'celular' }
         $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'; $fab = & $q 'ro.product.manufacturer'
-        $nome = if ($tipo -in 'celular', 'tablet') { Get-NomeModelo $mk $md } elseif ($mk) { $mk } elseif ($md) { $md } else { $mdl }; if (-not $nome) { $nome = $mdl }
+        $ti = Read-TipoAndroid $ser $sn "$mk $md"; $tipo = $ti.T
+        $nome = if ($tipo -in 'celular', 'tablet') { Get-NomeModelo $mk $md $(if (-not $mk) { "$(& $Sync.Adb -s $ser shell settings get global device_name 2>&1)".Trim() }) } elseif ($mk) { $mk } elseif ($md) { $md } else { $mdl }; if (-not $nome) { $nome = $mdl }
         if ($fab -and $nome -and $nome -notmatch [regex]::Escape($fab) -and $tipo -eq 'tv') { $nome = "$((Get-Culture).TextInfo.ToTitleCase($fab.ToLower())) $nome" }
         $and = & $q 'ro.build.version.release'
         $bat = $null; $saude = $null
@@ -39,8 +37,8 @@ $jobHub = {
         $tot = $null; $liv = $null
         foreach ($ln in @("$(& $Sync.Adb -s $ser shell df -k /data 2>&1)" -split "`r?`n")) { $c = @("$ln".Trim() -split '\s+'); if ($c.Count -ge 4 -and (Num $c[1]) -and $null -ne (Num $c[3])) { $tot = (Num $c[1]) * 1KB; $liv = (Num $c[3]) * 1KB } }
         $mi = "$(& $Sync.Adb -s $ser shell cat /proc/meminfo 2>&1)"; $mt = if ($mi -match 'MemTotal:\s+(\d+)') { [double]$matches[1] * 1KB } else { $null }; $ma = if ($mi -match 'MemAvailable:\s+(\d+)') { [double]$matches[1] * 1KB } else { $null }
-        if ($tipo -eq 'tv' -and -not $ip -and $Arg.TvSerial -eq $ser) { $ip = $ser }
-        [void]$lst.Add(@{ Serial = $ser; Id = $sn; Nome = $(if ($nome) { $nome } else { 'Aparelho Android' }); Estado = 'device'; Ok = $true; Via = $via; Ip = $ip; Tipo = $tipo; And = $and; Bat = $bat; Saude = $saude; Tot = $tot; Liv = $liv; Mt = $mt; Ma = $ma })
+        if ($tipo -eq 'tv' -and -not $ip -and $Arg.TvSerial -eq $ser -and $ser -match ':\d+$') { $ip = $ser }
+        [void]$lst.Add(@{ Serial = $ser; Id = $sn; Nome = $(if ($nome) { $nome } else { 'Aparelho Android' }); Estado = 'device'; Ok = $true; Via = $via; Ip = $ip; Tipo = $tipo; Box = $ti.Box; And = $and; Bat = $bat; Saude = $saude; Tot = $tot; Liv = $liv; Mt = $mt; Ma = $ma })
     }
     Send 'HubDevs' @{ Devs = @($lst) }
 }
@@ -70,12 +68,13 @@ $Handlers['HubDevs'] = { param($v)
     foreach ($d in @($script:HubAgora | Where-Object { $_.Ok })) {
         $a = $null; foreach ($x in $conh) { if ($x.Id -eq $d.Id) { $a = $x; break } }
         if (-not $a) { $a = @{ Id = $d.Id }; [void]$conh.Add($a) }
-        $a.Nome = $d.Nome; $a.Tipo = $d.Tipo; $a.And = $d.And; $a.Via = $d.Via; $a.Ult = (Get-Date).ToString('dd/MM/yyyy HH:mm'); if ($d.Ip) { $a.Ip = $d.Ip }
+        $a.Nome = $d.Nome; $a.Tipo = $d.Tipo; $a.Box = [bool]$d.Box; $a.And = $d.And; $a.Via = $d.Via; $a.Ult = (Get-Date).ToString('dd/MM/yyyy HH:mm'); if ($d.Ip) { $a.Ip = $d.Ip }
     }
     $script:Cfg.Aparelhos = @($conh | Select-Object -First 20); Save-Cfg
     Show-Hub
 }
-function Get-HubVisual([string]$tipo) {
+function Get-HubVisual([string]$tipo, [bool]$box = $false) {
+    if ($tipo -eq 'tv' -and $box) { return @{ G = 'E7F4'; C = '#7C3AED'; N = 'TV Box' } }
     switch ($tipo) {
         'tv'      { @{ G = 'E7F4'; C = '#7C3AED'; N = 'TV' } }
         'carro'   { @{ G = 'E804'; C = '#F59E0B'; N = 'Multimídia' } }
@@ -85,7 +84,7 @@ function Get-HubVisual([string]$tipo) {
     }
 }
 function New-HubBotao([string]$txt, [bool]$pri, [scriptblock]$acao, $dado) {
-    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '0,0,8,0'; $b.Padding = '12,5'; $b.MinHeight = 30
+    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '0,0,8,6'; $b.Padding = '12,5'; $b.MinHeight = 30
     if (-not $pri) { $b.Style = $win.FindResource('Ghost') }
     $b.Tag = @{ A = $acao; D = $dado }; $b.Add_Click({ param($s) & $s.Tag.A $s.Tag.D }); $b
 }
@@ -103,6 +102,24 @@ function New-HubBarra([string]$rot, [string]$val, [double]$frac, [string]$cor) {
     $bar = New-Object Windows.Controls.Border; $bar.CornerRadius = 3; $bar.Background = Brush $cor; [void]$g.Children.Add($bar)
     [void]$sp.Children.Add($dp); [void]$sp.Children.Add($g); $sp
 }
+# Tipo escolhido pela pessoa quando o aparelho se identifica errado (comum em TV Box e tablet genéricos). Fica em Cfg.Aparelhos
+function Update-TipoFixo { $h = @{}; foreach ($a in (Get-Aparelhos)) { if ($a.TipoFixo) { $h["$($a.Id)"] = "$($a.TipoFixo)" } }; $Sync.TipoFixo = $h }
+function Set-HubTipo($d, [string]$tipo) {
+    $l = Get-Aparelhos; foreach ($a in $l) { if ($a.Id -eq $d.Id) { $a.TipoFixo = $tipo } }
+    $script:Cfg.Aparelhos = @($l); Save-Cfg; Update-TipoFixo
+    if ($tipo -in 'celular', 'tablet' -and $Sync.TvSerial -eq $d.Serial) { $Sync.TvSerial = $null; $script:TvInfo = $null; $tTvStatus.Text = 'Desconectada'; $tTvStatus.Foreground = Brush '#9A9AA5'; try { Update-TvDevCard } catch {} }
+    Start-Hub; if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs }
+}
+function New-HubTipo($d) {
+    $b = New-HubBotao 'Tipo' $false { param($x) } $d; $b.ToolTip = 'O ROdin errou o tipo deste aparelho? Escolha o certo aqui.'
+    $m = New-Object Windows.Controls.ContextMenu; $atual = "$($Sync.TipoFixo[$d.Id])"
+    foreach ($o in @(@('Detectar sozinho', ''), @('Celular', 'celular'), @('Tablet', 'tablet'), @('TV', 'tv'), @('TV Box', 'tvbox'))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = @{ D = $d; T = $o[1] }; $mi.IsChecked = $atual -eq $o[1]
+        $mi.Add_Click({ param($s) Set-HubTipo $s.Tag.D $s.Tag.T }); [void]$m.Items.Add($mi)
+    }
+    $b.ContextMenu = $m; $b.Add_Click({ param($s) $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.Placement = 'Bottom'; $s.ContextMenu.IsOpen = $true }); $b
+}
+Update-TipoFixo
 function Show-Hub {
     $ugHub.Children.Clear()
     $agora = @($script:HubAgora)
@@ -115,33 +132,32 @@ function Show-Hub {
     Set-NavBadge 'pAndroid' $(if ($nCel) { "$nCel" } else { $null }) $(if (@($agora | Where-Object { $_.Ok -and $_.Tipo -ne 'tv' }).Count) { 'ok' } else { $null })
     Set-NavBadge 'pTv' $(if ($nTv) { "$nTv" } else { $null }) $(if (@($agora | Where-Object { $_.Ok -and $_.Tipo -eq 'tv' }).Count) { 'ok' } else { $null })
     if (-not $cards.Count) {
-        $tHubStatus.Text = 'Nenhum aparelho ainda. Clique em "Conectar dispositivo": celular pelo cabo ou Wi-Fi, TV pela rede.'; $tHubStatus.Visibility = 'Visible'; return
+        $tHubStatus.Text = 'Nenhum aparelho ainda. Clique em "Conectar dispositivo": celular e tablet pelo cabo ou Wi-Fi, TV e TV Box pela rede.'; $tHubStatus.Visibility = 'Visible'; return
     }
     $on = @($cards | Where-Object { $_.On }).Count
     $tHubStatus.Text = "$on conectado(s) de $($cards.Count) aparelho(s)."
     foreach ($c in $cards) {
-        $d = $c.D; $vis = Get-HubVisual "$($d.Tipo)"
+        $d = $c.D; $vis = Get-HubVisual "$($d.Tipo)" ([bool]$d.Box); $ehTv = $d.Tipo -eq 'tv' -and -not $d.Box
         $card = New-Object Windows.Controls.Border; $card.Style = $win.FindResource('Card'); if (-not $c.On) { $card.Opacity = 0.8 }
         $st = New-Object Windows.Controls.StackPanel
         # cabeçalho: ícone, nome, tipo e etiqueta de estado
         $hd = New-Object Windows.Controls.DockPanel
-        $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 7; $tg.Padding = '8,2'; $tg.VerticalAlignment = 'Top'; $tg.Margin = '8,2,0,0'; $tgt = New-Object Windows.Controls.TextBlock; $tgt.FontSize = 11.5; $tgt.FontWeight = 'SemiBold'; $tg.Child = $tgt
+        $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 7; $tg.Padding = '8,2'; $tg.HorizontalAlignment = 'Left'; $tg.Margin = '0,5,0,0'; $tgt = New-Object Windows.Controls.TextBlock; $tgt.FontSize = 11.5; $tgt.FontWeight = 'SemiBold'; $tg.Child = $tgt
         switch ($c.Est) {
-            'device' { $tgt.Text = $(if ($d.Tipo -eq 'tv') { 'conectada' } else { 'conectado' }); $tg.Background = Brush '#1F2F25'; $tgt.Foreground = Brush '#86EFAC' }
+            'device' { $tgt.Text = $(if ($ehTv) { 'conectada' } else { 'conectado' }); $tg.Background = Brush '#1F2F25'; $tgt.Foreground = Brush '#86EFAC' }
             'unauthorized' { $tgt.Text = 'sem permissão'; $tg.Background = Brush '#3A2F1A'; $tgt.Foreground = Brush '#FCE100' }
-            'off' { $tgt.Text = $(if ($d.Tipo -eq 'tv') { 'desligada' } else { 'desconectado' }); $tg.Background = Brush '#2C2C32'; $tgt.Foreground = Brush '#B9B9C2' }
+            'off' { $tgt.Text = $(if ($ehTv) { 'desligada' } else { 'desconectado' }); $tg.Background = Brush '#2C2C32'; $tgt.Foreground = Brush '#B9B9C2' }
             default { $tgt.Text = "$($c.Est)"; $tg.Background = Brush '#3A2F1A'; $tgt.Foreground = Brush '#FCE100' }
         }
-        [Windows.Controls.DockPanel]::SetDock($tg, 'Right'); [void]$hd.Children.Add($tg)
         $ic = New-Object Windows.Controls.Border; $ic.Width = 46; $ic.Height = 46; $ic.CornerRadius = 14; $ic.Margin = '0,0,12,0'
         $cc = (Brush $vis.C).Color; $ic.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x33, $cc.R, $cc.G, $cc.B))
         $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char][Convert]::ToInt32($vis.G, 16); $gl.FontFamily = $win.FindResource('Icons'); $gl.FontSize = 20; $gl.Foreground = Brush $vis.C; $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $ic.Child = $gl
         [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$hd.Children.Add($ic)
         $nm = New-Object Windows.Controls.StackPanel; $nm.VerticalAlignment = 'Center'
-        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = "$($d.Nome)"; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 15; $t1.TextTrimming = 'CharacterEllipsis'
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = "$($d.Nome)"; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 15; $t1.TextTrimming = 'CharacterEllipsis'; $t1.ToolTip = $t1.Text
         $sub = if ($c.On) { (@($vis.N, $(if ($d.And) { "Android $($d.And)" }), $d.Via) | Where-Object { $_ }) -join ' · ' } elseif ($d.Ult) { "$($vis.N) · visto em $($d.Ult)" } else { $vis.N }
-        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextTrimming = 'CharacterEllipsis'
-        [void]$nm.Children.Add($t1); [void]$nm.Children.Add($t2); [void]$hd.Children.Add($nm)
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextWrapping = 'Wrap'
+        [void]$nm.Children.Add($t1); [void]$nm.Children.Add($t2); [void]$nm.Children.Add($tg); [void]$hd.Children.Add($nm)
         [void]$st.Children.Add($hd)
         $avisos = New-Object System.Collections.ArrayList
         if ($c.On) {
@@ -149,13 +165,13 @@ function Show-Hub {
             if ($null -ne $d.Bat) { [void]$gm.Children.Add((New-HubBarra 'Bateria' "$($d.Bat)%" ($d.Bat / 100) $(if ($d.Bat -le 20) { '#FF99A4' } else { '#6CCB5F' }))) }
             elseif ($d.Mt -and $d.Ma) { $fr = $d.Ma / $d.Mt; [void]$gm.Children.Add((New-HubBarra 'Memória livre' (Fmt $d.Ma) $fr $(if ($fr -lt 0.15) { '#FF99A4' } elseif ($fr -lt 0.3) { '#F5B83D' } else { '#6CCB5F' }))) }
             if ($d.Tot) { $us = $d.Tot - $d.Liv; [void]$gm.Children.Add((New-HubBarra 'Espaço' "$(Fmt $us) de $(Fmt $d.Tot)" ($us / $d.Tot) $(if ($d.Liv / $d.Tot -lt 0.1) { '#FF99A4' } else { '#60CDFF' }))) }
-            if ($gm.Children.Count) { [void]$st.Children.Add($gm) }
+            if ($gm.Children.Count) { $gm.Columns = $gm.Children.Count; [void]$st.Children.Add($gm) }
             if ($d.Tot -and $d.Liv / $d.Tot -lt 0.1) { [void]$avisos.Add("Espaço quase cheio: só $(Fmt $d.Liv) livres") }
             if ($d.Saude -in 3, 4, 5) { [void]$avisos.Add('Bateria com problema (desgastada ou esquentando)') }
-            if ($d.Mt -and $d.Ma -and $d.Tipo -eq 'tv' -and $d.Ma / $d.Mt -lt 0.15) { [void]$avisos.Add('Pouca memória livre: a TV pode travar. Use "Limpar".') }
-            if ($d.Tipo -ne 'tv' -and $Sync.Serial -eq $d.Serial -and $script:MobAvisos) { try { $n = @($script:MobAvisos.Itens).Count; if ($n) { [void]$avisos.Add("$n aviso(s) na Visão geral do celular") } } catch {} }
+            if ($d.Mt -and $d.Ma -and $d.Tipo -eq 'tv' -and $d.Ma / $d.Mt -lt 0.15) { [void]$avisos.Add("Pouca memória livre: $(if ($ehTv) { 'a TV' } else { 'o aparelho' }) pode travar. Use `"Limpar`".") }
+            if ($d.Tipo -ne 'tv' -and $Sync.Serial -eq $d.Serial -and $script:MobAvisos) { try { $n = @($script:MobAvisos.Itens).Count; if ($n) { [void]$avisos.Add("$n aviso(s) na Visão geral") } } catch {} }
         } elseif ($c.Est -eq 'unauthorized') { [void]$avisos.Add('Toque em PERMITIR na tela do aparelho e clique em "Procurar de novo".') }
-        elseif ($d.Tipo -eq 'tv') { [void]$avisos.Add('Ligue a TV na mesma rede Wi-Fi para conectar de novo.') }
+        elseif ($d.Tipo -eq 'tv') { [void]$avisos.Add("Ligue $(if ($ehTv) { 'a TV' } else { 'a TV Box' }) na mesma rede do PC para conectar de novo.") }
         elseif ($d.Ip) { [void]$avisos.Add('Ligue a Depuração por Wi-Fi no aparelho para conectar de novo.') }
         else { [void]$avisos.Add('Conecte o cabo USB para usar de novo.') }
         if ($avisos.Count) {
@@ -174,6 +190,7 @@ function Show-Hub {
                 [void]$wp.Children.Add((New-HubBotao 'Backup' $false { param($x) Open-HubCel $x 'Backup' } $d))
                 [void]$wp.Children.Add((New-HubBotao 'Espelhar tela' $false { param($x) Start-Espelhar $x.Serial "Tela de $($x.Nome)" } $d))
             }
+            if ($d.Tipo -ne 'relogio') { [void]$wp.Children.Add((New-HubTipo $d)) }
         } elseif ($c.Est -eq 'off') {
             if ($d.Ip) { [void]$wp.Children.Add((New-HubBotao 'Tentar conectar' $false { param($x) Start-Hub } $d)) }
             [void]$wp.Children.Add((New-HubBotao 'Esquecer' $false { param($x)
@@ -193,21 +210,13 @@ function Open-HubCel($d, [string]$aba) {
 function Open-HubTv($d, [string]$aba) {
     Go-Page 'pTv'
     try { Set-SubAba $wpTvAbas $aba } catch {}
-    $alvo = if ($d.Ip) { "$($d.Ip)" } elseif ("$($d.Serial)" -match '^\d+\.\d+\.\d+\.\d+') { "$($d.Serial)" } else { '' }
+    $alvo = if ("$($d.Ip)" -match '[.:]') { "$($d.Ip)" } elseif ("$($d.Serial)" -match '^\d+\.\d+\.\d+\.\d+') { "$($d.Serial)" } else { '' }
     if ($alvo) { $txtTvIp.Text = ($alvo -replace ':5555$', ''); $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
-    elseif ($d.Serial) { $Sync.TvSerial = $d.Serial; try { $tTvStatus.Text = "Conectada: $($d.Nome)" } catch {} }
-}
-foreach ($fu in @(@('E804', 'Multimídia do carro', 'apps, limpeza e backup'), @('E70A', 'Tablet', 'igual ao celular'), @('E7F4', 'TV Box', 'igual à TV'))) {
-    $b = New-Object Windows.Controls.Border; $b.CornerRadius = 16; $b.BorderThickness = 1; $b.BorderBrush = Brush '#3A3A42'; $b.Padding = '14'; $b.Margin = '0,0,10,10'; $b.Opacity = 0.85
-    $dp = New-Object Windows.Controls.DockPanel
-    $ic = New-Object Windows.Controls.Border; $ic.Width = 40; $ic.Height = 40; $ic.CornerRadius = 12; $ic.Margin = '0,0,12,0'; $ic.Background = Brush '#2C2C32'
-    $g = New-Object Windows.Controls.TextBlock; $g.Text = [string][char][Convert]::ToInt32($fu[0], 16); $g.FontFamily = $win.FindResource('Icons'); $g.FontSize = 18; $g.HorizontalAlignment = 'Center'; $g.VerticalAlignment = 'Center'; $g.Foreground = Brush '#C5C5C5'; $ic.Child = $g
-    [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
-    $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
-    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $fu[1]; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
-    $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $fu[2]; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextTrimming = 'CharacterEllipsis'
-    [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); [void]$dp.Children.Add($sp); $b.Child = $dp
-    [void]$ugHubBreve.Children.Add($b)
+    elseif ($d.Serial) {
+        # pelo cabo USB (comum em TV Box) não há endereço para conectar: já usa o aparelho
+        $Sync.TvSerial = $d.Serial; $script:TvInfo = @{ Nome = "$($d.Nome)"; And = "$($d.And)"; Ip = 'cabo USB'; Box = [bool]$d.Box }
+        $tTvStatus.Text = "Conectada: $($d.Nome)"; $tTvStatus.Foreground = Brush '#3DDC84'; try { Update-TvDevCard } catch {}; Load-Pkgs 'Tv'
+    }
 }
 $btnHubProcurar.Add_Click({ Start-Hub })
 $btnHubAdb.Add_Click({ $btnAdbBaixar.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) })

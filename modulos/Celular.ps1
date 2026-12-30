@@ -30,7 +30,7 @@ function Find-Adb {
 }
 function Set-AdbStatus {
     $Sync.Adb = Find-Adb
-    $tAdbStatus.Text = if ($Sync.Adb) { 'ADB pronto. Nenhum celular conectado.' } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
+    $tAdbStatus.Text = if ($Sync.Adb) { 'ADB pronto. Nenhum celular ou tablet conectado.' } else { 'ADB não encontrado. Clique em "Baixar ADB (Google)" (≈ 7 MB, oficial).' }
     $tAdbStatus.ToolTip = if ($Sync.Adb) { "$($Sync.Adb)" } else { $null }
     try { Update-MobDevCard } catch {}
 }
@@ -99,7 +99,9 @@ function Set-LayoutAparelho([string]$P, [string]$BtnApk, [double]$LarguraApk) {
 }
 $script:LayoutAp = @{}
 $bdMobHero.Add_SizeChanged({ try { Set-LayoutAparelho 'Mob' 'btnApk' 340 } catch { Log "Layout do Celular: $($_.Exception.Message)" } })
+function Get-MobTipo { if ($script:MobAlvo -and $script:MobAlvo.Tipo -eq 'tablet') { 'tablet' } else { 'celular' } }
 function Update-MobDevCard {
+    $tMobHeroTit.Text = "Seu $(Get-MobTipo) sempre seguro!"
     $d = $script:MobAlvo; $v = $script:MobVisaoUlt
     if ($d) {
         $script:CelDeslNome = ''; $tMobDevEstado.Text = 'Conectado'; $tMobDevEstado.Foreground = Brush '#6CCB5F'; $imgMobDev.Opacity = 1
@@ -112,11 +114,11 @@ function Update-MobDevCard {
         $via = if ($d.Via -eq 'Wi-Fi') { 'pelo Wi-Fi' } else { 'via cabo USB' }
         $tAdbStatus.Text = "ADB pronto. Conectado $via.`nDispositivo: $($d.Nome)$(if ($d.And) { "  |  Android $($d.And)" })"
     } else {
-        $tMobDevEstado.Text = 'Nenhum celular'; $tMobDevEstado.Foreground = Brush '#9A9AA5'; $imgMobDev.Opacity = 0.45
+        $tMobDevEstado.Text = 'Nenhum aparelho'; $tMobDevEstado.Foreground = Brush '#9A9AA5'; $imgMobDev.Opacity = 0.45
         $tMobDevNome.Text = ''; $tMobDevSub.Text = $(if ($script:CelDeslNome) { "$($script:CelDeslNome) desconectado. Só volta quando você clicar em Conectar." } else { 'Conecte pelo cabo USB ou sem cabo, nos passos desta tela.' })
-        if ($Sync.Adb) { $tAdbStatus.Text = 'ADB pronto. Nenhum celular conectado.' }
-        $btnMobDesconectar.Content = 'Procurar celulares'
-        $tMobHeroChip.Text = 'Nenhum celular conectado'; $tMobHeroChip.Foreground = Brush '#FFB7C8E4'; $elMobHeroChip.Fill = Brush '#FF8FA6C8'; $bdMobHeroChip.Background = Brush '#26B7C8E4'; $bdMobHeroChip.BorderBrush = Brush '#4DB7C8E4'
+        if ($Sync.Adb) { $tAdbStatus.Text = 'ADB pronto. Nenhum celular ou tablet conectado.' }
+        $btnMobDesconectar.Content = 'Procurar aparelhos'
+        $tMobHeroChip.Text = 'Nenhum celular ou tablet conectado'; $tMobHeroChip.Foreground = Brush '#FFB7C8E4'; $elMobHeroChip.Fill = Brush '#FF8FA6C8'; $bdMobHeroChip.Background = Brush '#26B7C8E4'; $bdMobHeroChip.BorderBrush = Brush '#4DB7C8E4'
         $bdMobConIc.BorderBrush = Brush '#9A9AA5'; $tMobConIc.Foreground = Brush '#9A9AA5'
     }
     if ($Sync.Adb) { $tMobRodIc.Text = [string][char]0xE73E; $tMobRodIc.Foreground = Brush '#6CCB5F'; $tMobRodape.Text = "Pronto para uso    |    Última verificação: $(Get-Date -Format 'HH:mm')" }
@@ -142,13 +144,13 @@ $jobDevs = {
         $p = if ("$_" -match '^(.+?)\s+(device|offline|unauthorized|authorizing|connecting|recovery|sideload)\b') { @($matches[1], $matches[2]) } else { "$_" -split '\s+' }; $ser = $p[0]; $st = $p[1]
         $model = if ("$_" -match 'model:(\S+)') { $matches[1] -replace '_', ' ' } else { '' }
         $via = if ($ser -match '^\d+\.\d+\.\d+\.\d+:\d+$') { 'Wi-Fi' } elseif ($ser -match '_adb-tls-connect') { 'Wi-Fi' } else { 'Cabo USB' }
-        $nome = $model; $and = ''; $tv = $false; $rel = $false; $mk = ''; $md = ''; $sn = $ser; $ipw = ''; $ptw = ''
+        $nome = $model; $and = ''; $tp = 'celular'; $tv = $false; $rel = $false; $mk = ''; $md = ''; $sn = $ser; $ipw = ''; $ptw = ''
         if ($ser -match '^(\d+\.\d+\.\d+\.\d+):(\d+)$') { $ipw = $matches[1]; $ptw = $matches[2] }
         if ($st -eq 'device') {
             $q = { param($k) ("$(& $Sync.Adb -s $ser shell getprop $k 2>&1)").Trim() }
-            $car = & $q 'ro.build.characteristics'; $tv = ($car -match 'tv') -or ($ser -eq $Sync.TvSerial); $rel = $car -match 'watch'
-            $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'
+                        $mk = & $q 'ro.product.marketname'; if (-not $mk) { $mk = & $q 'ro.config.marketing_name' }; $md = & $q 'ro.product.model'
             $nome = if ($mk) { $mk } elseif ($md) { $md } else { $model }; $and = & $q 'ro.build.version.release'; $sn = & $q 'ro.serialno'; if (-not $sn) { $sn = $ser }
+            $tp = (Read-TipoAndroid $ser $sn "$mk $md").T; $tv = $tp -eq 'tv' -or ($ser -eq $Sync.TvSerial -and -not ($Sync.TipoFixo -and $Sync.TipoFixo[$sn])); $rel = $tp -eq 'relogio'
             # a pessoa desconectou: se o Android ligou de novo sozinho, derruba e não mostra
             if ($via -eq 'Wi-Fi' -and $Sync.CelDesl -and $Sync.CelDesl.ContainsKey($sn)) { & $Sync.Adb disconnect $ser 2>&1 | Out-Null; return }
             if (-not $tv -and -not $rel) { $nome = Get-NomeModelo $mk $md; if ($nome -eq $md) { $nome = Get-NomeModelo $mk $md (& $Sync.Adb -s $ser shell settings get global device_name 2>&1 | Out-String).Trim() } }
@@ -157,9 +159,9 @@ $jobDevs = {
         if ($vistos[$sn]) { return }; $vistos[$sn] = $true
         if ($st -eq 'device' -and $via -eq 'Wi-Fi' -and -not $ipw) { foreach ($ln in @(& $Sync.Adb mdns services 2>&1)) { if ("$ln" -match '_adb-tls-connect' -and "$ln".Contains(($ser -replace '\._adb-tls-connect.*$', '')) -and "$ln" -match '(\d+\.\d+\.\d+\.\d+):(\d+)') { $ipw = $matches[1]; $ptw = $matches[2]; break } } }
         if ($rel) { [void]$rels.Add(@{ Serial = $ser; Nome = $nome; Mod = $md; Mk = $mk; Via = $(if ($via -eq 'Wi-Fi') { $via } else { 'cabo' }); And = $and; Ok = $true; Sn = $sn; Ip = $ipw; Porta = $ptw }); return }
-        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw; Mod = $md }
+        @{ Serial = $ser; Nome = $(if ($nome) { $nome } elseif ($st -eq 'unauthorized') { 'Aparelho sem permissão' } else { 'Celular' }); Via = $via; And = $and; Estado = $st; Ok = ($st -eq 'device'); Sn = $sn; Ip = $ipw; Porta = $ptw; Mod = $md; Tipo = $tp }
     })
-    Log ("{0} celular(es) encontrado(s)." -f $devs.Count)
+    Log ("{0} celular(es) ou tablet(s) encontrado(s)." -f $devs.Count)
     Send 'AdbDevs' @{ Devs = $devs; Tvs = $tvs; Rels = @($rels) }
 }
 $jobPair = {
@@ -197,19 +199,19 @@ function Show-MobDevs($devs, [int]$tvs) {
     foreach ($d in $script:MobDevs) { $i = New-Object Windows.Controls.ComboBoxItem; $i.Content = $d.Nome; $i.Tag = $(if ($d.Ok) { $d.Serial } else { $null }); [void]$cbDev.Items.Add($i) }
     $sel = [string]$Sync.Serial; $alvo = @($script:MobDevs | Where-Object { $_.Ok -and $_.Serial -eq $sel }) + @($script:MobDevs | Where-Object { $_.Ok }) | Select-Object -First 1
     foreach ($d in $script:MobDevs) {
-        $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,4,0,4'; $dp.Tag = $d; if ($d.Ok) { $dp.Cursor = 'Hand'; $dp.ToolTip = 'Clique para usar este celular' }
+        $dp = New-Object Windows.Controls.DockPanel; $dp.Margin = '0,4,0,4'; $dp.Tag = $d; if ($d.Ok) { $dp.Cursor = 'Hand'; $dp.ToolTip = "Clique para usar este $(if ($d.Tipo -eq 'tablet') { 'tablet' } else { 'celular' })" }
         $dir = New-Object Windows.Controls.StackPanel; $dir.Orientation = 'Horizontal'; [Windows.Controls.DockPanel]::SetDock($dir, 'Right'); $dir.VerticalAlignment = 'Center'
         $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 9; $tg.Padding = '9,2'; $tg.VerticalAlignment = 'Center'; $tt = New-Object Windows.Controls.TextBlock; $tt.FontSize = 11.5
         switch ($d.Estado) {
             'device' { $usa = ($alvo -and $d.Serial -eq $alvo.Serial); $tt.Text = $(if ($usa) { '● Em uso' } else { '● Conectado' }); $tt.Foreground = Brush '#86EFAC'; $tg.Background = Brush '#1F2F25' }
-            'unauthorized' { $tt.Text = '▲ Toque em PERMITIR no celular'; $tt.Foreground = Brush '#F5B83D'; $tg.Background = Brush '#3A2F1A' }
+            'unauthorized' { $tt.Text = '▲ Toque em PERMITIR no aparelho'; $tt.Foreground = Brush '#F5B83D'; $tg.Background = Brush '#3A2F1A' }
             default { $tt.Text = "▲ $($d.Estado)"; $tt.Foreground = Brush '#F5B83D'; $tg.Background = Brush '#3A2F1A' } }
         $tg.Child = $tt; [void]$dir.Children.Add($tg)
         if (-not $d.Ok) { $bt = New-Object Windows.Controls.Button; $bt.Content = 'Tentar de novo'; $bt.Style = $win.FindResource('Ghost'); $bt.Margin = '8,0,0,0'; $bt.MinHeight = 28; $bt.Padding = '10,2'; $bt.FontSize = 12
             $bt.Add_Click({ if ($Sync.Adb) { Start-Task 'Procurar celulares' $jobDevs } }); [void]$dir.Children.Add($bt) }
         [void]$dp.Children.Add($dir)
         $ic = New-Object Windows.Controls.Border; $ic.Width = 34; $ic.Height = 34; $ic.CornerRadius = 9; $ic.Margin = '0,0,10,0'; $ic.Background = if ($d.Ok) { Brush $AccentSel } else { Brush '#3A2F1A' }
-        $it = New-Object Windows.Controls.TextBlock; $it.Text = [string][char]0xE8EA; $it.FontFamily = $win.FindResource('Icons'); $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $it.Foreground = if ($d.Ok) { Brush $AccentHex } else { Brush '#F5B83D' }; $ic.Child = $it
+        $it = New-Object Windows.Controls.TextBlock; $it.Text = [string][char]$(if ($d.Tipo -eq 'tablet') { 0xE70A } else { 0xE8EA }); $it.FontFamily = $win.FindResource('Icons'); $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $it.Foreground = if ($d.Ok) { Brush $AccentHex } else { Brush '#F5B83D' }; $ic.Child = $it
         [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
         $tx = New-Object Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
         $n = New-Object Windows.Controls.TextBlock; $n.Text = "$($d.Nome)"; $n.FontWeight = 'SemiBold'
@@ -218,7 +220,7 @@ function Show-MobDevs($devs, [int]$tvs) {
         if ($d.Ok) { $dp.Add_MouseLeftButtonUp({ param($s) $cbDev.SelectedIndex = [array]::IndexOf(@($script:MobDevs), $s.Tag); Show-MobDevs $script:MobDevs $script:MobTvs }) }
         [void]$spMobDevs.Children.Add($dp) }
     $script:MobTvs = $tvs
-    if (-not $script:MobDevs.Count) { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Nenhum celular. Pelo cabo: ligue a Depuração USB e escolha "Transferência de arquivos". Sem cabo: use os passos abaixo.'; $t.Foreground = Brush '#9A9AA5'; $t.TextWrapping = 'Wrap'; [void]$spMobDevs.Children.Add($t); $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
+    if (-not $script:MobDevs.Count) { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Nenhum celular ou tablet. Pelo cabo: ligue a Depuração USB e escolha "Transferência de arquivos". Sem cabo: use os passos abaixo.'; $t.Foreground = Brush '#9A9AA5'; $t.TextWrapping = 'Wrap'; [void]$spMobDevs.Children.Add($t); $Sync.Serial = $null; $ugMobVisao.Children.Clear() }
     $tMobDevsNota.Text = if ($tvs) { 'A TV conectada não aparece aqui: ela fica em Dispositivos Android > TV.' } else { '' }
     if ($alvo) { $ix = [array]::IndexOf(@($script:MobDevs), $alvo); if ($cbDev.SelectedIndex -ne $ix) { $cbDev.SelectedIndex = $ix } } else { $Sync.Serial = $null; $ugMobVisao.Children.Clear() }   # sem celular na lista, não deixa um endereço antigo valendo
     $script:MobAlvo = $alvo; if (-not $alvo) { $script:MobVisaoUlt = $null }
@@ -333,7 +335,7 @@ $jobMobAvisos = {
 }
 function Start-MobAvisos {
     if (-not $Sync.Serial) { return }
-    if (Test-MobAbaGeral) { $bdMobAvisos.Visibility = 'Visible' }; $tMobAvisosTit.Text = 'Avisos do celular · procurando...'
+    if (Test-MobAbaGeral) { $bdMobAvisos.Visibility = 'Visible' }; $tMobAvisosTit.Text = "Avisos do $(Get-MobTipo) · procurando..."
     Start-Task 'Avisos do celular (repetidas e apps sem uso)' $jobMobAvisos
 }
 $btnMobAvisosDeNovo.Add_Click({ Start-MobAvisos })
@@ -372,7 +374,7 @@ function Show-MobAvisos {
         & $add 'img:avDisco' "$(@($av.Apps).Count) apps sem uso há mais de 60 dias$(if ($tt -gt 0) { " · $(Fmt $tt)" })" "$nomes$(if (@($av.Apps).Count -gt 4) { '...' })" 'Ver apps' { Show-MobAppsSemUso }; $n++
     }
     if ($av -and -not $n) { & $add ([string][char]0x2713) 'Nada para resolver por aqui.' 'Sem mídias repetidas, sem apps esquecidos e com as fotos no backup.' $null $null }
-    if ($av) { $tMobAvisosTit.Text = if ($n) { "Avisos do celular · $n" } else { 'Avisos do celular' } }
+    if ($av) { $tMobAvisosTit.Text = if ($n) { "Avisos do $(Get-MobTipo) · $n" } else { "Avisos do $(Get-MobTipo)" } }
     if (Test-MobAbaGeral) { $bdMobAvisos.Visibility = 'Visible' }
 }
 # o cartão de avisos só aparece na sub-aba Visão geral

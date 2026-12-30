@@ -199,9 +199,10 @@ $jobTvLanc = {
     foreach ($ln in ("$(A shell 'pm list packages -3')" -split "`r?`n")) { if ($ln -match '^package:(\S+)') { [void]$t.Add($matches[1]) } }
     Send 'TvLanc' @{ Lb = @($lb | Select-Object -Unique); Ln = @($ln2 | Select-Object -Unique); Todos = @(@($t) + @($lb) + @($ln2) | Select-Object -Unique) }
 }
+# abre pelo menu de TV; se o app só tem a tela comum (ou a TV Box não tem menu de TV), abre por ela
+function Get-TvAbrirCmd([string]$p) { "monkey -p $p -c android.intent.category.LEANBACK_LAUNCHER 1 2>&1 | grep -q 'Events injected: 1' || monkey -p $p -c android.intent.category.LAUNCHER 1" }
 function Open-TvApp([string]$p, [string]$nome) {
-    $cat = if ($script:TvLeanback -and $script:TvLeanback -notcontains $p) { 'LAUNCHER' } else { 'LEANBACK_LAUNCHER' }
-    TvAdb "shell monkey -p $p -c android.intent.category.$cat 1"; Log "Abrindo $(if ($nome) { $nome } else { $p }) na TV..."
+    TvAdb "shell `"$(Get-TvAbrirCmd $p)`""; Log "Abrindo $(if ($nome) { $nome } else { $p }) na TV..."
 }
 function Update-TvAppGrade {
     $U = $script:TvAppUI; if (-not $U) { return }; $U.Grade.Children.Clear()
@@ -556,7 +557,7 @@ $btnTvLoja.Add_Click({
 })
 $btnTvAbrir.Add_Click({
     $i = $lvTvLoja.SelectedItem; if (-not $i) { Log 'Escolha um app na lista.'; return }
-    if (Need-Tv) { Start-Task "Abrir na TV: $($i.Nome)" { A shell "monkey -p $Arg -c android.intent.category.LEANBACK_LAUNCHER 1" | Out-Null } $i.Pacote $Sync.TvSerial }
+    if (Need-Tv) { Start-Task "Abrir na TV: $($i.Nome)" { A shell $Arg | Out-Null } (Get-TvAbrirCmd $i.Pacote) $Sync.TvSerial }
 })
 $btnTvApk2.Add_Click({ $f = Pick-Apk; if ($f) { Install-Apk 'Tv' $f } })
 $cbTvFiltro.Add_SelectionChanged({ Filter-Pkgs 'Tv' })
@@ -568,7 +569,7 @@ $btnTvRestaurar.Add_Click({ Pkg-Action 'Tv' 'restaurar' })
 # Ferramentas ADB compartilhadas
 function Take-Shot($k) {
     if (-not (Need-For $k)) { return }
-    $dest = Join-Path ([Environment]::GetFolderPath('Desktop')) ("Print-{0}-{1:yyyyMMdd-HHmmss}.png" -f $(if ($k -eq 'Tv') { 'TV' } elseif ($k -eq 'Rel') { 'relogio' } else { 'celular' }), (Get-Date))
+    $dest = Join-Path ([Environment]::GetFolderPath('Desktop')) ("Print-{0}-{1:yyyyMMdd-HHmmss}.png" -f $(if ($k -eq 'Tv') { 'TV' } elseif ($k -eq 'Rel') { 'relogio' } else { Get-MobTipo }), (Get-Date))
     Start-Task 'Print da tela' { A shell 'screencap -p /sdcard/odin_print.png' | Out-Null; A pull /sdcard/odin_print.png $Arg.P | Out-Null; A shell 'rm /sdcard/odin_print.png' | Out-Null; if (Test-Path $Arg.P) { Log "Salvo em $($Arg.P)"; Send 'ShotPronto' $Arg } else { Log 'Não foi possível tirar o print.' }; if ($Arg.K -eq 'Rel') { $ok = Test-Path $Arg.P; Send 'RelMsg' @{ Ok = $ok; T = $(if ($ok) { 'Print do relógio salvo na Área de Trabalho.' } else { 'Não deu para tirar o print. Acorde a tela do relógio e tente de novo.' }) } } } @{ P = $dest; K = $k } (Get-Ser $k)
 }
 function Pick-Apk {
@@ -623,7 +624,7 @@ function Update-TvDevCard {
     $t = if ($Sync.TvSerial) { $script:TvInfo } else { $null }
     if ($t) {
         $tTvDevEstado.Text = 'Conectado'; $tTvDevEstado.Foreground = Brush '#6CCB5F'; $imgTvDev.Opacity = 1
-        $tTvDevNome.Text = $(if ($t.Nome) { $t.Nome } else { 'TV' }); $tTvDevSub.Text = $(if ($t.And) { "Android $($t.And)" } else { $t.Ip })
+        $tTvDevNome.Text = $(if ($t.Nome) { $t.Nome } else { 'TV' }); $tTvDevSub.Text = (@($(if ($t.Box) { 'TV Box' }), $(if ($t.And) { "Android $($t.And)" } else { $t.Ip })) | Where-Object { $_ }) -join ' · '
         $btnTvDesconectar.Content = 'Desconectar'
         $tTvHeroChip.Text = 'TV conectada'; $tTvHeroChip.Foreground = Brush '#FF4ADE80'; $elTvHeroChip.Fill = Brush '#FF22C55E'; $bdTvHeroChip.Background = Brush '#1F22C55E'; $bdTvHeroChip.BorderBrush = Brush '#5922C55E'
         $bdTvConIc.BorderBrush = Brush '#6CCB5F'; $tTvConIc.Foreground = Brush '#6CCB5F'; $tTvConSub.Text = 'ADB pronto. Conectado via rede Wi-Fi local.'
@@ -856,10 +857,10 @@ $btnTvConnect.Add_Click({
         $st = (& $Sync.Adb devices 2>&1 | Out-String)
         $ok = $st -match ([regex]::Escape($Arg) + '\s+device')
         $msg = if ($ok) { "Conectada ($Arg)" } elseif ($st -match ([regex]::Escape($Arg) + '\s+unauthorized')) { 'Aceite o aviso "Permitir depuração" na TV e clique em Conectar de novo.' } else { 'Não conectou. Confira o IP e a depuração ADB na TV.' }
-        $nome = ''
+        $nome = ''; $box = $false
         if ($ok) { try { $mf = (& $Sync.Adb -s $Arg shell getprop ro.product.manufacturer 2>&1 | Out-String).Trim(); $md = (& $Sync.Adb -s $Arg shell getprop ro.product.model 2>&1 | Out-String).Trim(); $av = (& $Sync.Adb -s $Arg shell getprop ro.build.version.release 2>&1 | Out-String).Trim()
-            $nome = "$mf $md".Trim(); $msg = "Conectada: $nome · Android $av" } catch {} }
-        Send 'TvConn' @{ Serial = $(if ($ok) { $Arg } else { $null }); Msg = $msg; Nome = $nome; And = $(if ($ok) { $av } else { '' }) }
+            $nome = "$mf $md".Trim(); $sn = (& $Sync.Adb -s $Arg shell getprop ro.serialno 2>&1 | Out-String).Trim(); $box = [bool](Read-TipoAndroid $Arg $(if ($sn) { $sn } else { $Arg }) $nome).Box; $msg = "Conectada: $nome · Android $av" } catch {} }
+        Send 'TvConn' @{ Serial = $(if ($ok) { $Arg } else { $null }); Msg = $msg; Nome = $nome; And = $(if ($ok) { $av } else { '' }); Box = $box }
     } $ip
 })
 $jobTvDiag = {
@@ -903,7 +904,16 @@ $jobTvDiag = {
         L ("  {0,-22} {1:N1}°C" -f $n, $v); if ($v -ge 80) { Pen 10 "$n em $([int]$v)°C — deixe a TV ventilada" }
         if ($seen.Count -ge 8) { break }
     }
-    if (-not $seen.Count) { L '  (sensores não disponíveis nesta TV)' }
+    # Android antigo, comum em TV Box, não tem esse serviço: lê os sensores do próprio sistema
+    if (-not $seen.Count) {
+        foreach ($ln in ("$(A shell 'for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done 2>/dev/null')" -split "`r?`n")) {
+            if ($ln.Trim() -notmatch '^(\S+) (\d+)$') { continue }; $n = $matches[1]; $v = [double]$matches[2]; if ($v -ge 1000) { $v /= 1000 }
+            if ($seen[$n] -or $v -lt 5 -or $v -gt 130) { continue }; $seen[$n] = 1
+            L ("  {0,-22} {1:N1}°C" -f $n, $v); if ($v -ge 80) { Pen 10 "$n em $([int]$v)°C — deixe o aparelho ventilado" }
+            if ($seen.Count -ge 8) { break }
+        }
+    }
+    if (-not $seen.Count) { L '  (sensores não disponíveis neste aparelho)' }
     L ""
     L "== APPS QUE MAIS USAM MEMÓRIA =="
     $mem = A shell 'dumpsys meminfo'

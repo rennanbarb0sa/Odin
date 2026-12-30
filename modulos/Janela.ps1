@@ -1355,7 +1355,7 @@ $xamlText = @'
                 </StackPanel>
                 <Grid Grid.Column="2" Margin="0,14,24,14" MinWidth="190">
                   <Border x:Name="bdMobHeroChip" VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="10" Padding="9,2" Background="#1F22C55E" BorderBrush="#5922C55E" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal"><Ellipse x:Name="elMobHeroChip" Width="7" Height="7" Fill="#FF22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock x:Name="tMobHeroChip" Text="Nenhum celular conectado" FontSize="12" Foreground="#FF4ADE80"/></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Ellipse x:Name="elMobHeroChip" Width="7" Height="7" Fill="#FF22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock x:Name="tMobHeroChip" Text="Nenhum celular ou tablet conectado" FontSize="12" Foreground="#FF4ADE80"/></StackPanel>
                   </Border>
                   <Button x:Name="btnMobSaibaMais" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="22,10" FontSize="15" Margin="0,24,0,0" ToolTip="Como ligar a Depuração USB e conectar o celular">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Saiba mais"/></StackPanel>
@@ -1388,10 +1388,10 @@ $xamlText = @'
                   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                   <Image x:Name="imgMobDev" Grid.ColumnSpan="2" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
                   <StackPanel x:Name="spMobDevTxt" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
-                  <TextBlock x:Name="tMobDevEstado" Text="Nenhum celular" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
+                  <TextBlock x:Name="tMobDevEstado" Text="Nenhum aparelho" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
                   <TextBlock x:Name="tMobDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
                   <TextBlock x:Name="tMobDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
-                  <Button x:Name="btnMobDesconectar" Content="Procurar celulares" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+                  <Button x:Name="btnMobDesconectar" Content="Procurar aparelhos" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
                   </StackPanel>
                 </Grid>
               </Border>
@@ -1400,7 +1400,7 @@ $xamlText = @'
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                       <Button x:Name="btnAdbBaixar" Content="Baixar ADB (Google)" Style="{StaticResource Ghost}"/>
-                      <Button x:Name="btnAdbProcurar" Content="Procurar celulares"/>
+                      <Button x:Name="btnAdbProcurar" Content="Procurar aparelhos"/>
                     </StackPanel>
                     <Border x:Name="bdMobConIc" Width="44" Height="44" CornerRadius="22" BorderThickness="2" BorderBrush="#9A9AA5" Margin="0,0,14,8" VerticalAlignment="Center">
                       <TextBlock x:Name="tMobConIc" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="18" Foreground="#9A9AA5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -1418,7 +1418,7 @@ $xamlText = @'
                     <DockPanel Margin="0,0,0,10">
                       <CheckBox x:Name="chkMobAuto" DockPanel.Dock="Right" Content="Conectar sozinho ao abrir esta aba" VerticalAlignment="Center" Margin="12,0,0,0"/>
                       <StackPanel>
-                        <TextBlock Text="Celulares salvos" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
+                        <TextBlock Text="Celulares e tablets salvos" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
                         <TextBlock Text="Conecte sem digitar nada. Se a porta mudou, o ROdin procura a nova. Só precisa estar com a Depuração por Wi-Fi ligada no celular. Botão direito: renomear ou esquecer." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
                       </StackPanel>
                     </DockPanel>
@@ -1908,7 +1908,7 @@ $xamlText = @'
               </WrapPanel>
               <StackPanel>
                 <TextBlock Text="Dispositivos Android" Style="{StaticResource H1}"/>
-                <TextBlock Text="Tudo que tem Android na sua casa, num lugar só: celular, TV e, em breve, a multimídia do carro." Style="{StaticResource Sub}"/>
+                <TextBlock Text="Tudo que tem Android na sua casa, num lugar só: celular, tablet, relógio, TV e TV Box." Style="{StaticResource Sub}"/>
               </StackPanel>
             </DockPanel>
             <Border x:Name="bdHubAdb" Style="{StaticResource Card}" Visibility="Collapsed" BorderBrush="#5A4A1F">
@@ -1922,9 +1922,6 @@ $xamlText = @'
             </Border>
             <TextBlock x:Name="tHubStatus" Text="Procurando aparelhos..." Style="{StaticResource Sub}" Margin="0,0,0,10"/>
             <UniformGrid x:Name="ugHub" Columns="3" Margin="0,0,0,8"/>
-            <TextBlock Text="Em breve" Style="{StaticResource H2}" Margin="0,14,0,2"/>
-            <TextBlock Text="Aparelhos com Android que o ROdin vai cuidar nas próximas versões." Style="{StaticResource Sub}" Margin="0,0,0,10"/>
-            <UniformGrid x:Name="ugHubBreve" Columns="4" Margin="0,0,0,8"/>
           </StackPanel>
         </ScrollViewer>
 
@@ -2343,7 +2340,7 @@ $xamlText = @'
                     <DockPanel Margin="0,0,0,10">
                       <CheckBox x:Name="chkTvAuto" DockPanel.Dock="Right" Content="Conectar sozinho ao abrir esta aba" VerticalAlignment="Center" Margin="12,0,0,0"/>
                       <StackPanel>
-                        <TextBlock Text="TVs salvas" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
+                        <TextBlock Text="TVs e TV Box salvas" Style="{StaticResource H2}" FontSize="15" Margin="0"/>
                         <TextBlock Text="Conecte com um clique. Botão direito numa TV: renomear ou esquecer." Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
                       </StackPanel>
                     </DockPanel>
@@ -2351,7 +2348,7 @@ $xamlText = @'
                     <TextBlock x:Name="tTvSalvosRes" FontSize="12.5" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,4"/>
                     <Border Height="1" Background="#2E2E34" Margin="0,6,0,14"/>
                   </StackPanel>
-                <TextBlock x:Name="tTvNovoTit" Text="Conectar à TV (Android TV / Google TV)" Style="{StaticResource H2}" FontSize="15"/>
+                <TextBlock x:Name="tTvNovoTit" Text="Conectar à TV ou TV Box" Style="{StaticResource H2}" FontSize="15"/>
                 <WrapPanel>
                   <TextBlock Text="IP da TV" VerticalAlignment="Center" Margin="0,0,8,8" Style="{StaticResource Sub}"/>
                   <TextBox x:Name="txtTvIp" Width="190" Margin="0,0,8,8" ToolTip="Ex.: 192.168.1.50 (veja em Configurações > Rede da TV)"/>
