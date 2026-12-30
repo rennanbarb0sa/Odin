@@ -2,7 +2,8 @@
 
 <h1 align="center">ROdin</h1>
 <p align="center"><b>Central gratuita do seu PC, celular Android e TV</b><br>
-Monitoramento, limpeza, otimização para jogos, conversão de arquivos, gravação de tela e muito mais. Em português, sem anúncios e sem coleta de dados.</p>
+Monitoramento, limpeza, ajustes para jogos, conversão de arquivos e gravação de tela num programa só.<br>
+Em português, sem anúncios, sem conta e sem coleta de dados.</p>
 
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/rennanbarb0sa/Odin?label=vers%C3%A3o&color=2563eb" alt="Versão"></a>
@@ -11,15 +12,49 @@ Monitoramento, limpeza, otimização para jogos, conversão de arquivos, gravaç
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-7c3aed" alt="Licença MIT"></a>
 </p>
 
-<p align="center"><a href="../../releases/latest"><b>⬇ Baixar a versão mais recente</b></a></p>
+<p align="center"><a href="../../releases/latest"><b>⬇ Baixar para Windows 10 e 11</b></a></p>
+
+<p align="center"><img src="docs/telas/painel.jpg" width="900" alt="Painel do ROdin, com os medidores do computador"></p>
+
+## Por que o ROdin existe
+
+Cuidar de um PC costuma pedir vários programas: um para as temperaturas, outro para limpar, outro para converter um vídeo, outro para gravar a tela. Muitos estão em inglês, mostram anúncios ou pedem uma conta. O ROdin junta essas tarefas num lugar só, em português. O código é aberto: qualquer pessoa pode ler o que ele faz.
 
 ## Instalar
 
 1. Abra a [última versão](../../releases/latest) e baixe o **ROdin-Setup-x.y.z.exe**.
-2. Abra o instalador. Se o Windows mostrar *"O Windows protegeu o computador"*, clique em **Mais informações > Executar assim mesmo** (o programa ainda não tem assinatura digital).
+2. Abra o instalador. O Windows pode mostrar o aviso *"O Windows protegeu o computador"*, porque o ROdin ainda não tem assinatura digital. Veja [como conferir o arquivo](#o-aviso-do-windows) antes de continuar.
 3. Pronto: o ROdin fica no menu Iniciar. As próximas versões chegam sozinhas.
 
 Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
+
+### O aviso do Windows
+
+O aviso aparece em programas sem assinatura digital ou ainda pouco baixados. Ele não diz que o arquivo tem vírus, mas também não diz que é seguro. Para conferir se o seu arquivo é igual ao publicado aqui:
+
+1. Abra o **PowerShell** na pasta do download e rode `Get-FileHash .\ROdin-Setup-x.y.z.exe`, com o número da sua versão.
+2. Compare o resultado com o arquivo `.sha256.txt` da mesma [versão](../../releases/latest). Maiúsculas e minúsculas não fazem diferença.
+
+Se for igual e você quiser continuar, clique em **Mais informações > Executar assim mesmo**. Os arquivos são montados pelo próprio GitHub a partir deste código, e o [passo a passo](.github/workflows/release.yml) é público.
+
+## Telas
+
+<table>
+<tr>
+<td width="50%"><a href="docs/telas/limpeza.jpg"><img src="docs/telas/limpeza.jpg" alt="Limpeza: mostra quanto libera antes de apagar"></a><br><sub>Limpeza: mostra quanto libera antes de apagar</sub></td>
+<td width="50%"><a href="docs/telas/gravar.jpg"><img src="docs/telas/gravar.jpg" alt="Gravar tela: vídeo, GIF e figurinha"></a><br><sub>Gravar tela: vídeo, GIF e figurinha</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/telas/converter.jpg"><img src="docs/telas/converter.jpg" alt="Converter: vídeo, áudio, imagem e documentos"></a><br><sub>Converter: vídeo, áudio, imagem e documentos</sub></td>
+<td width="50%"><a href="docs/telas/dispositivos.jpg"><img src="docs/telas/dispositivos.jpg" alt="Dispositivos Android: celular e TV"></a><br><sub>Dispositivos Android: celular e TV</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/telas/overlay.jpg"><img src="docs/telas/overlay.jpg" alt="Overlay: FPS e uso do PC por cima do jogo"></a><br><sub>Overlay: FPS e uso do PC por cima do jogo</sub></td>
+<td width="50%"><a href="docs/telas/linha-do-tempo.jpg"><img src="docs/telas/linha-do-tempo.jpg" alt="Linha do tempo: o que mudou no PC e quando"></a><br><sub>Linha do tempo: o que mudou no PC e quando</sub></td>
+</tr>
+</table>
+
+<sub>Imagens feitas num computador de teste, com nomes e aparelhos de exemplo.</sub>
 
 ## O que o ROdin faz
 
@@ -36,8 +71,15 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 ## Requisitos
 
 - Windows 10 (1809 ou mais novo) ou Windows 11, 64 bits.
+- O programa só existe em português.
 - Pede permissão de administrador ao abrir (precisa dela para limpar, otimizar e ler os sensores).
 - Para temperaturas detalhadas, o próprio ROdin oferece instalar o leitor de sensores (LibreHardwareMonitor) e o driver PawnIO.
+
+## O que ainda falta testar
+
+O ROdin é feito por uma pessoa só. As funções de **tablet** e **TV Box** são novas e, por enquanto, só foram testadas com aparelhos simulados. Se você tem um deles, [conte como foi](../../issues), dando certo ou não.
+
+Antes de limpar, formatar ou mudar ajustes, tenha uma cópia do que é importante para você.
 
 ## Se o ROdin não abrir
 
