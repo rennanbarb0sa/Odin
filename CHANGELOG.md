@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 1.2.54 (30/12/2026)
+
+- Backup para formatar: só diz que salvou quando tudo foi copiado; se algo falhar, mostra o que faltou e avisa para não formatar
+- Backup automático: nunca apaga nada do backup, mesmo no modo Espelhar; o semanal agora copia a unidade inteira quando a origem é C:
+- Vigia do pendrive: o Windows pede a sua permissão antes de abrir o ROdin
+- Celular: antes de apagar uma mídia repetida, confere se o original ainda está lá e é igual
+- Discos: preparar um disco pede confirmação digitada, e formatar confere se ainda é o mesmo disco
+- Desfazer: só diz que aplicou ou desfez quando o Windows aceitou; restaurar de fábrica mantém a lista
+- Limpeza: deixa os temporários das últimas 24 horas, para não atrapalhar instalações em andamento
+- Duplicados: avisa quando não sobraria nenhuma cópia ou quando o arquivo não vai para a Lixeira
+- Atualização e configurações: queda de energia ou disco cheio no meio não deixa mais arquivo cortado
+
 ## 1.2.53 (28/12/2026)
 
 - Celular: Desconectar derruba todas as conexões Wi-Fi do aparelho, e ele só volta quando você clicar em Conectar

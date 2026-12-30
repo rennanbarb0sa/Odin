@@ -167,7 +167,7 @@ function Set-CjAjuste($j, $lin, [bool]$Ligar) {
     if ($lin.Tipo -eq 'perfil') { Set-PerfilOpcao $j $lin.K $Ligar; return }
     $t = $Tweaks | Where-Object { $_.Id -eq $lin.K }
     if ($Ligar) {
-        if ($script:Backup.ContainsKey($t.Id)) { foreach ($r in $t.Reg) { Set-Reg $r.P $r.N $r.V $r.T }; Log "Aplicado de novo: $($t.Nome)" } else { Apply-Tweak $t.Id }
+        if ($script:Backup.ContainsKey($t.Id)) { try { foreach ($r in $t.Reg) { Set-Reg $r.P $r.N $r.V $r.T }; Log "Aplicado de novo: $($t.Nome)" } catch { Log "Erro em $($t.Nome): $($_.Exception.Message)" } } else { Apply-Tweak $t.Id }
         if ($PedeReinicio.ContainsKey($t.Id)) { $script:Cfg.ReinicioDesde = (Get-Date).ToString('o'); $script:Cfg.ReinicioItem = $PedeReinicio[$t.Id]; Save-Cfg }
     } else { Undo-Tweak $t.Id }
     Refresh-Tweaks
