@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.2.55 (30/12/2026)
+
+- Por dentro: o código do ROdin foi dividido em arquivos menores, um para cada parte do programa. As telas e as funções continuam as mesmas
+- Modo seguro: também abre quando um dos arquivos do programa está faltando ou cortado, e diz qual é
+
 ## 1.2.54 (30/12/2026)
 
 - Backup para formatar: só diz que salvou quando tudo foi copiado; se algo falhar, mostra o que faltou e avisa para não formatar
