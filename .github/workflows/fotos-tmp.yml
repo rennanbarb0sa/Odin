@@ -1,0 +1,14 @@
+name: Fotos temporario
+on: { push: { branches: ['claude/fotos-readme'] } }
+permissions: { contents: read }
+jobs:
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\fotos.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: 'C:\fotos' }
