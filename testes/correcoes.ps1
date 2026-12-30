@@ -1,4 +1,4 @@
-﻿# Correções da revisão de 30/12/2026: backup, atualização, repetidas do celular, limpeza, ajustes e discos.
+﻿# Correções da revisão de 30/12/2026: backup, atualização, vigia do pendrive, repetidas do celular, limpeza, ajustes e discos.
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
 $txt = [IO.File]::ReadAllText((Join-Path $raiz 'Odin.ps1')); $utf = New-Object Text.UTF8Encoding $true
 function Bloco([string]$n, [string]$de = $txt) { $m = [regex]::Match($de, "(?s)# >>> $n\r?\n(.*?)# >>> $n-fim"); if (-not $m.Success) { throw "Não achei o bloco $n" }; [scriptblock]::Create($m.Groups[1].Value) }
@@ -36,6 +36,12 @@ Ok (-not (Test-Path (Join-Path $app 'extra.txt'))) 'arquivo que só existe na ve
 Ok ((Get-Content $res -Raw).Trim() -eq 'ok|2' -and (Ler 'zz.ps1') -eq 'NOVO INTEIRO' -and (Test-Path (Join-Path $app 'extra.txt'))) 'atualização normal'
 & $eu -NoProfile -ExecutionPolicy Bypass -File $us -Modo voltar -App $app -Bak $bak -Res $res | Out-Null
 Ok ((Get-Content $res -Raw).Trim() -eq 'voltou|1' -and (Ler 'zz.ps1') -eq 'VELHO' -and -not (Test-Path (Join-Path $app 'extra.txt'))) 'voltar de versão tira o que era só da nova'
+
+'== Vigia do pendrive'
+. (Bloco 'vigia-pen'); $v = Get-VigiaTexto '0A1B2C3D'; $tk = $null; $er = $null; [void][Management.Automation.Language.Parser]::ParseInput($v, [ref]$tk, [ref]$er)
+Ok (-not $er -and $v.Contains("`$serie = '0A1B2C3D'") -and $v -notmatch 'RunAs') 'texto do vigia sem erro de sintaxe'
+$e = ''; try { [void](Get-VigiaTexto "x'; calc") } catch { $e = 'recusou' }; Ok ($e -eq 'recusou') 'número de série estranho é recusado'
+Ok ($txt -match 'New-ScheduledTaskPrincipal -UserId \$Conta -LogonType Interactive -RunLevel Limited') 'o vigia não roda como administrador'
 
 '== Mídias repetidas do celular'
 . (Bloco 'mob-repetidas'); $cmd = Get-MobApagarCmd "/sdcard/a d'b.jpg" '/sdcard/c.jpg'
@@ -106,6 +112,12 @@ if ($naWin) {
     function Get-DiscosOdin { [pscustomobject]@{ Letra = 'X'; Protegido = $false; Protecao = ''; Ident = 'novo' } }
     $Arg = @{ Letra = 'X'; Fs = 'NTFS'; Rotulo = ''; Odin = ''; Ident = 'velho' }; . ([scriptblock]::Create($jf)); Ok (-not $script:Mexeu -and $script:Env.Erro -match 'outro disco') 'formatar: recusa se a letra passou para outro disco'
     $Arg.Ident = 'novo'; . ([scriptblock]::Create($jf)); Ok ($script:Mexeu) 'formatar: segue quando é o mesmo disco'
+
+    '== Vigia registrado de verdade'
+    . (Bloco 'seguranca-pastas'); foreach ($fn in 'Remove-VigiaPen', 'Register-VigiaPen') { $ast = [Management.Automation.Language.Parser]::ParseInput($txt, [ref]$null, [ref]$null); $f = $ast.Find({ param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $fn }, $true); . ([scriptblock]::Create($f.Extent.Text)) }
+    Register-VigiaPen '0A1B2C3D' "$env:USERDOMAIN\$env:USERNAME"; $tk = Get-ScheduledTask -TaskName $script:VigiaNome
+    Ok ("$($tk.Principal.RunLevel)" -eq 'Limited' -and (Test-Path "$env:ProgramData\Odin\vigia.ps1") -and -not (Test-GravavelPorUsuario "$env:ProgramData\Odin\vigia.ps1")) 'tarefa sem administrador, arquivo protegido'
+    Remove-VigiaPen; Ok (-not (Get-ScheduledTask -TaskName $script:VigiaNome -EA SilentlyContinue) -and -not (Test-Path "$env:ProgramData\Odin\vigia.ps1")) 'desligar tira a tarefa e o arquivo'
 }
 Remove-Item -LiteralPath $t -Recurse -Force -EA SilentlyContinue
 if ($falhas) { throw "$falhas falha(s) nas correções" }; 'Correções: tudo certo.'

@@ -13677,7 +13677,7 @@ function Update-PenPort {
     # vigia
     $tem = [bool](Get-ScheduledTask -TaskName 'ROdin - vigia do pendrive' -EA SilentlyContinue)
     $script:PenVigiaMudando = $true; $chkPenVigia.IsChecked = $tem; $script:PenVigiaMudando = $false
-    $tPenVigia.Text = if ($tem) { 'Ligado neste PC. O ROdin abre sozinho (já como administrador) quando este pendrive é conectado.' } else { 'Reconhece o pendrive pelo número de série. Dá para desligar a qualquer hora.' }
+    $tPenVigia.Text = if ($tem) { 'Ligado neste PC. O ROdin abre sozinho quando este pendrive é conectado, e o Windows pede a sua permissão.' } else { 'Reconhece o pendrive pelo número de série. Dá para desligar a qualquer hora.' }
 }
 function Update-Pendrive {
     if ($script:Portatil) {
@@ -13690,46 +13690,76 @@ function Update-Pendrive {
         Update-PenLista
     }
 }
-function Set-PenVigia([bool]$on) {
-    $nome = 'ROdin - vigia do pendrive'; $dir = Join-Path $env:ProgramData 'ROdin'; $ps1 = Join-Path $dir 'vigia.ps1'
-    if (-not $on) {
-        try { Stop-ScheduledTask -TaskName $nome -EA SilentlyContinue; Unregister-ScheduledTask -TaskName $nome -Confirm:$false -EA Stop } catch {}
-        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -EA SilentlyContinue | Where-Object { $_.CommandLine -like "*$ps1*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }
-        Remove-Item -LiteralPath $ps1 -Force -EA SilentlyContinue; Log 'Vigia do pendrive desligado neste PC.'; Update-PenPort; return
+# >>> vigia-pen
+# O vigia roda SEM administrador e só abre o ROdin do pendrive: quem dá a permissão é a pessoa, no aviso do Windows.
+# Até a 1.2.53 ele rodava como administrador e abria o que estivesse no pendrive (que não tem permissões de arquivo), sem perguntar.
+$script:VigiaNome = 'ROdin - vigia do pendrive'
+function Get-VigiaTexto([string]$Ser) {
+    if ($Ser -notmatch '^[0-9A-F]{8}$') { throw 'número de série do pendrive inválido' }
+    @'
+# ROdin - abre o ROdin quando o pendrive de série __SER__ é conectado
+$serie = '__SER__'; $ult = [datetime]::MinValue
+Register-WmiEvent -Class Win32_VolumeChangeEvent -SourceIdentifier rodinPen | Out-Null
+while ($true) {
+    $e = Wait-Event -SourceIdentifier rodinPen; Remove-Event -EventIdentifier $e.EventIdentifier
+    try {
+        if ($e.SourceEventArgs.NewEvent.EventType -ne 2) { continue }
+        Start-Sleep -Seconds 2
+        $d = $e.SourceEventArgs.NewEvent.DriveName
+        $v = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$d'"
+        if (-not $v -or "$($v.VolumeSerialNumber)".PadLeft(8, '0') -ne $serie) { continue }
+        $ps1 = Join-Path "$d\" 'ROdin\Odin.ps1'
+        if (-not (Test-Path -LiteralPath $ps1)) { continue }
+        $m = $null; $ja = $false; try { $ja = [Threading.Mutex]::TryOpenExisting('Local\ROdinPrincipal', [ref]$m) } catch [UnauthorizedAccessException] { $ja = $true } catch {}
+        if ($m) { $m.Dispose() }
+        if ($ja -or ((Get-Date) - $ult).TotalSeconds -lt 20) { continue }
+        $ult = Get-Date
+        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$ps1`""
+    } catch {}
+}
+'@.Replace('__SER__', $Ser)
+}
+# >>> vigia-pen-fim
+function Remove-VigiaPen {
+    try { Stop-ScheduledTask -TaskName $script:VigiaNome -EA SilentlyContinue; Unregister-ScheduledTask -TaskName $script:VigiaNome -Confirm:$false -EA Stop } catch {}
+    foreach ($p in (Join-Path $env:ProgramData 'Odin\vigia.ps1'), (Join-Path $env:ProgramData 'ROdin\vigia.ps1')) {
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -EA SilentlyContinue | Where-Object { $_.CommandLine -like "*$p*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }
+        Remove-Item -LiteralPath $p -Force -EA SilentlyContinue
     }
-    if (-not (Confirm "Ligar o vigia neste computador?`n`nToda vez que este pendrive for conectado, o ROdin vai abrir sozinho já como administrador. Use só em computadores seus.")) { $script:PenVigiaMudando = $true; $chkPenVigia.IsChecked = $false; $script:PenVigiaMudando = $false; return }
+    $velha = Join-Path $env:ProgramData 'ROdin'; if ((Test-Path -LiteralPath $velha) -and -not (Get-ChildItem -LiteralPath $velha -Force -EA SilentlyContinue)) { Remove-Item -LiteralPath $velha -Force -EA SilentlyContinue }
+}
+function Register-VigiaPen([string]$Ser, [string]$Conta) {
+    $txt = Get-VigiaTexto $Ser; $dir = Join-Path $env:ProgramData 'Odin'; $ps1 = Join-Path $dir 'vigia.ps1'
+    if (-not (Protect-PastaDados $dir)) { throw 'não consegui proteger a pasta do vigia.' }
+    Remove-VigiaPen
+    Set-Content -LiteralPath $ps1 -Encoding UTF8 -Value $txt -EA Stop
+    $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`""
+    $pri = New-ScheduledTaskPrincipal -UserId $Conta -LogonType Interactive -RunLevel Limited
+    $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName $script:VigiaNome -Action $act -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $Conta) -Principal $pri -Settings $set -Force -EA Stop | Out-Null
+    Start-ScheduledTask -TaskName $script:VigiaNome
+}
+function Set-PenVigia([bool]$on) {
+    if (-not $on) { Remove-VigiaPen; Log 'Vigia do pendrive desligado neste PC.'; Update-PenPort; return }
+    if (-not (Confirm "Ligar o vigia neste computador?`n`nToda vez que este pendrive for conectado, o ROdin vai abrir sozinho, e o Windows vai pedir a sua permissão. Só permita se foi você que conectou o pendrive.")) { $script:PenVigiaMudando = $true; $chkPenVigia.IsChecked = $false; $script:PenVigiaMudando = $false; return }
     try {
         $letra = $script:PendRaiz.Substring(0, 2)
         $ser = '{0:X8}' -f [uint32](Get-CimInstance Win32_Volume -Filter "DriveLetter='$letra'").SerialNumber
-        New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Set-Content -LiteralPath $ps1 -Encoding UTF8 -Value @"
-# ROdin - abre o ROdin quando o pendrive de série $ser é conectado
-`$serie = '$ser'
-Register-WmiEvent -Class Win32_VolumeChangeEvent -SourceIdentifier rodinPen | Out-Null
-while (`$true) {
-    `$e = Wait-Event -SourceIdentifier rodinPen; Remove-Event -EventIdentifier `$e.EventIdentifier
-    try {
-        if (`$e.SourceEventArgs.NewEvent.EventType -ne 2) { continue }
-        Start-Sleep -Seconds 2
-        `$d = `$e.SourceEventArgs.NewEvent.DriveName
-        `$v = Get-CimInstance Win32_Volume -Filter "DriveLetter='`$d'"
-        if (-not `$v -or ('{0:X8}' -f [uint32]`$v.SerialNumber) -ne `$serie) { continue }
-        `$ps1 = Join-Path `$d 'ROdin\Odin.ps1'
-        if (-not (Test-Path `$ps1)) { continue }
-        if (Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { `$_.CommandLine -like '*ROdin\Odin.ps1*' }) { continue }
-        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ```"`$ps1```""
-    } catch {}
-}
-"@
-        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`""
-        $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-        $pri = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
-        $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-        Register-ScheduledTask -TaskName $nome -Action $act -Trigger $trg -Principal $pri -Settings $set -Force | Out-Null
-        Start-ScheduledTask -TaskName $nome
+        Register-VigiaPen $ser "$env:USERDOMAIN\$env:USERNAME"
         Log "Vigia ligado: este PC abre o ROdin quando o pendrive $ser for conectado."
     } catch { Log "Não consegui ligar o vigia: $($_.Exception.Message)" }
     Update-PenPort
+}
+# Vigia antigo (rodava como administrador): troca sozinho pelo novo
+$jobVigiaVelho = {
+    $t = Get-ScheduledTask -TaskName 'ROdin - vigia do pendrive' -EA SilentlyContinue
+    if (-not $t -or "$($t.Principal.RunLevel)" -ne 'Highest') { return }
+    $s = ''; try { $s = [regex]::Match((Get-Content -LiteralPath (Join-Path $env:ProgramData 'ROdin\vigia.ps1') -Raw -EA Stop), "\`$serie = '([0-9A-F]{8})'").Groups[1].Value } catch {}
+    Send 'VigiaVelho' @{ Ser = $s; Conta = "$($t.Principal.UserId)" }
+}
+$Handlers['VigiaVelho'] = { param($v)
+    try { if (-not $v.Ser -or -not $v.Conta) { throw 'não achei o número do pendrive.' }; Register-VigiaPen $v.Ser $v.Conta; Log 'Vigia do pendrive atualizado: agora o Windows pede a sua permissão antes de abrir o ROdin.' }
+    catch { Remove-VigiaPen; Log "Desliguei o vigia antigo do pendrive ($($_.Exception.Message)). Para usar de novo, ligue na página Pendrive." }
 }
 # Resultados
 $Handlers['PenProg'] = { param($v) $tPenStatus.Text = $v.T; if ($null -ne $v.P) { $pbPen.IsIndeterminate = $false; $pbPen.Value = $v.P } else { $pbPen.IsIndeterminate = $true } }
@@ -13778,6 +13808,7 @@ Start-BootMedicao
 $chkPontoSemanal.IsChecked = [bool]$script:Cfg.PontoSemanal; Test-PontoSemanal
 $chkAnimacoes.IsChecked = -not [bool]$script:Cfg.SemAnimacao
 Register-RodinProtocolo; $script:AbrirTimer.Start()
+Start-Task 'Conferir o vigia do pendrive' $jobVigiaVelho
 # Atualização: recado da última atualização, cartão em Configurações e vigia da pasta Downloads
 try { Show-ResultadoAtualizacao; Update-UpdCartao; Find-UpdDownloads } catch {}
 $script:UpdTimer.Start()
