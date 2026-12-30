@@ -1,6 +1,7 @@
 ﻿# Teste de mapas e gravação de partida: contas, análise, comparação e a lista vazia que fazia a gravação se perder
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; [Threading.Thread]::CurrentThread.CurrentCulture = 'pt-BR'; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-$tx = [IO.File]::ReadAllText("$raiz\modulos\Mapas.ps1"); . ([scriptblock]::Create([regex]::Match($tx, '(?s)# >>> mapas\r?\n(.*?)# >>> mapas-fim').Groups[1].Value)); $od = [IO.File]::ReadAllText("$raiz\Odin.ps1")
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$tx = [IO.File]::ReadAllText("$raiz\modulos\Mapas.ps1"); . ([scriptblock]::Create([regex]::Match($tx, '(?s)# >>> mapas\r?\n(.*?)# >>> mapas-fim').Groups[1].Value)); $od = (Get-TextoOdin (Split-Path $PSScriptRoot))
 $cg = [IO.File]::ReadAllText("$raiz\modulos\ConfigJogo.ps1"); . ([scriptblock]::Create([regex]::Match($cg, '(?s)# >>> config-jogo\r?\n(.*?)# >>> config-jogo-fim').Groups[1].Value))
 # gravação: as funções de verdade do ROdin, com a tela trocada por objetos simples
 function Func($n) { $e = $null; $k = $null; $a = [Management.Automation.Language.Parser]::ParseInput($od, [ref]$k, [ref]$e); $f = $a.Find({ param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true); [scriptblock]::Create($f.Extent.Text) }

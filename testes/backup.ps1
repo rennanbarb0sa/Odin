@@ -1,6 +1,7 @@
 ﻿# Teste do cofre do backup (roda no GitHub, PowerShell 5.1, como administrador): salvar, conferir que não sobra senha em texto, errar a senha, adulterar, restaurar.
 $ErrorActionPreference = 'Stop'
-$txt = [IO.File]::ReadAllText((Join-Path (Split-Path $PSScriptRoot) 'Odin.ps1'))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot))
 function Conferir([bool]$ok, [string]$oque) { if ($ok) { Write-Host "ok  $oque" } else { throw "FALHOU: $oque" } }
 $m = [regex]::Match($txt, '(?s)# >>> cofre-backup\r?\n(.*?)# >>> cofre-backup-fim'); if (-not $m.Success) { throw 'Não achei o cofre no Odin.ps1' }
 . ([scriptblock]::Create($m.Groups[1].Value))

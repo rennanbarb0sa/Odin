@@ -2,7 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot; $txt = [IO.File]::ReadAllText("$raiz\modulos\Torrent.ps1")
 . ([scriptblock]::Create([regex]::Match($txt, '(?s)# >>> torrent-motor\r?\n(.*?)# >>> torrent-motor-fim').Groups[1].Value)); . $script:TorFuncoes
-$o = [IO.File]::ReadAllText("$raiz\Odin.ps1"); function Log($m) { "   $m" | Out-Host }; $ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$o = (Get-TextoOdin (Split-Path $PSScriptRoot)); function Log($m) { "   $m" | Out-Host }; $ProgressPreference = 'SilentlyContinue'
 $m = [regex]::Match($o, "aria2\s+=\s+@\{[^\r\n]*Url = '([^']+)'; Sha = '([0-9a-fA-F]+)'"); if (-not $m.Success) { throw 'não achei o endereço do aria2' }
 $b = Join-Path $env:TEMP "tor-$PID"; New-Item -ItemType Directory -Force "$b\web\Filme", "$b\dados" | Out-Null
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest $m.Groups[1].Value -OutFile "$b\a.zip" -UseBasicParsing

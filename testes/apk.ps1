@@ -1,6 +1,7 @@
 ﻿# Instalar APK: o app tem que entrar só no perfil principal (--user 0). Sem isso ele aparece duplicado na Pasta Segura e no Dual Messenger.
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-$txt = [IO.File]::ReadAllText("$raiz\Odin.ps1"); $b = Join-Path $env:TEMP "apk teste $PID"; New-Item -ItemType Directory -Force "$b\um", "$b\dois" | Out-Null
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot)); $b = Join-Path $env:TEMP "apk teste $PID"; New-Item -ItemType Directory -Force "$b\um", "$b\dois" | Out-Null
 # adb de mentira: devolve o que recebeu
 Set-Content "$b\adb.cmd" "@echo off`r`necho RECEBI %*" -Encoding ASCII; foreach ($f in 'um\a.apk', 'dois\base.apk', 'dois\split_pt.apk') { Set-Content "$b\$f" 'x' }
 $Sync = @{ Adb = "$b\adb.cmd"; Serial = 'CEL1' }; $Ser = $null; $script:Saida = @(); function Log($m) { $script:Saida += "$m" }

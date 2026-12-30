@@ -1,6 +1,7 @@
 ﻿# Correções da revisão de 30/12/2026: backup, atualização, vigia do pendrive, repetidas do celular, limpeza, ajustes e discos.
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-$txt = [IO.File]::ReadAllText((Join-Path $raiz 'Odin.ps1')); $utf = New-Object Text.UTF8Encoding $true
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot)); $utf = New-Object Text.UTF8Encoding $true
 function Bloco([string]$n, [string]$de = $txt) { $m = [regex]::Match($de, "(?s)# >>> $n\r?\n(.*?)# >>> $n-fim"); if (-not $m.Success) { throw "Não achei o bloco $n" }; [scriptblock]::Create($m.Groups[1].Value) }
 $script:Logs = @(); function Log($m) { $script:Logs += $m }
 $t = Join-Path ([IO.Path]::GetTempPath()) ('rodin-correcoes-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $t | Out-Null
