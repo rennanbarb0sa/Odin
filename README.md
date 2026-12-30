@@ -110,6 +110,8 @@ Não vêm dentro do ROdin: são baixados só quando você precisa. Cada um tem o
 | [Ghostscript](https://www.ghostscript.com) | Comprimir PDF | AGPL-3.0 |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | OCR | Apache-2.0 |
 
+Veja também a [política de assinatura de código](ASSINATURA.md).
+
 ## Novidades
 
 Veja o [histórico de versões](CHANGELOG.md).

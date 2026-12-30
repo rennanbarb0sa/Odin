@@ -24,6 +24,7 @@ DefaultDirName={autopf}\Odin
 DefaultGroupName=ROdin
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
+InfoBeforeFile=privacidade.txt
 OutputDir=Output
 OutputBaseFilename=ROdin-Setup-{#MyAppVersion}
 SetupIconFile=..\odin.ico

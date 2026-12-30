@@ -1,0 +1,21 @@
+﻿PRIVACIDADE
+
+O ROdin não tem conta, anúncio nem telemetria: nada sobre você ou o seu PC é enviado para o autor. As configurações e o histórico ficam no seu computador.
+
+O que o ROdin acessa na internet sem você pedir, e como desligar em Configurações:
+
+- GitHub: ver se há versão nova. Desligue a busca automática de atualização.
+- NVIDIA (só com placa NVIDIA): ver se há driver novo. Envia o modelo da placa. Desmarque "Verificar driver novo da NVIDIA uma vez por dia".
+- Cloudflare (1.1.1.1): medir o ping do Painel. Desligue em Internet e privacidade. O Overlay só mede com ele aberto.
+- Google: baixar os ícones da lista de programas, que é fixa. Desligue em Internet e privacidade.
+
+Como em qualquer site, o serviço acessado vê o seu endereço IP. As outras conexões só acontecem quando você usa a função.
+
+Lista completa: https://github.com/rennanbarb0sa/Odin#privacidade-e-conexões
+
+
+O QUE MUDA NO WINDOWS
+
+O ROdin pede permissão de administrador. Os ajustes que você fizer nele mudam configurações do Windows. Para desfazer, use Otimizar > Central Desfazer.
+
+Para remover o ROdin: Configurações do Windows > Aplicativos.
