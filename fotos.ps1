@@ -21,3 +21,5 @@ function Cena($n,[string]$estado,$cfg,$pgs){
 $base=@{ Bemvindo=$true; UltVersaoVista=$ver; Apelido='Teste'; Aparelhos=@(@{Id='SNBOX9';Nome='Mi Box S';Tipo='tv';Box=$true;And='9';Ip='192.168.16.77:5555';Ult='29/12/2026 20:00'}) }
 Cena 'tablet' "forma`ttablet`n" $base @(@{P='pDispositivos';N='disp'},@{P='pDispositivos';N='tipo';C=@('Tipo')},@{P='pAndroid';N='pagina'})
 Cena 'caixa' "forma`tcaixa`n" $base @(@{P='pDispositivos';N='disp'},@{P='pDispositivos';N='tv';C=@('Abrir')},@{P='pDispositivos';N='limpar';C=@('Limpar','Fazer diagnóstico')})
+$enc=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $ep=New-Object Drawing.Imaging.EncoderParameters 1; $ep.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),[long]72
+Get-ChildItem C:\fotos\*.png | %{ $i=[Drawing.Image]::FromFile($_.FullName); $m=New-Object IO.MemoryStream; $i.Save($m,$enc,$ep); $b=[Convert]::ToBase64String($m.ToArray()); for($k=0;$k -lt $b.Length;$k+=8000){ "JPG64:$($_.BaseName):"+$b.Substring($k,[math]::Min(8000,$b.Length-$k)) } }
