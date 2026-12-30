@@ -27,7 +27,8 @@ $g = Get-CjLargura 1.15; Ok ($g.IsStar -and $g.Value -eq 1.15) 'coluna proporcio
 $todos = @(Get-ChildItem "$(Split-Path $PSScriptRoot)\modulos" -Filter *.ps1 | ForEach-Object { $_.FullName }) + "$(Split-Path $PSScriptRoot)\Odin.ps1"
 Ok (-not @($todos | Where-Object { [IO.File]::ReadAllText($_) -match 'GridLengthConverter' }).Count) 'nenhuma largura de coluna lida de texto'
 # capas da Steam: formato novo (subpastas), antigo e sem capa
-$o = [IO.File]::ReadAllText("$(Split-Path $PSScriptRoot)\Odin.ps1"); . ([scriptblock]::Create([regex]::Match($o, '(?s)# >>> capas-steam\r?\n(.*?)# >>> capas-steam-fim').Groups[1].Value))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$o = (Get-TextoOdin (Split-Path $PSScriptRoot)); . ([scriptblock]::Create([regex]::Match($o, '(?s)# >>> capas-steam\r?\n(.*?)# >>> capas-steam-fim').Groups[1].Value))
 $b = Join-Path $env:TEMP "capas-$PID"; function Arq($p, $kb, $dias) { $f = Join-Path $b $p; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; [IO.File]::WriteAllBytes($f, (New-Object byte[] ($kb * 1KB))); (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-$dias) }
 Arq '570\aaa\library_header.jpg' 30 9; Arq '570\bbb\library_header.jpg' 33 1; Arq '570\ccc\library_hero.jpg' 220 1; Arq '570\ccc\library_hero_blur.jpg' 3 1; Arq '570\xyz.jpg' 1 1; Arq '10\header.jpg' 20 1; Arq '20_header.jpg' 20 1; Arq '30\q\library_hero.jpg' 90 1; Arq '40\logo.jpg' 9 1
 $c = Find-CapaSteam $b '570'; Ok ($c.C -like '*bbb\library_header.jpg' -and $c.G -like '*ccc\library_hero.jpg') 'capa no formato novo da Steam, a mais recente'

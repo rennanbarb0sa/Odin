@@ -1,6 +1,7 @@
 ﻿# Abertura rápida: fila do que é montado depois da janela
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-. ([scriptblock]::Create([regex]::Match([IO.File]::ReadAllText("$raiz\Odin.ps1"), '(?s)# >>> montar\r?\n(.*?)# >>> montar-fim').Groups[1].Value))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+. ([scriptblock]::Create([regex]::Match((Get-TextoOdin (Split-Path $PSScriptRoot)), '(?s)# >>> montar\r?\n(.*?)# >>> montar-fim').Groups[1].Value))
 $script:Fez = New-Object Collections.ArrayList; $script:Er = 0; function Write-ErroTela($a, $b) { $script:Er++ }
 foreach ($k in 'hw', 'pOverlay', 'pConversor', 'pGravar', 'pTv', 'adb') { Add-Montar $k ([scriptblock]::Create("[void]`$script:Fez.Add('$k')")) }
 Add-Montar 'pOtimizar' { Invoke-Montar 'hw'; [void]$script:Fez.Add('pOtimizar') }; Add-Montar 'ruim' { throw 'x' }

@@ -1,6 +1,7 @@
 ﻿# Análise do celular e da TV com um clique, com um adb de mentira (testes\adb-falso.c)
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; [Threading.Thread]::CurrentThread.CurrentCulture = 'pt-BR'; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-$txt = [IO.File]::ReadAllText("$raiz\modulos\Analise.ps1"); $od = [IO.File]::ReadAllText("$raiz\Odin.ps1"); $fun = [regex]::Match($txt, '(?s)# >>> analise\r?\n(.*?)# >>> analise-fim').Groups[1].Value; . ([scriptblock]::Create($fun))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = [IO.File]::ReadAllText("$raiz\modulos\Analise.ps1"); $od = (Get-TextoOdin (Split-Path $PSScriptRoot)); $fun = [regex]::Match($txt, '(?s)# >>> analise\r?\n(.*?)# >>> analise-fim').Groups[1].Value; . ([scriptblock]::Create($fun))
 $b = Join-Path $env:TEMP "an-$PID"; New-Item -ItemType Directory -Force $b | Out-Null; $gcc = @(Get-Command gcc.exe -EA SilentlyContinue)[0]; & $gcc.Source -O1 -w -static -o "$b\adb.exe" "$PSScriptRoot\adb-falso.c"; if (-not (Test-Path "$b\adb.exe")) { throw 'não montou o adb de mentira' }; $env:ADBFALSO = "$b\estado.txt"
 $Sync = @{ Adb = "$b\adb.exe"; Serial = 'CEL1' }; . ([scriptblock]::Create([regex]::Match($od, '(?s)\r?\n(function A \{.*?\r?\n\})').Groups[1].Value)); function Log($m) {}; function Prog($p) {}; $script:env = New-Object Collections.ArrayList; function Send($k, $v) { [void]$script:env.Add(@($k, $v)) }
 function Bloco([string]$s, [string]$n) { [scriptblock]::Create([regex]::Match($s, "(?s)\`$$n = \{\r?\n(.*?)\r?\n\}\r?\n").Groups[1].Value) }

@@ -1,6 +1,7 @@
 ﻿# Teste da exceção do antivírus por jogo: pastas amplas recusadas, prazo e jogo desinstalado.
 $ErrorActionPreference = 'Stop'
-$txt = [IO.File]::ReadAllText((Join-Path (Split-Path $PSScriptRoot) 'Odin.ps1'))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot))
 function Conferir([bool]$ok, [string]$oque) { if ($ok) { Write-Host "ok  $oque" } else { throw "FALHOU: $oque" } }
 $m = [regex]::Match($txt, '(?s)# >>> excecao-av\r?\n(.*?)# >>> excecao-av-fim'); if (-not $m.Success) { throw 'Não achei o bloco no Odin.ps1' }
 . ([scriptblock]::Create($m.Groups[1].Value))

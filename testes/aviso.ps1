@@ -9,5 +9,6 @@ $r = Get-UpdResumo ('- ' + ('palavra ' * 40)); Ok ($r.Length -le 135 -and $r.End
 Ok ((Get-UpdDecisao '1.2.32' '1.2.31' $false) -eq 'avisar') 'versão nova: avisa'; Ok ((Get-UpdDecisao '1.2.32' '1.2.32' $false) -eq 'nao') 'a mesma versão não avisa duas vezes'
 Ok ((Get-UpdDecisao '1.2.32' '' $true) -eq 'esperar') 'em jogo: espera'; $a = [datetime]'2026-12-23 12:00'
 Ok ((Test-UpdHora $null $a) -and (Test-UpdHora $a.AddMinutes(-61) $a) -and -not (Test-UpdHora $a.AddMinutes(-59) $a) -and (Test-UpdHora $a.AddHours(5) $a)) 'procura de hora em hora (e se o relógio do PC mudar)'
-$o = [IO.File]::ReadAllText("$raiz\Odin.ps1"); Ok ($o -match "'\^acao/atualizar\$' \{ Invoke-UpdLink 'atualizar'; return \}" -and [IO.File]::ReadAllText("$raiz\modulos\AvisoAtualizacao.ps1") -notmatch "acao/atualizar'[^\r\n]*SemPerguntar") 'o link da notificação sempre pede confirmação'
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$o = (Get-TextoOdin (Split-Path $PSScriptRoot)); Ok ($o -match "'\^acao/atualizar\$' \{ Invoke-UpdLink 'atualizar'; return \}" -and [IO.File]::ReadAllText("$raiz\modulos\AvisoAtualizacao.ps1") -notmatch "acao/atualizar'[^\r\n]*SemPerguntar") 'o link da notificação sempre pede confirmação'
 if ($falhas) { throw "$falhas falha(s) no aviso de versão" }; 'Aviso de versão: tudo certo.'

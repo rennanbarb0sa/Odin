@@ -25,7 +25,7 @@ jobs:
             foreach ($e in $er) { Write-Host "ERRO em $f linha $($e.Extent.StartLineNumber): $($e.Message)"; $erros++ }
           }
           if ($erros) { throw "$erros erro(s) de sintaxe." }
-          $txt = [IO.File]::ReadAllText((Resolve-Path 'Odin.ps1').Path)
+          . .\testes\comum\ler-odin.ps1; $txt = Get-TextoOdin (Get-Location).Path
           $m = [regex]::Match($txt, "(?s)\`$xamlText = @'\r?\n(.*?)\r?\n'@"); if (-not $m.Success) { throw 'Não achei o XAML da janela.' }
           $x = [regex]::Replace($m.Groups[1].Value, '__[A-Z0-9]+__', '#FF3366AA')
           Add-Type -AssemblyName PresentationFramework; $null = [Windows.Markup.XamlReader]::Parse($x); Write-Host 'Sintaxe e XAML ok.'

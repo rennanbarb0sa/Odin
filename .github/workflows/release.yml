@@ -50,7 +50,7 @@ jobs:
           }
           if ($erros) { throw "$erros erro(s) de sintaxe." }
           Write-Host 'Sintaxe ok.'
-          $txt = [IO.File]::ReadAllText((Resolve-Path 'Odin.ps1').Path)
+          . .\testes\comum\ler-odin.ps1; $txt = Get-TextoOdin (Get-Location).Path
           $m = [regex]::Match($txt, "(?s)\`$xamlText = @'\r?\n(.*?)\r?\n'@")
           if (-not $m.Success) { throw 'Não achei o XAML da janela.' }
           $x = [regex]::Replace($m.Groups[1].Value, '__[A-Z0-9]+__', '#FF3366AA')
@@ -192,6 +192,11 @@ jobs:
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
         run: .\testes\correcoes.ps1
+
+      - name: Conferir as partes do programa
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\partes.ps1
 
       - name: Voltar ao formato padrao
         if: steps.v.outputs.publicar == 'true'

@@ -4,7 +4,8 @@
 param([switch]$Completo)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $raiz = Split-Path $PSScriptRoot
-$txt = [IO.File]::ReadAllText((Join-Path $raiz 'Odin.ps1'))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot))
 $LogTxt = New-Object Collections.ArrayList
 function Log([string]$m) { [void]$LogTxt.Add($m); Write-Host "   log: $m" }
 function Conferir([bool]$ok, [string]$oque) { if ($ok) { Write-Host "ok  $oque" } else { throw "FALHOU: $oque" } }

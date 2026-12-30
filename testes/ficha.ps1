@@ -1,6 +1,7 @@
 ﻿# Ficha do PC e Linha do tempo
 $ErrorActionPreference = 'Stop'; $raiz = Split-Path $PSScriptRoot; $falhas = 0; function Ok($c, $t) { if ($c) { "ok  $t" | Out-Host } else { $script:falhas++; "FALHA  $t" | Out-Host } }
-$tj = [IO.File]::ReadAllText("$raiz\Odin.ps1"); foreach ($b in 'ficha', 'tl') { . ([scriptblock]::Create([regex]::Match($tj, "(?s)# >>> $b\r?\n(.*?)# >>> $b-fim").Groups[1].Value)) }
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$tj = (Get-TextoOdin (Split-Path $PSScriptRoot)); foreach ($b in 'ficha', 'tl') { . ([scriptblock]::Create([regex]::Match($tj, "(?s)# >>> $b\r?\n(.*?)# >>> $b-fim").Groups[1].Value)) }
 $h = [datetime]'2026-12-24'
 Ok (-not (Get-WinSuporte '24H2' 26100 'Microsoft Windows 11 Pro' $h).Ok) '24H2 Pro já parou'; Ok ((Get-WinSuporte '24H2' 26100 'Microsoft Windows 11 Enterprise' $h).Ok) '24H2 Enterprise ainda recebe'; Ok ((Get-WinSuporte '25H2' 26200 'Microsoft Windows 11 Pro' $h).Ok) '25H2 recebe'
 Ok ((Get-WinSuporte '22H2' 19045 'Microsoft Windows 10 Pro' $h).Ate.Year -eq 2025) 'Windows 10 22H2 não se confunde com o 11'; Ok ($null -eq (Get-WinSuporte '99H9' 30000 'Microsoft Windows 11 Pro' $h)) 'versão desconhecida: não afirma'; Ok ($null -eq (Get-WinSuporte '24H2' 26100 'Microsoft Windows Server 2025' $h)) 'Server: não afirma'

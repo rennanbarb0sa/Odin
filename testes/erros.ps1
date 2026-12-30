@@ -1,5 +1,6 @@
 ﻿# Teste do registro de erros: nada de senha no arquivo, erros esperados de fora, listas JSON lidas certo no PowerShell 5.1.
-$txt = [IO.File]::ReadAllText((Join-Path (Split-Path $PSScriptRoot) 'Odin.ps1'))
+. (Join-Path $PSScriptRoot 'comum/ler-odin.ps1')
+$txt = (Get-TextoOdin (Split-Path $PSScriptRoot))
 function Conferir([bool]$ok, [string]$oque) { if ($ok) { Write-Host "ok  $oque" } else { Write-Host "FALHOU: $oque"; exit 1 } }
 $m = [regex]::Match($txt, '(?s)# >>> erros-mudos\r?\n(.*?)# >>> erros-mudos-fim'); Conferir $m.Success 'achei o bloco no Odin.ps1'
 . ([scriptblock]::Create($m.Groups[1].Value))

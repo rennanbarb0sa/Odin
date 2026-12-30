@@ -4,13 +4,13 @@ param([string]$Setup, [string]$Repo = 'rennanbarb0sa/Odin')
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 if (-not $env:GITHUB_ACTIONS) { throw 'Este teste instala e desinstala o ROdin: só roda no GitHub.' }
 function Conferir([bool]$ok, [string]$oque) { if ($ok) { Write-Host "ok  $oque" } else { foreach ($l in 'atualizacao.log', 'diagnostico.txt', 'erros.txt') { $p = Join-Path $env:ProgramData "Odin\$l"; if (Test-Path $p) { Write-Host "--- $l"; Get-Content $p -Tail 30 } }; throw "FALHOU: $oque" } }
-$raiz = Split-Path $PSScriptRoot; $app = "$env:ProgramFiles\Odin"; $dados = "$env:ProgramData\Odin"; $txt = [IO.File]::ReadAllText("$raiz\Odin.ps1")
+$raiz = Split-Path $PSScriptRoot; $app = "$env:ProgramFiles\Odin"; $dados = "$env:ProgramData\Odin"; $txt = [IO.File]::ReadAllText("$raiz\Odin.ps1"); . (Join-Path $PSScriptRoot 'comum\ler-odin.ps1'); $todo = Get-TextoOdin $raiz; $partes = @(Get-PartesOdin $txt)
 function Versao { [regex]::Match([IO.File]::ReadAllText("$app\Odin.ps1"), "\`$OdinVersion = '([\d.]+)'").Groups[1].Value }
 function Fechar { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*Odin.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }; Get-Process ROdin -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 function Abriu([int]$antes) { for ($i = 0; $i -lt 50; $i++) { Start-Sleep 3; if ((Test-Path "$dados\log.txt") -and @(Select-String -Path "$dados\log.txt" -Pattern 'ROdin iniciado' -Encoding UTF8).Count -gt $antes) { return $true } }; $false }
 function NAbriu { if (Test-Path "$dados\log.txt") { @(Select-String -Path "$dados\log.txt" -Pattern 'ROdin iniciado' -Encoding UTF8).Count } else { 0 } }
-$ver = [regex]::Match($txt, "\`$OdinVersion = '([\d.]+)'").Groups[1].Value
-foreach ($b in 'seguranca-pastas', 'pacote-oficial') { $m = [regex]::Match($txt, "(?s)# >>> $b\r?\n(.*?)# >>> $b-fim"); if (-not $m.Success) { throw "Não achei o bloco $b" }; . ([scriptblock]::Create($m.Groups[1].Value)) }
+$ver = [regex]::Match($todo, "\`$OdinVersion = '([\d.]+)'").Groups[1].Value
+foreach ($b in 'seguranca-pastas', 'pacote-oficial') { $m = [regex]::Match($todo, "(?s)# >>> $b\r?\n(.*?)# >>> $b-fim"); if (-not $m.Success) { throw "Não achei o bloco $b" }; . ([scriptblock]::Create($m.Groups[1].Value)) }
 
 Write-Host '== Instalar'
 $p = Start-Process $Setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait; Conferir ($p.ExitCode -eq 0) 'instalador terminou sem erro'
@@ -23,7 +23,7 @@ $n = NAbriu; Start-Process "$app\ROdin.exe"; Conferir (Abriu $n) 'abriu pelo ROd
 Conferir (-not (Test-GravavelPorUsuario $dados)) 'pasta de dados travada'; Fechar
 
 Write-Host '== Atualizar'
-$us = "$dados\atualizar.ps1"; $h = [regex]::Match($txt, "(?s)\`$script:UpdScriptTxt = @'\r?\n(.*?)\r?\n'@").Groups[1].Value; [IO.File]::WriteAllText($us, $h, (New-Object Text.UTF8Encoding $true))
+$us = "$dados\atualizar.ps1"; $h = [regex]::Match($todo, "(?s)\`$script:UpdScriptTxt = @'\r?\n(.*?)\r?\n'@").Groups[1].Value; [IO.File]::WriteAllText($us, $h, (New-Object Text.UTF8Encoding $true))
 function Pacote([string]$v) { $d = "$dados\atualizar\t$v\x\Odin"; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "$app\*" $d -Recurse -Exclude 'unins*'; [IO.File]::WriteAllText("$d\Odin.ps1", $txt.Replace("`$OdinVersion = '$ver'", "`$OdinVersion = '$v'"), (New-Object Text.UTF8Encoding $true)); $d }
 function Rodar([string]$a) { Remove-Item "$dados\res.txt" -Force -EA SilentlyContinue; $pr = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$us`" $a -App `"$app`" -Bak `"$dados\versao-anterior`" -Res `"$dados\res.txt`"" -PassThru -WindowStyle Hidden; if (-not $pr.WaitForExit(120000)) { throw 'o atualizador não terminou' }; (Get-Content "$dados\res.txt" -Raw).Trim() }
 $n = NAbriu; $s = Pacote '99.0.1'; $r = Rodar "-Modo atualizar -Src `"$s`" -VerNova 99.0.1 -VerAntiga $ver"
@@ -50,8 +50,17 @@ Start-Sleep 5; Conferir ((Get-Content $ab -Raw | ConvertFrom-Json).N -eq 0) 'abr
 $d0 = Get-Process -Id $PID; Set-Content $ab ('{"N":2,"Pid":' + $PID + ',"Falha":"","Versao":"x"}'); $n = NAbriu; Start-Process "$app\ROdin.exe"; Conferir (Abriu $n) 'outra janela ainda abrindo não conta como falha'; Fechar
 Set-Content $ab '{"N":2,"Pid":999999,"Falha":"Erro de teste na abertura","Versao":"x"}' -Encoding UTF8; $n = NAbriu; Start-Process "$app\ROdin.exe"
 $w = Achar-Janela $ms; Conferir ($null -ne $w) 'com 2 falhas, aparece o modo seguro'; Foto $w 'ms'; Clicar $w 'Tentar de novo'; Conferir (Abriu $n) 'Tentar de novo abre o ROdin'; Fechar
+# uma das partes cortada ou faltando: não abre pela metade
+$pt = "$app\modulos\$($partes[-1]).ps1"; $bp = [IO.File]::ReadAllBytes($pt)
+foreach ($caso in 'cortada', 'faltando') {
+    Remove-Item $ab -Force -EA SilentlyContinue; if ($caso -eq 'cortada') { [IO.File]::WriteAllBytes($pt, [byte[]]$bp[0..([int]($bp.Length / 2))]) } else { Remove-Item $pt -Force }
+    Start-Process "$app\ROdin.exe"; $w = Achar-Janela $ms; Conferir ($null -ne $w) "parte ${caso}: o ROdin.exe abre o modo seguro"
+    Conferir ((Get-Content $ab -Raw -Encoding UTF8 | ConvertFrom-Json).Falha -like "*$($partes[-1]).ps1*") "parte ${caso}: o motivo diz qual arquivo"
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*ModoSeguro.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 2
+}
+[IO.File]::WriteAllBytes($pt, $bp); Remove-Item $ab -Force -EA SilentlyContinue
 # Odin.ps1 danificado: nem começa a rodar
-$bom = [IO.File]::ReadAllText("$app\Odin.ps1"); [IO.File]::WriteAllText("$app\Odin.ps1", $bom.Substring(0, 400000), (New-Object Text.UTF8Encoding $true)); Start-Process "$app\ROdin.exe"
+$bom = [IO.File]::ReadAllText("$app\Odin.ps1"); [IO.File]::WriteAllText("$app\Odin.ps1", $bom.Substring(0, [int]($bom.Length / 2)), (New-Object Text.UTF8Encoding $true)); Start-Process "$app\ROdin.exe"
 $w = Achar-Janela $ms; Conferir ($null -ne $w) 'arquivo danificado: o ROdin.exe abre o modo seguro'; $n = NAbriu; Clicar $w 'Voltar para a versão*'; Conferir (Abriu $n) 'Voltar para a versão anterior devolve o ROdin'; Conferir ((Versao) -eq '99.0.1') 'e é a versão certa'; Fechar
 $m = [regex]::Match([IO.File]::ReadAllText("$app\modulos\ModoSeguro.ps1"), '(?s)# >>> modo-seguro\r?\n(.*?)# >>> modo-seguro-fim'); . ([scriptblock]::Create($m.Groups[1].Value))
 Set-Content "$dados\config.json" '{"Tema":"X","AvExc":[{"Id":"1","Nome":"J","Dir":"C:\\JogoTeste","Ate":"2099-01-01"}]}' -Encoding UTF8; Set-Content "$dados\desfazer.json" '[]'
