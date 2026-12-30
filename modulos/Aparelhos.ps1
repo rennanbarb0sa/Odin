@@ -84,7 +84,7 @@ function Get-HubVisual([string]$tipo, [bool]$box = $false) {
     }
 }
 function New-HubBotao([string]$txt, [bool]$pri, [scriptblock]$acao, $dado) {
-    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '0,0,8,0'; $b.Padding = '12,5'; $b.MinHeight = 30
+    $b = New-Object Windows.Controls.Button; $b.Content = $txt; $b.Margin = '0,0,8,6'; $b.Padding = '12,5'; $b.MinHeight = 30
     if (-not $pri) { $b.Style = $win.FindResource('Ghost') }
     $b.Tag = @{ A = $acao; D = $dado }; $b.Add_Click({ param($s) & $s.Tag.A $s.Tag.D }); $b
 }
@@ -142,23 +142,22 @@ function Show-Hub {
         $st = New-Object Windows.Controls.StackPanel
         # cabeçalho: ícone, nome, tipo e etiqueta de estado
         $hd = New-Object Windows.Controls.DockPanel
-        $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 7; $tg.Padding = '8,2'; $tg.VerticalAlignment = 'Top'; $tg.Margin = '8,2,0,0'; $tgt = New-Object Windows.Controls.TextBlock; $tgt.FontSize = 11.5; $tgt.FontWeight = 'SemiBold'; $tg.Child = $tgt
+        $tg = New-Object Windows.Controls.Border; $tg.CornerRadius = 7; $tg.Padding = '8,2'; $tg.HorizontalAlignment = 'Left'; $tg.Margin = '0,5,0,0'; $tgt = New-Object Windows.Controls.TextBlock; $tgt.FontSize = 11.5; $tgt.FontWeight = 'SemiBold'; $tg.Child = $tgt
         switch ($c.Est) {
             'device' { $tgt.Text = $(if ($ehTv) { 'conectada' } else { 'conectado' }); $tg.Background = Brush '#1F2F25'; $tgt.Foreground = Brush '#86EFAC' }
             'unauthorized' { $tgt.Text = 'sem permissão'; $tg.Background = Brush '#3A2F1A'; $tgt.Foreground = Brush '#FCE100' }
             'off' { $tgt.Text = $(if ($ehTv) { 'desligada' } else { 'desconectado' }); $tg.Background = Brush '#2C2C32'; $tgt.Foreground = Brush '#B9B9C2' }
             default { $tgt.Text = "$($c.Est)"; $tg.Background = Brush '#3A2F1A'; $tgt.Foreground = Brush '#FCE100' }
         }
-        [Windows.Controls.DockPanel]::SetDock($tg, 'Right'); [void]$hd.Children.Add($tg)
         $ic = New-Object Windows.Controls.Border; $ic.Width = 46; $ic.Height = 46; $ic.CornerRadius = 14; $ic.Margin = '0,0,12,0'
         $cc = (Brush $vis.C).Color; $ic.Background = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(0x33, $cc.R, $cc.G, $cc.B))
         $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char][Convert]::ToInt32($vis.G, 16); $gl.FontFamily = $win.FindResource('Icons'); $gl.FontSize = 20; $gl.Foreground = Brush $vis.C; $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $ic.Child = $gl
         [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$hd.Children.Add($ic)
         $nm = New-Object Windows.Controls.StackPanel; $nm.VerticalAlignment = 'Center'
-        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = "$($d.Nome)"; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 15; $t1.TextTrimming = 'CharacterEllipsis'
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = "$($d.Nome)"; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 15; $t1.TextTrimming = 'CharacterEllipsis'; $t1.ToolTip = $t1.Text
         $sub = if ($c.On) { (@($vis.N, $(if ($d.And) { "Android $($d.And)" }), $d.Via) | Where-Object { $_ }) -join ' · ' } elseif ($d.Ult) { "$($vis.N) · visto em $($d.Ult)" } else { $vis.N }
-        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextTrimming = 'CharacterEllipsis'
-        [void]$nm.Children.Add($t1); [void]$nm.Children.Add($t2); [void]$hd.Children.Add($nm)
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.FontSize = 12; $t2.Foreground = Brush '#9D9D9D'; $t2.TextWrapping = 'Wrap'
+        [void]$nm.Children.Add($t1); [void]$nm.Children.Add($t2); [void]$nm.Children.Add($tg); [void]$hd.Children.Add($nm)
         [void]$st.Children.Add($hd)
         $avisos = New-Object System.Collections.ArrayList
         if ($c.On) {
@@ -166,7 +165,7 @@ function Show-Hub {
             if ($null -ne $d.Bat) { [void]$gm.Children.Add((New-HubBarra 'Bateria' "$($d.Bat)%" ($d.Bat / 100) $(if ($d.Bat -le 20) { '#FF99A4' } else { '#6CCB5F' }))) }
             elseif ($d.Mt -and $d.Ma) { $fr = $d.Ma / $d.Mt; [void]$gm.Children.Add((New-HubBarra 'Memória livre' (Fmt $d.Ma) $fr $(if ($fr -lt 0.15) { '#FF99A4' } elseif ($fr -lt 0.3) { '#F5B83D' } else { '#6CCB5F' }))) }
             if ($d.Tot) { $us = $d.Tot - $d.Liv; [void]$gm.Children.Add((New-HubBarra 'Espaço' "$(Fmt $us) de $(Fmt $d.Tot)" ($us / $d.Tot) $(if ($d.Liv / $d.Tot -lt 0.1) { '#FF99A4' } else { '#60CDFF' }))) }
-            if ($gm.Children.Count) { [void]$st.Children.Add($gm) }
+            if ($gm.Children.Count) { $gm.Columns = $gm.Children.Count; [void]$st.Children.Add($gm) }
             if ($d.Tot -and $d.Liv / $d.Tot -lt 0.1) { [void]$avisos.Add("Espaço quase cheio: só $(Fmt $d.Liv) livres") }
             if ($d.Saude -in 3, 4, 5) { [void]$avisos.Add('Bateria com problema (desgastada ou esquentando)') }
             if ($d.Mt -and $d.Ma -and $d.Tipo -eq 'tv' -and $d.Ma / $d.Mt -lt 0.15) { [void]$avisos.Add("Pouca memória livre: $(if ($ehTv) { 'a TV' } else { 'o aparelho' }) pode travar. Use `"Limpar`".") }
