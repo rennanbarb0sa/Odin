@@ -37,7 +37,7 @@ $jobHub = {
         $tot = $null; $liv = $null
         foreach ($ln in @("$(& $Sync.Adb -s $ser shell df -k /data 2>&1)" -split "`r?`n")) { $c = @("$ln".Trim() -split '\s+'); if ($c.Count -ge 4 -and (Num $c[1]) -and $null -ne (Num $c[3])) { $tot = (Num $c[1]) * 1KB; $liv = (Num $c[3]) * 1KB } }
         $mi = "$(& $Sync.Adb -s $ser shell cat /proc/meminfo 2>&1)"; $mt = if ($mi -match 'MemTotal:\s+(\d+)') { [double]$matches[1] * 1KB } else { $null }; $ma = if ($mi -match 'MemAvailable:\s+(\d+)') { [double]$matches[1] * 1KB } else { $null }
-        if ($tipo -eq 'tv' -and -not $ip -and $Arg.TvSerial -eq $ser) { $ip = $ser }
+        if ($tipo -eq 'tv' -and -not $ip -and $Arg.TvSerial -eq $ser -and $ser -match ':\d+$') { $ip = $ser }
         [void]$lst.Add(@{ Serial = $ser; Id = $sn; Nome = $(if ($nome) { $nome } else { 'Aparelho Android' }); Estado = 'device'; Ok = $true; Via = $via; Ip = $ip; Tipo = $tipo; Box = $ti.Box; And = $and; Bat = $bat; Saude = $saude; Tot = $tot; Liv = $liv; Mt = $mt; Ma = $ma })
     }
     Send 'HubDevs' @{ Devs = @($lst) }
@@ -211,7 +211,7 @@ function Open-HubCel($d, [string]$aba) {
 function Open-HubTv($d, [string]$aba) {
     Go-Page 'pTv'
     try { Set-SubAba $wpTvAbas $aba } catch {}
-    $alvo = if ($d.Ip) { "$($d.Ip)" } elseif ("$($d.Serial)" -match '^\d+\.\d+\.\d+\.\d+') { "$($d.Serial)" } else { '' }
+    $alvo = if ("$($d.Ip)" -match '[.:]') { "$($d.Ip)" } elseif ("$($d.Serial)" -match '^\d+\.\d+\.\d+\.\d+') { "$($d.Serial)" } else { '' }
     if ($alvo) { $txtTvIp.Text = ($alvo -replace ':5555$', ''); $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
     elseif ($d.Serial) {
         # pelo cabo USB (comum em TV Box) não há endereço para conectar: já usa o aparelho
