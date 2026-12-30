@@ -27,7 +27,7 @@ int main(int c, char **v) {
     if ((!strcmp(ser, "CEL1") && *pega("celcai", "")) || (!strncmp(ser, "192.168.16.20", 13) && !*pega("relcon", ""))) { fprintf(stderr, "adb: device '%s' not found\n", ser); return 1; }
     if (!strcmp(s, "get-state")) { puts("device"); return 0; }
     /* que aparelho e: "forma" escolhe tablet, dobravel, TV Box com Android de tablet (caixa) ou TV Box com Android TV (caixatv) */
-    { const char *fo = pega("forma", ""); int cx = !strcmp(fo, "caixa"), cxtv = !strcmp(fo, "caixatv");
+    if (strncmp(ser, "192.168.16.20", 13)) { const char *fo = pega("forma", ""); int cx = !strcmp(fo, "caixa"), cxtv = !strcmp(fo, "caixatv");
       if (TEM("build.characteristics")) { puts(tv || cxtv ? "tv,nosdcard" : cx || !strcmp(fo, "tabletcar") ? "tablet" : "nosdcard"); return 0; }
       if (TEM("list features")) { puts("feature:android.hardware.wifi"); if (tv || cxtv) puts("feature:android.software.leanback"); else if (!cx) puts("feature:android.hardware.touchscreen"); if (!strcmp(fo, "dobravel")) puts("feature:android.hardware.sensor.hinge_angle"); return 0; }
       if (TEM("ro.hdmi")) { puts(cx || cxtv ? "4" : tv ? "0" : ""); return 0; }
