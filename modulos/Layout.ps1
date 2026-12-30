@@ -8,7 +8,7 @@ $NavDef = @(
     @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
     @('PROGRAMAS', @(@('pProgramas', 'E719', 'Programas'), @('pDesinstalar', 'E71D', 'Desinstalador'))),
     @('MANUTENÇÃO', @(@('pBackup', 'E74E', 'Backup e formatação'), @('pReparo', 'E90F', 'Reparo e segurança'), @('pRede', 'E701', 'Rede e internet'), @('pDrivers', 'E896', 'Drivers'), @('pPerifericos', 'E765', 'Periféricos'))),
-    @('DISPOSITIVOS', @(,@('pDispositivos', 'E772', 'Dispositivos Android', @(@('pAndroid', 'E8EA', 'Celular'), @('pTv', 'E7F4', 'TV'), @('breve:carro', 'E804', 'Multimídia', 'breve'))))),
+    @('DISPOSITIVOS', @(,@('pDispositivos', 'E772', 'Dispositivos Android', @(@('pAndroid', 'E8EA', 'Celular e tablet'), @('pTv', 'E7F4', 'TV e TV Box'))))),
     @('RODIN', @(@('pPendrive', 'E88E', 'Pendrive ROdin'), @('pConfig', 'E713', 'Configurações')))
 )
 # todas as páginas, com as de dentro das pastas (para a busca, o "onde estou" e a bandeja)
@@ -145,7 +145,7 @@ $script:PaletaFuncoes = @(
     @('Hibernação (hiberfil.sys)', 'pOtimizar|sis', 'hibernar hiberfil espaco'), @('Plano de energia Desempenho Máximo', 'pOtimizar|sis', 'energia desempenho maximo'),
     @('Modo de Jogo e Game DVR', 'pOtimizar|sis', 'game dvr modo de jogo gravacao'), @('Perfis de jogos', 'pOtimizar', 'jogos perfil cod call of duty steam dota'),
     @('Agendamento de GPU (HAGS)', 'pOtimizar|sis', 'hags gpu agendamento'), @('Telemetria e anúncios', 'pOtimizar|sis', 'telemetria privacidade anuncios bing'),
-    @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao', 'boot tempo ligar'), @('Dispositivos Android: celular e TV', 'pDispositivos', 'android celular tv aparelhos dispositivos conectar adb multimidia'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
+    @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao', 'boot tempo ligar'), @('Dispositivos Android: celular, tablet, TV e TV Box', 'pDispositivos', 'android celular tablet tv box aparelhos dispositivos conectar adb'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
     @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp'), @('Ferramentas de PDF', 'pConversor|pdf', 'pdf juntar dividir comprimir ocr word'),
@@ -156,7 +156,7 @@ $script:PaletaFuncoes = @(
     @('Velocidade da internet', 'pRede', 'internet velocidade speedtest ping'), @('DNS', 'pRede', 'dns cloudflare'), @('Monitor do provedor (Anatel)', 'pRede', 'provedor anatel relatorio'),
     @('Drivers', 'pDrivers', 'driver nvidia amd intel impressora'), @('Monitor: resolução e Hz', 'pPerifericos', 'monitor hz resolucao brilho tela pixels'),
     @('Mouse, teclado e headset', 'pPerifericos', 'mouse teclado headset microfone som controle webcam polling'),
-    @('Celular Android', 'pAndroid', 'celular android adb whatsapp fotos'), @('Smart TV', 'pTv', 'tv android tv controle remoto'),
+    @('Celular Android', 'pAndroid', 'celular android adb whatsapp fotos'), @('Tablet Android', 'pAndroid', 'tablet galaxy tab android adb fotos backup'), @('Smart TV', 'pTv', 'tv android tv controle remoto'), @('TV Box', 'pTv', 'tv box tvbox chromecast fire tv mi box controle remoto'),
     @('Pendrive ROdin', 'pPendrive', 'pendrive portatil'), @('Tema, cor e aparência', 'pConfig', 'tema cor destaque aparencia claro escuro'),
     @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Loadouts: armas meta do Call of Duty', 'pOtimizar|load', 'loadout loadouts arma meta mw4 warzone vantagens equipamento classe codigo'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
 )

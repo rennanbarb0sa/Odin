@@ -26,6 +26,17 @@ int main(int c, char **v) {
     /* instalar APK: o nome do arquivo escolhe a resposta; "caiu" derruba o aparelho no meio */
     if ((!strcmp(ser, "CEL1") && *pega("celcai", "")) || (!strncmp(ser, "192.168.16.20", 13) && !*pega("relcon", ""))) { fprintf(stderr, "adb: device '%s' not found\n", ser); return 1; }
     if (!strcmp(s, "get-state")) { puts("device"); return 0; }
+    /* que aparelho e: "forma" escolhe tablet, dobravel, TV Box com Android de tablet (caixa) ou TV Box com Android TV (caixatv) */
+    { const char *fo = pega("forma", ""); int cx = !strcmp(fo, "caixa"), cxtv = !strcmp(fo, "caixatv");
+      if (TEM("build.characteristics")) { puts(tv || cxtv ? "tv,nosdcard" : cx || !strcmp(fo, "tabletcar") ? "tablet" : "nosdcard"); return 0; }
+      if (TEM("list features")) { puts("feature:android.hardware.wifi"); if (tv || cxtv) puts("feature:android.software.leanback"); else if (!cx) puts("feature:android.hardware.touchscreen"); if (!strcmp(fo, "dobravel")) puts("feature:android.hardware.sensor.hinge_angle"); return 0; }
+      if (TEM("ro.hdmi")) { puts(cx || cxtv ? "4" : tv ? "0" : ""); return 0; }
+      if (TEM("wm size")) { puts(!strcmp(fo, "tablet") ? "Physical size: 1600x2560\nPhysical density: 320" : !strcmp(fo, "dobravel") ? "Physical size: 1968x2184\nPhysical density: 420" : cx ? "Physical size: 1920x1080\nPhysical density: 240" : "Physical size: 1440x3120\nPhysical density: 560\nOverride density: 480"); return 0; }
+      if ((cx || cxtv) && !strcmp(q, "dumpsys battery")) { puts("Current Battery Service state:\n  AC powered: true\n  present: false\n  level: 100"); return 0; }
+      if (*fo && TEM("ro.product.model")) { puts(cx || cxtv ? "H96 Max" : "SM-X716B"); return 0; }
+      if (*fo && TEM("device_name")) { puts("Galaxy Tab S9"); return 0; }
+      if (TEM("dumpsys thermalservice") && cx) return 0;
+      if (TEM("/sys/class/thermal")) { puts("soc-thermal 86500\ngpu-thermal 61000\nquebrado -40"); return 0; } }
     if (TEM("versionName")) { char k[200] = "v_", *d = strstr(s, "package "); if (d) sscanf(d, "package %150s", k + 2); if (*pega(k, "")) printf("    versionName=%s\n", pega(k, "")); return 0; }
     if (TEM("monkey -p")) { puts(TEM("semtela") || (tv && !TEM("LEANBACK")) ? "** No activities found to run, monkey aborted." : "Events injected: 1"); return 0; }
     if (!strncmp(s, "install -r", 10)) {

@@ -773,7 +773,7 @@ $LogFile    = Join-Path $DataDir 'log.txt'
 # ---------------------------------------------------------------- Infra de tarefas em segundo plano
 $LogQ = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
 $ResQ = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
-$Sync = [hashtable]::Synchronized(@{ Run = $true; Stats = $null; Adb = $null; Serial = $null; Prog = [hashtable]::Synchronized(@{}); Comecou = [hashtable]::Synchronized(@{}); CelDesl = [hashtable]::Synchronized(@{}); Criadas = [hashtable]::Synchronized(@{}); TickEtapa = ''; TickIni = $null })
+$Sync = [hashtable]::Synchronized(@{ Run = $true; Stats = $null; Adb = $null; Serial = $null; Prog = [hashtable]::Synchronized(@{}); Comecou = [hashtable]::Synchronized(@{}); CelDesl = [hashtable]::Synchronized(@{}); TipoFixo = @{}; TipoVisto = [hashtable]::Synchronized(@{}); Criadas = [hashtable]::Synchronized(@{}); TickEtapa = ''; TickIni = $null })
 $script:Jobs = New-Object System.Collections.ArrayList
 $Handlers = @{}   # resultados das tarefas em segundo plano; cada parte do ROdin registra os seus
 
@@ -946,6 +946,37 @@ function Get-NomeModelo([string]$Mk, [string]$Md, [string]$Dn = '') {
     $x = "$Mk".Trim(); if (-not $x -and "$Dn".Trim() -notin '', 'null' -and $Dn -notmatch '[\r\n]|(?i)exception|error') { $x = "$Dn".Trim() }
     if ($x) { $x -replace '^(?i)(samsung )?galaxy (?=(?:[SAMF]|Z|Note|Tab)\s?\w)', '' } else { $Md }
 }
+# >>> tipo-android
+# Que aparelho é este. $I: Car (ro.build.characteristics), Feat (pm list features), Hdmi, Bat (tem bateria), Larg (menor lado da tela, em dp), Nome
+# TV Box vem de dois jeitos: com Android TV (separada da TV pelo tipo HDMI: 4 = aparelho que se liga na TV) ou com Android de tablet, sem bateria e sem tela de toque
+function Get-TipoAndroid($I) {
+    $fonte = "$($I.Hdmi)" -match '(?:^|[\s,])(?:4|playback_device)(?:[\s,]|$)'
+    $nomeBox = "$($I.Nome)" -match '(?i)tv.?box|\bm?box\b|\b(?:H96|X96|X88|X98|T95|MXQ|HK1|A95X|TX\d)'
+    $carBox = "$($I.Car)" -match '(?i)\b(?:mbox|stb|box)\b'
+    if ("$($I.Feat)" -match 'android\.hardware\.type\.watch' -or "$($I.Car)" -match 'watch') { return @{ T = 'relogio'; Box = $false } }
+    if ("$($I.Car)" -match 'tv' -or $carBox -or "$($I.Feat)" -match 'android\.software\.leanback\b|android\.hardware\.type\.television') { return @{ T = 'tv'; Box = [bool]($fonte -or $carBox -or $nomeBox) } }
+    if ("$($I.Feat)" -match 'android\.hardware\.type\.automotive' -or "$($I.Car)" -match 'automotive|car\b') { return @{ T = 'carro'; Box = $false } }
+    $semToque = "$($I.Feat)" -match 'feature:' -and "$($I.Feat)" -notmatch 'android\.hardware\.touchscreen\b'
+    if ($I.Bat -eq $false -and ($fonte -or $semToque -or $nomeBox)) { return @{ T = 'tv'; Box = $true } }
+    if ("$($I.Feat)" -match 'hinge_angle') { return @{ T = 'celular'; Box = $false } }   # dobrável: aberto tem tela de tablet
+    if ("$($I.Car)" -match 'tablet' -or [int]$I.Larg -ge 600) { return @{ T = 'tablet'; Box = $false } }
+    @{ T = 'celular'; Box = $false }
+}
+function Read-TipoAndroid([string]$S, [string]$Sn, [string]$Nome) {
+    # o tipo que a pessoa escolheu no cartão vale mais que a detecção
+    $f = if ($Sync.TipoFixo) { "$($Sync.TipoFixo[$Sn])" } else { '' }
+    if ($f) { return @{ T = $(if ($f -eq 'tvbox') { 'tv' } else { $f }); Box = ($f -eq 'tvbox') } }
+    if ($Sync.TipoVisto -and $Sync.TipoVisto[$Sn]) { return $Sync.TipoVisto[$Sn] }
+    $q = { param($c) "$(& $Sync.Adb -s $S shell $c 2>&1)".Trim() }
+    $i = @{ Nome = $Nome; Car = (& $q 'getprop ro.build.characteristics'); Feat = (& $q 'pm list features'); Hdmi = (& $q 'getprop ro.hdmi.device_type; getprop ro.hdmi.cec_device_types'); Bat = $null; Larg = 0 }
+    $b = & $q 'dumpsys battery'; if ($b -match 'present: (true|false)') { $i.Bat = $matches[1] -eq 'true' }
+    $w = & $q 'wm size; wm density'
+    if ($w -match 'Physical size: (\d+)x(\d+)') { $lado = [math]::Min([int]$matches[1], [int]$matches[2]); if ($w -match 'Physical density: (\d+)' -and [int]$matches[1]) { $i.Larg = [int]($lado * 160 / [int]$matches[1]) } }
+    $r = Get-TipoAndroid $i
+    if ($i.Feat -match 'feature:' -and $Sync.TipoVisto) { $Sync.TipoVisto[$Sn] = $r }   # não muda: lê uma vez por abertura
+    $r
+}
+# >>> tipo-android-fim
 function A {
     $sr = $Sync.Serial; if ($Ser) { $sr = $Ser }
     $a = @('-s', $sr) + $args
@@ -1518,7 +1549,7 @@ $HandlersBase = @{
     'Pkgs'        = { param($v) $PkgProf[$v.K].Data = $v.D; Filter-Pkgs $v.K; if ($v.K -eq 'Tv') { Show-TvLoja }; Log ("{0} apps no total, {1} instalados pelo usuário." -f @($v.D.All).Count, @($v.D.User).Count) }
     'RefreshPkgs' = { param($v) Load-Pkgs $v }
     'TvConn'      = { param($v) $script:TvOcupada = ''; $Sync.TvSerial = $v.Serial; Resume-Apk 'Tv' ([bool]$v.Serial) $v.Msg; if (-not $v.Serial) { Show-TvUsadas }; if ($v.Serial) { Load-Pkgs 'Tv'; Add-TvUsada $v.Serial $v.Nome }; $tTvStatus.Text = $v.Msg; $tTvStatus.Foreground = if ($v.Serial) { Brush '#3DDC84' } else { Brush '#F5B83D' }
-        $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)" } } else { $null }; try { Update-TvDevCard } catch {} }
+        $script:TvInfo = if ($v.Serial) { @{ Nome = "$($v.Nome)"; And = "$($v.And)"; Ip = "$($v.Serial)"; Box = [bool]$v.Box } } else { $null }; try { Update-TvDevCard } catch {} }
     'TvInfo'      = { param($v) $txtTvInfo.Text = $v.Text; $tTvScore.Text = $v.Score; $tTvScore.Foreground = if ($v.Score -ge 80) { Brush '#3DDC84' } elseif ($v.Score -ge 60) { Brush '#F5B83D' } else { Brush '#FF5C5C' } }
     'Update'      = { param($v)
         if (Test-Newer $v.Ver $OdinVersion) { Show-UpdNova $v } elseif ($v.Manual) { Show-UpdEmDia } }

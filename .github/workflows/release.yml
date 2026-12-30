@@ -193,6 +193,11 @@ jobs:
         shell: powershell
         run: .\testes\correcoes.ps1
 
+      - name: Conferir o tipo dos aparelhos (celular, tablet, TV, TV Box)
+        if: steps.v.outputs.publicar == 'true'
+        shell: powershell
+        run: .\testes\aparelhos.ps1
+
       - name: Conferir as partes do programa
         if: steps.v.outputs.publicar == 'true'
         shell: powershell
