@@ -86,7 +86,8 @@ function Preparar {
     Add-MpPreference -ExclusionPath 'C:\JogoTeste', 'C:\DeOutro'; Set-Content "$dados\config.json" '{"Tema":"X","AvExc":[{"Id":"1","Nome":"J","Dir":"C:\\JogoTeste","Ate":"2099-01-01"}]}' -Encoding UTF8
 }
 function Desinstalar([string]$extra) { $q = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -eq 'ROdin' })[0]; $exe = [regex]::Match("$($q.UninstallString)", '"([^"]+)"').Groups[1].Value; Start-Process $exe -ArgumentList $extra; if ($extra -like '*SILENT*') { for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep 1 } } }
-function Limpo { $ex = @((Get-MpPreference).ExclusionPath)
+function Excecoes { for ($i = 0; ; $i++) { try { return @((Get-MpPreference -ErrorAction Stop).ExclusionPath) } catch { if ($i -ge 11) { throw }; Start-Sleep 5 } } }   # o Defender da máquina de teste às vezes reinicia (0x800106ba): esperar até 1 minuto
+function Limpo { $ex = @(Excecoes)
     Conferir (-not (Test-Path "$app\Odin.ps1") -and -not (Test-Path "$app\ROdin.exe")) 'programa removido'
     Conferir (-not (Get-ScheduledTask -TaskName 'Odin - Teste' -EA SilentlyContinue) -and (Get-ScheduledTask -TaskName 'OdinDeOutro' -EA SilentlyContinue)) 'tarefas do ROdin removidas; tarefa de outro programa intacta'
     Conferir (-not (Test-Path 'HKCU:\Software\Classes\rodin') -and -not (Test-Path "$env:APPDATA\Microsoft\Windows\SendTo\ROdin.lnk") -and -not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ROdin.lnk")) 'link rodin:, Enviar para e atalho removidos'
