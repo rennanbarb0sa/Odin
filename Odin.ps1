@@ -141,14 +141,14 @@ if (-not $Monitor -and -not $Manutencao) {
     }
     Save-Abertura ($script:AbN + 1)
 }
-# ---------------------------------------------------------------- Partes do programa (arquivos em modulos): faltando ou cortada, não abre pela metade; o ROdin.exe mostra o modo seguro
+# ---------------------------------------------------------------- Partes do programa (arquivos em modulos): faltando ou cortada (o próprio Odin.ps1 também), não abre pela metade; o ROdin.exe mostra o modo seguro
 $script:Partes = @(
     'Janela', 'Painel', 'CopiarUnidade', 'MeuPC', 'Limpeza', 'Otimizar', 'JogosPerfis', 'Inicializacao', 'Programas', 'RedeDrivers', 'Celular',
     'JanelasTema', 'AppsCelularTv', 'Sessoes', 'ModoPartida', 'Arquivos', 'Backup', 'Atalho', 'ContaLuz', 'LinhaTempo', 'Aparelhos', 'Avisos', 'Layout',
     'Monitor', 'Kits', 'Velocidade', 'Tarefas', 'ControleTv', 'Configuracoes', 'Atualizacao', 'Discos', 'Pendrive')
-foreach ($pt in $script:Partes) {
-    $ptOk = $false; try { $ptOk = [IO.File]::ReadAllText((Join-Path $OdinDir "modulos\$pt.ps1")).TrimEnd().EndsWith("# fim: $pt", [StringComparison]::Ordinal) } catch {}
-    if (-not $ptOk) { if (-not $Monitor -and -not $Manutencao) { Save-Abertura ($script:AbN + 1) "O arquivo modulos\$pt.ps1 está faltando ou danificado." }; exit 1 }
+foreach ($pt in @('Odin.ps1') + @($script:Partes | ForEach-Object { "modulos\$_.ps1" })) {
+    $ptOk = $false; try { $ptOk = [IO.File]::ReadAllText((Join-Path $OdinDir $pt)).TrimEnd().EndsWith("# fim: $(($pt -split '[\\.]')[-2])", [StringComparison]::Ordinal) } catch {}
+    if (-not $ptOk) { if (-not $Monitor -and -not $Manutencao) { Save-Abertura ($script:AbN + 1) "O arquivo $pt está faltando ou danificado." }; exit 1 }
 }
 # ---------------------------------------------------------------- C# compilado guardado (o compilador do Windows leva ~1 s por trecho; assim só compila quando o código muda)
 $script:CsCacheDir = if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME\cs" } else { Join-Path $env:ProgramData 'Odin\cs' }
@@ -1770,3 +1770,4 @@ try {
     Add-MarcoAbertura $(if ($Bandeja) { 'Pronto (na bandeja)' } else { 'Mostrar a janela' }); Save-TemposAbertura $DataDir
     [void]$app.Run()
 } catch { Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }
+# fim: Odin

@@ -51,14 +51,15 @@ $d0 = Get-Process -Id $PID; Set-Content $ab ('{"N":2,"Pid":' + $PID + ',"Falha":
 Set-Content $ab '{"N":2,"Pid":999999,"Falha":"Erro de teste na abertura","Versao":"x"}' -Encoding UTF8; $n = NAbriu; Start-Process "$app\ROdin.exe"
 $w = Achar-Janela $ms; Conferir ($null -ne $w) 'com 2 falhas, aparece o modo seguro'; Foto $w 'ms'; Clicar $w 'Tentar de novo'; Conferir (Abriu $n) 'Tentar de novo abre o ROdin'; Fechar
 # uma das partes cortada ou faltando: não abre pela metade
-$pt = "$app\modulos\$($partes[-1]).ps1"; $bp = [IO.File]::ReadAllBytes($pt)
-foreach ($caso in 'cortada', 'faltando') {
-    Remove-Item $ab -Force -EA SilentlyContinue; if ($caso -eq 'cortada') { [IO.File]::WriteAllBytes($pt, [byte[]]$bp[0..([int]($bp.Length / 2))]) } else { Remove-Item $pt -Force }
+$pt = "$app\modulos\$($partes[-1]).ps1"; $bp = [IO.File]::ReadAllBytes($pt); $po = "$app\Odin.ps1"; $bo = [IO.File]::ReadAllBytes($po); $limpo = [IO.File]::ReadAllText($po); $limpo = $limpo.Substring(0, $limpo.IndexOf('function Start-Task('))
+foreach ($caso in 'cortada', 'faltando', 'Odin.ps1 cortado entre dois comandos') {
+    $culpado = "$($partes[-1]).ps1"; if ($caso -like 'Odin*') { [IO.File]::WriteAllBytes($pt, $bp); [IO.File]::WriteAllText($po, $limpo, (New-Object Text.UTF8Encoding $true)); $culpado = 'Odin.ps1' }
+    Remove-Item $ab -Force -EA SilentlyContinue; if ($caso -eq 'cortada') { [IO.File]::WriteAllBytes($pt, [byte[]]$bp[0..([int]($bp.Length / 2))]) } elseif ($caso -eq 'faltando') { Remove-Item $pt -Force }
     Start-Process "$app\ROdin.exe"; $w = Achar-Janela $ms; Conferir ($null -ne $w) "parte ${caso}: o ROdin.exe abre o modo seguro"
-    Conferir ((Get-Content $ab -Raw -Encoding UTF8 | ConvertFrom-Json).Falha -like "*$($partes[-1]).ps1*") "parte ${caso}: o motivo diz qual arquivo"
+    Conferir ((Get-Content $ab -Raw -Encoding UTF8 | ConvertFrom-Json).Falha -like "*$culpado*") "parte ${caso}: o motivo diz qual arquivo"
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*ModoSeguro.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 2
 }
-[IO.File]::WriteAllBytes($pt, $bp); Remove-Item $ab -Force -EA SilentlyContinue
+[IO.File]::WriteAllBytes($pt, $bp); [IO.File]::WriteAllBytes($po, $bo); Remove-Item $ab -Force -EA SilentlyContinue
 # Odin.ps1 danificado: nem começa a rodar
 $bom = [IO.File]::ReadAllText("$app\Odin.ps1"); [IO.File]::WriteAllText("$app\Odin.ps1", $bom.Substring(0, [int]($bom.Length / 2)), (New-Object Text.UTF8Encoding $true)); Start-Process "$app\ROdin.exe"
 $w = Achar-Janela $ms; Conferir ($null -ne $w) 'arquivo danificado: o ROdin.exe abre o modo seguro'; $n = NAbriu; Clicar $w 'Voltar para a versão*'; Conferir (Abriu $n) 'Voltar para a versão anterior devolve o ROdin'; Conferir ((Versao) -eq '99.0.1') 'e é a versão certa'; Fechar

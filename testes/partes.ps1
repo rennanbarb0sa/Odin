@@ -12,12 +12,13 @@ $cam = @($partes | Where-Object { [IO.File]::ReadAllText((Join-Path $mod "$_.ps1
 $rep = @(foreach ($p in $partes) { $e = $null; $a = [Management.Automation.Language.Parser]::ParseFile((Join-Path $mod "$p.ps1"), [ref]$null, [ref]$e); if ($e.Count) { "$p não lê" } }); Ok (-not $rep.Count) "todas as partes têm o código inteiro $rep"
 $e = $null; $a = [Management.Automation.Language.Parser]::ParseInput((Get-TextoOdin $raiz), [ref]$null, [ref]$e); Ok (-not $e.Count) 'o programa montado com as partes lê sem erro'
 # a conferência da abertura, com uma parte cortada
-$m = [regex]::Match($txt, '(?s)(foreach \(\$pt in \$script:Partes\) \{.*?\r\n\})'); Ok $m.Success 'achei a conferência da abertura'
+$m = [regex]::Match($txt, '(?s)(foreach \(\$pt in @\(''Odin\.ps1''\).*?\r\n\})'); Ok $m.Success 'achei a conferência da abertura'
 $OdinDir = Join-Path ([IO.Path]::GetTempPath()) "partes-$PID"; New-Item -ItemType Directory -Force (Join-Path $OdinDir 'modulos') | Out-Null; $Monitor = $false; $Manutencao = $false; $script:AbN = 0
-$cod = [scriptblock]::Create($m.Groups[1].Value.Replace('exit 1', '$script:Parou = $pt; break').Replace('modulos\$pt.ps1")).Trim', 'modulos/$pt.ps1")).Trim')); function Save-Abertura($n, $f) { $script:Motivo = $f }
-$script:Partes = @('Um', 'Dois'); foreach ($p in $script:Partes) { [IO.File]::WriteAllText((Join-Path $OdinDir "modulos/$p.ps1"), "'x'`r`n# fim: $p`r`n") }
+$cod = [scriptblock]::Create($m.Groups[1].Value.Replace('exit 1', '$script:Parou = $pt; break').Replace('(Join-Path $OdinDir $pt)', '(Join-Path $OdinDir $pt.Replace("\", "/"))')); function Save-Abertura($n, $f) { $script:Motivo = $f }
+$script:Partes = @('Um', 'Dois'); foreach ($p in $script:Partes) { [IO.File]::WriteAllText((Join-Path $OdinDir "modulos/$p.ps1"), "'x'`r`n# fim: $p`r`n") }; [IO.File]::WriteAllText((Join-Path $OdinDir 'Odin.ps1'), "'x'`r`n# fim: Odin`r`n")
 $script:Parou = ''; . $cod; Ok (-not $script:Parou) 'partes inteiras: abre'
-[IO.File]::WriteAllText((Join-Path $OdinDir 'modulos/Dois.ps1'), "'x'`r`n# fi"); . $cod; Ok ($script:Parou -eq 'Dois' -and $script:Motivo -like '*Dois.ps1*') 'parte cortada: para e diz qual'
-Remove-Item (Join-Path $OdinDir 'modulos/Um.ps1'); . $cod; Ok ($script:Parou -eq 'Um') 'parte faltando: para e diz qual'
+[IO.File]::WriteAllText((Join-Path $OdinDir 'modulos/Dois.ps1'), "'x'`r`n# fi"); . $cod; Ok ($script:Parou -eq 'modulos\Dois.ps1' -and $script:Motivo -like '*Dois.ps1*') 'parte cortada: para e diz qual'
+Remove-Item (Join-Path $OdinDir 'modulos/Um.ps1'); . $cod; Ok ($script:Parou -eq 'modulos\Um.ps1') 'parte faltando: para e diz qual'
+[IO.File]::WriteAllText((Join-Path $OdinDir 'Odin.ps1'), "'x'`r`n# >>"); . $cod; Ok ($script:Parou -eq 'Odin.ps1') 'Odin.ps1 cortado num ponto que ainda lê: para também'
 Remove-Item $OdinDir -Recurse -Force
 if ($falhas) { "$falhas falha(s)" | Out-Host; exit 1 }; 'Partes: tudo certo.' | Out-Host
