@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2.57 (31/12/2026)
+
+- Gravar tela: voltou a gravar. O FFmpeg novo recusava um ajuste antigo e fechava na hora: o contador sumia e nada era salvo
+- Gravar tela: o botão vermelho vira o botão de parar enquanto grava, e a página mostra o tempo
+- Gravar tela: se a gravação parar sozinha, aparece um aviso com o motivo, e o que já foi gravado é salvo
+- Gravar tela: a opção Uma janela não grava mais tela preta em programas como Configurações, navegadores e Terminal
+- Gravar tela: avisa na Atividade quando outro programa já usa um dos atalhos
+
 ## 1.2.56 (30/12/2026)
 
 - Tablet: o ROdin reconhece o tablet e mostra as mesmas funções do celular, como backup, arquivos, apps e espelhar a tela

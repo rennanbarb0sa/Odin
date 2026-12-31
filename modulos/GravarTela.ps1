@@ -622,7 +622,7 @@ function Build-GrArgs([string]$out, [bool]$soVideo) {
     if ($null -ne $mic -and $null -ne $sis) { [void]$a.AddRange(@('-map', '[a]')) } elseif ($null -ne $mic) { [void]$a.AddRange(@('-map', "$($mic):a")) } elseif ($null -ne $sis) { [void]$a.AddRange(@('-map', "$($sis):a")) }
     [void]$a.AddRange((Get-GrEncArgs $(if ($soVideo) { '18' } else { '23' })))
     if ($null -ne $mic -or $null -ne $sis) { [void]$a.AddRange(@('-c:a', 'aac', '-b:a', '160k')) }
-    [void]$a.Add($out)
+    [void]$a.AddRange(@('-flush_packets', '1', '-cluster_time_limit', '1000', $out))   # escreve no disco a cada segundo: se cair no meio, o que já gravou fica
     , @($a)
 }
 function Start-GrProc([string[]]$argv) {
