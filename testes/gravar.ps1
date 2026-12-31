@@ -16,7 +16,7 @@ $AccentHex = '#60CDFF'; $AccentSel = '#2660CDFF'; $Handlers = @{}; $Sync = @{}; 
 function Send($k, $v) { & $Handlers[$k] $v }
 function Start-Task($n, $c, $Arg) { $ErrorActionPreference = 'Continue'; . ([scriptblock]::Create($c.ToString())) }
 . ([scriptblock]::Create([regex]::Match($txt, '(?s)function Set-NomesXaml.*?\r?\n\}').Value))
-$script:CvRunner = [regex]::Match($txt, "(?s)\`$script:CvRunner = @'\r?\n(.*?)\r?\n'@").Groups[1].Value; $script:CvT = @{ ffmpeg = $ff; ffprobe = (Join-Path (Split-Path $ff) 'ffprobe.exe'); magick = $ff }
+$script:CvRunner = [regex]::Match([IO.File]::ReadAllText((Join-Path $raiz 'modulos\Conversor.ps1')), "(?s)\`$script:CvRunner = @'\r?\n(.*?)\r?\n'@").Groups[1].Value; $script:CvT = @{ ffmpeg = $ff; ffprobe = (Join-Path (Split-Path $ff) 'ffprobe.exe'); magick = $ff }
 . (Join-Path $raiz 'modulos\GravarTela.ps1')
 
 $win = New-Object Windows.Window; $win.Title = 'Teste do ROdin'; $win.Width = 900; $win.Height = 600; $win.Background = Brush '#D03030'
@@ -51,8 +51,8 @@ Clicar; Esperar 3; Ok ($null -ne $script:GrRec) 'grava a janela'; Clicar; Ok (@(
 
 '== Janela que sumiu e FFmpeg que cai no meio'
 $jan.Title = 'Outro nome'; $script:Avisos = @(); Clicar; Esperar 5 { -not $script:GrRec }
-Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'não começou.*mudou de nome') 'janela que mudou de nome: avisa na tela'; Ok (@(Videos).Count -eq 3) 'e não finge que salvou'
-$jan.Close(); $script:GrCfg.Modo = 'tela'; $script:GrMons = @(Get-GrMonitores); $script:Avisos = @(); Clicar; Esperar 4; $script:GrRec.Proc.P.Kill(); Esperar 5 { -not $script:GrRec }
+Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'Nada foi gravado.*mudou de nome') 'janela que mudou de nome: avisa na tela'; Ok (@(Videos).Count -eq 3) 'e não finge que salvou'
+$jan.Close(); $script:GrCfg.Modo = 'tela'; $script:GrMons = @(Get-GrMonitores); $script:Avisos = @(); Clicar; Esperar 9; $script:GrRec.Proc.P.Kill(); Esperar 5 { -not $script:GrRec }
 Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'antes da hora') 'FFmpeg fechado no meio: avisa'; Ok (@(Videos).Count -eq 4) 'e salva o que deu'
 $script:CvT.ffmpeg = 'C:\nao-existe\ffmpeg.exe'; $script:Avisos = @(); Clicar; Esperar 5 { -not $script:GrRec }; Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1) 'FFmpeg que não abre: avisa'
 

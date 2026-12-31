@@ -626,7 +626,7 @@ function Start-GrProc([string[]]$argv) {
 function Start-GrSegmento {
     $r = $script:GrRec; $r.N++
     $seg = Join-Path $r.Tmp ("parte{0:D3}.mkv" -f $r.N); [void]$r.Segs.Add($seg)
-    $r.Proc = $null; try { $r.Proc = Start-GrProc (Build-GrArgs $seg $r.SoVideo) } catch { $r.Falha = $_.Exception.Message }
+    $r.Proc = $null; try { $r.Proc = Start-GrProc (Build-GrArgs $seg $r.SoVideo) } catch { $r.Falha = $_.Exception.GetBaseException().Message }
     $r.Inicio = Get-Date; $r.Pausado = $false
 }
 function Start-GrGravacao([string]$destino) {
@@ -689,7 +689,7 @@ function Stop-GrGravacao([bool]$descartar, [switch]$Sozinha) {
         $motivo = Get-GrMotivo $erro
         $tem = @($r.Segs | Where-Object { (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).Length -gt 1000 }).Count
         Log ('A gravação parou sozinha. ' + ($motivo -replace '\s+', ' '))
-        if (-not $tem) { Remove-Item -LiteralPath $r.Tmp -Recurse -Force -EA SilentlyContinue; Show-Aviso $motivo 'A gravação não começou'; return }
+        if (-not $tem) { Remove-Item -LiteralPath $r.Tmp -Recurse -Force -EA SilentlyContinue; Show-Aviso $motivo 'Nada foi gravado'; return }
     }
     if ($r.Destino -eq 'video') {
         $base = 'Gravação {0:yyyy-MM-dd HH-mm-ss}' -f (Get-Date)
