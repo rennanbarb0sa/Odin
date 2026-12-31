@@ -17,6 +17,16 @@ namespace GrNative { public static class W {
 [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int t);
 // janela que o Windows deixou escondida (app da Loja suspenso): tem título, mas não aparece na tela
 public static bool Escondida(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
+[StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+[DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmRect(IntPtr h, int a, out RECT v, int t);
+[DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+[DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+public static bool Existe(IntPtr h) { return IsWindow(h) && !Escondida(h); }
+public static bool Restaurar(IntPtr h) { if (!IsIconic(h)) return false; ShowWindow(h, 9); return true; }
+// onde a janela está na tela, sem a sombra: esquerda, topo, direita, base
+public static int[] Lugar(IntPtr h) { RECT r; return DwmRect(h, 9, out r, 16) == 0 ? new int[] { r.L, r.T, r.R, r.B } : null; }
 } }
 '@
 } catch {}
@@ -542,9 +552,10 @@ function Update-GrAlvo {
         if ($script:GrMons.Count -le 1) { $cbGrAlvo.Visibility = 'Collapsed' }
     } elseif ($m -eq 'janela') {
         $btnGrAtualizarJanelas.Visibility = 'Visible'
-        $script:GrJanelas = @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.Id -ne $PID -and -not [GrNative.W]::Escondida($_.MainWindowHandle) } | Sort-Object MainWindowTitle | Select-Object -ExpandProperty MainWindowTitle -Unique)
-        foreach ($t in $script:GrJanelas) { [void]$cbGrAlvo.Items.Add($t) }; if ($cbGrAlvo.Items.Count) { $cbGrAlvo.SelectedIndex = 0 }
-        $tGrAlvo.Text = 'a janela não pode ficar minimizada'
+        $script:GrJanelas = @{}
+        foreach ($p in @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.Id -ne $PID -and [GrNative.W]::Existe($_.MainWindowHandle) })) { if (-not $script:GrJanelas.ContainsKey($p.MainWindowTitle)) { $script:GrJanelas[$p.MainWindowTitle] = $p.MainWindowHandle } }
+        foreach ($t in @($script:GrJanelas.Keys | Sort-Object)) { [void]$cbGrAlvo.Items.Add($t) }; if ($cbGrAlvo.Items.Count) { $cbGrAlvo.SelectedIndex = 0 }
+        $tGrAlvo.Text = 'deixe a janela na frente e no mesmo lugar enquanto grava'
     } else {
         $cbGrAlvo.Visibility = 'Collapsed'
         $tGrAlvo.Text = 'ao gravar, você arrasta para marcar a área (Esc cancela)'
@@ -592,8 +603,7 @@ function Build-GrArgs([string]$out, [bool]$soVideo) {
     $fila = @(if ($script:GrFila) { '-thread_queue_size'; '1024' })
     $a = New-Object System.Collections.ArrayList
     [void]$a.AddRange(@(@('-hide_banner', '-loglevel', 'error', '-y') + $fila + @('-f', 'gdigrab', '-framerate', $fps, '-draw_mouse', $(if ($script:GrCfg.Mouse) { '1' } else { '0' }))))
-    if ($c.Tipo -eq 'janela') { [void]$a.AddRange(@('-i', "title=$($c.Titulo)")) }
-    elseif ($c.Tipo -eq 'regiao') { [void]$a.AddRange(@('-offset_x', "$($c.X)", '-offset_y', "$($c.Y)", '-video_size', "$($c.W)x$($c.H)", '-i', 'desktop')) }
+    if ($c.Tipo -eq 'regiao') { [void]$a.AddRange(@('-offset_x', "$($c.X)", '-offset_y', "$($c.Y)", '-video_size', "$($c.W)x$($c.H)", '-i', 'desktop')) }
     else { [void]$a.AddRange(@('-i', 'desktop')) }
     $n = 1; $mic = $null; $sis = $null; $cam = $null
     if (-not $soVideo) {
@@ -629,6 +639,16 @@ function Start-GrSegmento {
     $r.Proc = $null; try { $r.Proc = Start-GrProc (Build-GrArgs $seg $r.SoVideo) } catch { $r.Falha = $_.Exception.GetBaseException().Message }
     $r.Inicio = Get-Date; $r.Pausado = $false
 }
+# Grava o pedaço da tela onde a janela está. Pelo nome da janela, o FFmpeg só recebe preto dos programas que desenham pela placa de vídeo (Configurações, navegadores, Terminal...)
+function Get-GrCapJanela($h) {
+    if (-not $h -or -not [GrNative.W]::Existe($h)) { return $null }
+    if ([GrNative.W]::Restaurar($h)) { Start-Sleep -Milliseconds 400 }   # estava minimizada: espera abrir
+    $l = [GrNative.W]::Lugar($h); if (-not $l) { return $null }
+    $v = [Windows.Forms.SystemInformation]::VirtualScreen
+    $x = [math]::Max($l[0], $v.Left); $y = [math]::Max($l[1], $v.Top); $w = [math]::Min($l[2], $v.Right) - $x; $a = [math]::Min($l[3], $v.Bottom) - $y
+    if ($w -lt 16 -or $a -lt 16) { return $null }
+    @{ Tipo = 'regiao'; X = $x; Y = $y; W = [int][math]::Floor($w / 2) * 2; H = [int][math]::Floor($a / 2) * 2; Janela = $h }
+}
 function Start-GrGravacao([string]$destino) {
     if ($script:GrRec) { return }
     if (-not (Need-CvMotor @('ffmpeg'))) { return }
@@ -636,7 +656,8 @@ function Start-GrGravacao([string]$destino) {
     $modo = if ($soVideo) { 'area' } else { $script:GrCfg.Modo }
     $cap = $null
     if ($modo -eq 'area') { $cap = Select-GrArea; if (-not $cap) { return }; $cap.Tipo = 'regiao' }
-    elseif ($modo -eq 'janela') { if (-not $cbGrAlvo.SelectedItem) { Log 'Escolha uma janela para gravar.'; return }; $cap = @{ Tipo = 'janela'; Titulo = [string]$cbGrAlvo.SelectedItem } }
+    elseif ($modo -eq 'janela') { if (-not $cbGrAlvo.SelectedItem) { Log 'Escolha uma janela para gravar.'; return }; $cap = Get-GrCapJanela $script:GrJanelas[[string]$cbGrAlvo.SelectedItem]
+        if (-not $cap) { Update-GrAlvo; Show-Aviso 'A janela escolhida não está mais aberta. A lista foi atualizada: escolha de novo e grave.' 'Nada foi gravado'; return } }
     else { $m = $script:GrMons[[math]::Max(0, $cbGrAlvo.SelectedIndex)]; if (-not $m -or $m.Todas -or $script:GrMons.Count -eq 1) { $cap = @{ Tipo = 'tudo' } } else { $cap = @{ Tipo = 'regiao'; X = $m.X; Y = $m.Y; W = [int]($m.W / 2) * 2; H = [int]($m.H / 2) * 2 } } }
     $tmp = Join-Path (Get-GrTmp) ('rec-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $script:GrRec = @{ Destino = $destino; SoVideo = $soVideo; Cap = $cap; Tmp = $tmp; Segs = (New-Object System.Collections.ArrayList); N = 0; Acum = [TimeSpan]::Zero; Pausado = $false
@@ -647,6 +668,7 @@ function Start-GrGravacao([string]$destino) {
     $script:GrRec.Rapido = [bool]$script:GrRapidoGravando; $script:GrRapidoGravando = $false
     Show-GrBarra
     if (-not $script:GrRec.Rapido) { $script:GrWin.WindowState = 'Minimized' }
+    if ($cap.Janela) { [void][GrNative.W]::SetForegroundWindow($cap.Janela) }
     $script:GrRec.Conta = $conta
     if (-not $soVideo) { try { Start-GrCliques } catch {} }
     if ($conta -le 0) { Start-GrSegmento }
@@ -665,7 +687,6 @@ function Stop-GrProc($pr) {
 }
 # O FFmpeg fechou sem ninguém pedir: explica em português o que houve
 function Get-GrMotivo([string]$erro) {
-    if ($erro -match "Can't find window") { return 'A janela escolhida não está mais aberta ou mudou de nome. Atualize a lista de janelas, escolha de novo e grave.' }
     if ($erro -match 'No space left') { return 'O disco ficou sem espaço.' }
     if ($erro -match '(?i)dshow|audio=|video=|Could not (find|run|enumerate)') { return 'O Windows não liberou o microfone, o som do PC ou a webcam. Desligue na página Gravar tela o que não for usar, ou feche o programa que está usando, e grave de novo.' }
     $l = @($erro -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -First 1

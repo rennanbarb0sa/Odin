@@ -44,15 +44,18 @@ $v = @(Videos); Ok ($v.Count -eq 1 -and (Duracao $v[0].FullName) -gt 2) 'o víde
 Clicar; Esperar 3; Set-GrPausa; Ok $script:GrRec.Pausado 'pausou'; Esperar 1.5; Ok ($null -ne $script:GrRec) 'pausada, continua aberta'; Set-GrPausa; Esperar 3; Stop-GrGravacao $false
 Ok (@(Videos).Count -eq 2 -and (Duracao (Videos | Sort-Object LastWriteTime | Select-Object -Last 1).FullName) -gt 3) 'juntou as duas partes'
 
-'== Uma janela com acento no nome'
-$jan = New-Object Windows.Window; $jan.Title = 'Configurações de teste'; $jan.Width = 640; $jan.Height = 400; $jan.Background = Brush '#30A030'; $jan.Show(); Esperar 1
-$script:GrCfg.Modo = 'janela'; $cbGrAlvo.Items.Clear(); [void]$cbGrAlvo.Items.Add($jan.Title); $cbGrAlvo.SelectedIndex = 0
-Clicar; Esperar 3; Ok ($null -ne $script:GrRec) 'grava a janela'; Clicar; Ok (@(Videos).Count -eq 3) 'e salva'
+'== Uma janela (Configurações do Windows, que pelo nome sai toda preta)'
+function Luz($a) { $o = & $ff -hide_banner -loglevel error -ss 1 -i $a -vf 'signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-' -frames:v 1 -f null -; [double](@($o | Where-Object { $_ -match 'YMAX=' })[0] -replace '.*=', '') }
+Start-Process ms-settings:about; $h = $null; Esperar 20 { [bool](Get-Process ApplicationFrameHost -EA SilentlyContinue | Where-Object MainWindowTitle) }; Esperar 3
+$tit = [string]@(Get-Process ApplicationFrameHost | Where-Object MainWindowTitle)[0].MainWindowTitle
+$script:GrCfg.Modo = 'janela'; Update-GrAlvo; Ok ($cbGrAlvo.Items.Contains($tit)) "a lista tem a janela $tit"; $cbGrAlvo.SelectedItem = $tit
+Clicar; Esperar 4; $c = $script:GrRec.Cap; Ok ($c.W -gt 200 -and $c.H -gt 200) "grava a janela ($($c.W)x$($c.H))"; Clicar
+$u = (Videos | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; Ok (@(Videos).Count -eq 3 -and (Luz $u) -gt 60) "e o vídeo não sai preto ($(Luz $u))"
 
 '== Janela que sumiu e FFmpeg que cai no meio'
-$jan.Title = 'Outro nome'; $script:Avisos = @(); Clicar; Esperar 5 { -not $script:GrRec }
-Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'Nada foi gravado.*mudou de nome') 'janela que mudou de nome: avisa na tela'; Ok (@(Videos).Count -eq 3) 'e não finge que salvou'
-$jan.Close(); $script:GrCfg.Modo = 'tela'; $script:GrMons = @(Get-GrMonitores); $script:Avisos = @(); Clicar; Esperar 9; $script:GrRec.Proc.P.Kill(); Esperar 5 { -not $script:GrRec }
+Get-Process SystemSettings -EA SilentlyContinue | Stop-Process -Force; Esperar 3; $script:Avisos = @(); Clicar
+Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'não está mais aberta') 'janela fechada: avisa e não começa'; Ok (@(Videos).Count -eq 3) 'e não finge que salvou'
+$script:GrCfg.Modo = 'tela'; $script:GrMons = @(Get-GrMonitores); $script:Avisos = @(); Clicar; Esperar 9; $script:GrRec.Proc.P.Kill(); Esperar 5 { -not $script:GrRec }
 Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1 -and $script:Avisos[0] -match 'antes da hora') 'FFmpeg fechado no meio: avisa'; Ok (@(Videos).Count -eq 4) 'e salva o que deu'
 $script:CvT.ffmpeg = 'C:\nao-existe\ffmpeg.exe'; $script:Avisos = @(); Clicar; Esperar 5 { -not $script:GrRec }; Ok (-not $script:GrRec -and $script:Avisos.Count -eq 1) 'FFmpeg que não abre: avisa'
 
