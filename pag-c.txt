@@ -1,0 +1,7 @@
+android-con;pAndroid;5;Set-SubAba $wpMobAbas 'Conexão e APK'
+android-diag;pAndroid;2;Set-SubAba $wpMobAbas 'Diagnóstico e limpeza'
+android-bkp;pAndroid;2;Set-SubAba $wpMobAbas 'Backup'
+tv-controle;pTv;3;Set-SubAba $wpTvAbas 'Controle'
+tv-con;pTv;2;Set-SubAba $wpTvAbas 'Conexão e APK'
+config;pConfig;3
+config-sobre;pConfig|sobre;2

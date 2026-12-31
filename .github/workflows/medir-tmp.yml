@@ -1,0 +1,83 @@
+name: Medir temporario
+on: { push: { branches: ['claude/rolagem-tmp'] } }
+permissions: { contents: read }
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 9
+    strategy: { fail-fast: false, matrix: { cena: ['1020x660', '1300x860c'], grupo: [a, b, c] } }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\medir.ps1 ${{ matrix.cena }} ${{ matrix.grupo }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'm-${{ matrix.cena }}-${{ matrix.grupo }}', path: 'C:\fotos' }
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { quais: ['abas,boot,inicio,motores', 'analise,configjogo,jogos,nvidia', 'aparelhos,correcoes,limpeza,partes', 'apk,erros,loadouts,relogio', 'aviso,excecao,mapas,torrent', 'backup,ficha,montar'] } }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"; Set-Culture pt-BR; New-Item -ItemType Directory -Force C:\fotos | Out-Null; $a = 'C:\fotos\testes-' + ($env:QUAIS -split ',')[0] + '.txt'
+          foreach ($t in $env:QUAIS -split ',') { "== $t"; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File testes\$t.ps1 *> C:\saida.txt; $c = $LASTEXITCODE; Get-Content C:\saida.txt; "$t = $c" | Add-Content $a; if ($c) { Get-Content C:\saida.txt | Select-Object -Last 40 | Add-Content $a } }
+        env: { QUAIS: '${{ matrix.quais }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'm-testes-${{ strategy.job-index }}', path: 'C:\fotos' }
+  sintaxe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir o código e a janela (PowerShell 5.1 + WPF)
+        shell: powershell
+        run: |
+          $erros = 0
+          foreach ($f in @('Odin.ps1') + @(Get-ChildItem modulos, testes -Filter *.ps1 | ForEach-Object { $_.FullName })) {
+            $tk = $null; $er = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tk, [ref]$er)
+            foreach ($e in $er) { Write-Host "ERRO em $f linha $($e.Extent.StartLineNumber): $($e.Message)"; $erros++ }
+          }
+          if ($erros) { throw "$erros erro(s) de sintaxe." }
+          . .\testes\comum\ler-odin.ps1; $txt = Get-TextoOdin (Get-Location).Path
+          $m = [regex]::Match($txt, "(?s)\`$xamlText = @'\r?\n(.*?)\r?\n'@"); if (-not $m.Success) { throw 'Não achei o XAML da janela.' }
+          $x = [regex]::Replace($m.Groups[1].Value, '__[A-Z0-9]+__', '#FF3366AA')
+          Add-Type -AssemblyName PresentationFramework; $null = [Windows.Markup.XamlReader]::Parse($x); Write-Host 'Sintaxe e XAML ok.'
+
+
+  instalar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar o ROdin.exe e o instalador
+        id: v
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path Odin.ps1 -Pattern "^\`$OdinVersion = '([0-9.]+)'" | Select-Object -First 1).Matches[0].Groups[1].Value
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /out:ROdin.exe /win32icon:odin.ico /win32manifest:launcher\ROdin.manifest /r:System.Windows.Forms.dll launcher\ROdin.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o ROdin.exe' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          & $iscc /Qp "/DMyAppVersion=$ver" instalador\rodin-setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
+
+      - name: Instalar, atualizar, voltar de versao e desinstalar
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\testes\instalar.ps1 -Setup (Get-ChildItem instalador\Output\ROdin-Setup-*.exe | Select-Object -First 1).FullName
+  guardar:
+    needs: [medir, testes]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fotos, merge-multiple: true }
+      - run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add fotos; git commit -m "Medidas"; git push origin HEAD:claude/rolagem-tmp

@@ -1,0 +1,5 @@
+painel;pPainel;6
+linha;pLinha;7
+limpeza-cheia;pLimpeza;7
+partida;pPartida;3
+gravar;pGravar;3

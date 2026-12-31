@@ -1,0 +1,4 @@
+inic-progs;pInicializacao;8
+desinst;pDesinstalar;6
+programas;pProgramas;4
+rede;pRede;3
