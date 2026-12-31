@@ -1,20 +1,66 @@
+# Testa uma mudança antes de ela chegar na main. Não publica nada.
 name: Testes
+
 on:
+  pull_request:
+    paths: ['Odin.ps1', 'modulos/**', 'launcher/**', 'instalador/**', 'testes/**', '.github/workflows/testes.yml']
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  sonda:
+  partes:
     runs-on: windows-latest
     steps:
-      - name: Janela de app da Loja
+      - uses: actions/checkout@v4
+
+      - name: Conferir o código e a janela (PowerShell 5.1 + WPF)
         shell: powershell
         run: |
-          $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Continue'
-          Invoke-WebRequest -UseBasicParsing https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip -OutFile f.zip; Expand-Archive f.zip ff
-          $ff = @(Get-ChildItem ff -Recurse -Filter ffmpeg.exe)[0].FullName
-          Start-Process ms-settings:about; Start-Process notepad; Start-Process msedge 'about:version --no-first-run'; Start-Sleep 12
-          foreach ($p in @(Get-Process | Where-Object MainWindowTitle)) { "== $($p.ProcessName) | $($p.MainWindowTitle)"
-            & $ff -hide_banner -loglevel error -y -f gdigrab -framerate 5 -i "title=$($p.MainWindowTitle)" -frames:v 3 a.mkv 2>&1 | % { "$_" }
-            & $ff -hide_banner -loglevel error -y -i a.mkv -vf signalstats,metadata=print:file=- -frames:v 1 -f null - 2>$null | Select-String 'YMIN|YMAX|YAVG'; Remove-Item a.mkv -EA SilentlyContinue }
-          exit 0
+          $erros = 0
+          foreach ($f in @('Odin.ps1') + @(Get-ChildItem modulos, testes -Filter *.ps1 | ForEach-Object { $_.FullName })) {
+            $tk = $null; $er = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tk, [ref]$er)
+            foreach ($e in $er) { Write-Host "ERRO em $f linha $($e.Extent.StartLineNumber): $($e.Message)"; $erros++ }
+          }
+          if ($erros) { throw "$erros erro(s) de sintaxe." }
+          . .\testes\comum\ler-odin.ps1; $txt = Get-TextoOdin (Get-Location).Path
+          $m = [regex]::Match($txt, "(?s)\`$xamlText = @'\r?\n(.*?)\r?\n'@"); if (-not $m.Success) { throw 'Não achei o XAML da janela.' }
+          $x = [regex]::Replace($m.Groups[1].Value, '__[A-Z0-9]+__', '#FF3366AA')
+          Add-Type -AssemblyName PresentationFramework; $null = [Windows.Markup.XamlReader]::Parse($x); Write-Host 'Sintaxe e XAML ok.'
+
+      - name: Rodar os testes das partes
+        shell: powershell
+        run: |
+          Set-Culture pt-BR; $ruins = @()
+          foreach ($t in @(Get-ChildItem testes -Filter *.ps1 | Where-Object { $_.Name -ne 'instalar.ps1' })) {
+            Write-Host "::group::$($t.Name)"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $t.FullName; if ($LASTEXITCODE -ne 0) { $ruins += $t.Name }
+            Write-Host '::endgroup::'
+          }
+          if ($ruins.Count) { throw "Falharam: $($ruins -join ', ')" }
+          Write-Host 'Todos os testes das partes passaram.'
+
+  instalar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar o ROdin.exe e o instalador
+        id: v
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path Odin.ps1 -Pattern "^\`$OdinVersion = '([0-9.]+)'" | Select-Object -First 1).Matches[0].Groups[1].Value
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /out:ROdin.exe /win32icon:odin.ico /win32manifest:launcher\ROdin.manifest /r:System.Windows.Forms.dll launcher\ROdin.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o ROdin.exe' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          & $iscc /Qp "/DMyAppVersion=$ver" instalador\rodin-setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
+
+      - name: Instalar, atualizar, voltar de versao e desinstalar
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\testes\instalar.ps1 -Setup (Get-ChildItem instalador\Output\ROdin-Setup-*.exe | Select-Object -First 1).FullName
