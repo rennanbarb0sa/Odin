@@ -144,7 +144,7 @@ if (-not $Monitor -and -not $Manutencao) {
 # ---------------------------------------------------------------- Partes do programa (arquivos em modulos): faltando ou cortada (o próprio Odin.ps1 também), não abre pela metade; o ROdin.exe mostra o modo seguro
 $script:Partes = @(
     'Janela', 'Painel', 'CopiarUnidade', 'MeuPC', 'Limpeza', 'Otimizar', 'JogosPerfis', 'Inicializacao', 'Programas', 'RedeDrivers', 'Celular',
-    'JanelasTema', 'AppsCelularTv', 'Sessoes', 'ModoPartida', 'Arquivos', 'Backup', 'Atalho', 'ContaLuz', 'LinhaTempo', 'Aparelhos', 'Avisos', 'Layout',
+    'JanelasTema', 'AppsCelularTv', 'Sessoes', 'ModoPartida', 'Arquivos', 'Backup', 'Atalho', 'ContaLuz', 'LinhaTempo', 'Aparelhos', 'Avisos', 'Layout', 'Abas',
     'Monitor', 'Kits', 'Velocidade', 'Tarefas', 'ControleTv', 'Configuracoes', 'Atualizacao', 'Discos', 'Pendrive')
 foreach ($pt in @('Odin.ps1') + @($script:Partes | ForEach-Object { "modulos\$_.ps1" })) {
     $ptOk = $false; try { $ptOk = [IO.File]::ReadAllText((Join-Path $OdinDir $pt)).TrimEnd().EndsWith("# fim: $(($pt -split '[\\.]')[-2])", [StringComparison]::Ordinal) } catch {}
@@ -1449,8 +1449,8 @@ function Invoke-PaginaAbrir([string]$tag, $cvSub) {
         'pOtimizar'      { if (-not $script:TweaksLidos -or ((Get-Date) - $script:TweaksLidos).TotalSeconds -gt 60) { Refresh-Tweaks; $script:TweaksLidos = Get-Date }; if (-not $script:OtzTab) { Set-OtzTab 'Jogos' } }
         'pPartida'       { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs } else { Update-PartidaResumo }; Show-UltPartida }
         'pDesempenho'    { if (-not $cbSessoes.Items.Count) { Load-Sessoes } }
-        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($gdMobGeral, $bdMobAvisos, $spAnMob)), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps), @('Relógio', $spRelogio)) 'Mobile' }; try { Start-CelAuto } catch {} }
-        'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $gdTvBase), @('Diagnóstico e limpeza', @($spAnTv, $gdTvDiag)), @('Apps', @($bdTvInstalar, $bdTvBloat))) 'Tv' } }
+        'pAndroid'       { try { Set-MobImagens } catch {}; if (-not $wpMobAbas.Children.Count) { New-SubAbas $wpMobAbas @(@('Visão geral', @($ugMobVisao, $spAnMob, $bdMobAvisos)), @('Conexão e APK', $gdMobBase), @('Diagnóstico e limpeza', $gdMobGeral), @('Backup', $gdMobBackup), @('Arquivos', $bdMobArquivos), @('Apps', $bdMobApps), @('Relógio', $spRelogio)) 'Mobile'; if (-not $script:MobAlvo -and $wpMobAbas.Tag.Atual -eq 'Visão geral') { Set-SubAba $wpMobAbas 'Conexão e APK'; $script:Cfg.AbaMobile = 'Visão geral'; $script:AbaSozinha = 'Mob' } }; try { Start-CelAuto } catch {} }
+        'pTv'            { try { Set-TvImagens } catch {}; if (-not $wpTvAbas.Children.Count) { New-SubAbas $wpTvAbas @(@('Controle', $bdTvControle), @('Conexão e APK', $gdTvBase), @('Diagnóstico e limpeza', @($spAnTv, $gdTvDiag)), @('Instalar apps', $bdTvInstalar), @('Apps', $bdTvBloat)) 'Tv'; if (-not $Sync.TvSerial -and $wpTvAbas.Tag.Atual -eq 'Controle') { Set-SubAba $wpTvAbas 'Conexão e APK'; $script:Cfg.AbaTv = 'Controle'; $script:AbaSozinha = 'Tv' } } }
         'pTv'            { if (-not $Sync.TvSerial -and -not $script:TvAutoTentou -and $script:Cfg.TvAuto -ne $false -and $script:Cfg.TvIp -and $Sync.Adb) { $script:TvAutoTentou = $true; $btnTvConnect.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
         'pDrivers'       { if ($null -eq $lvDrvHist.ItemsSource) { Show-DrvHist } }
         'pReparo'        { if (-not $ugSeguranca.Children.Count -and -not $script:PreReparo) { Start-Task 'Segurança do PC' $jobSeguranca; Start-Task 'Listar pontos de restauração' $jobPontos }; $script:PreReparo = $true }
@@ -1504,6 +1504,7 @@ function Add-TempoAba([string]$tag) {
 . (Join-Path $OdinDir 'modulos\Aparelhos.ps1')
 . (Join-Path $OdinDir 'modulos\Avisos.ps1')
 . (Join-Path $OdinDir 'modulos\Layout.ps1')
+. (Join-Path $OdinDir 'modulos\Abas.ps1')
 . (Join-Path $OdinDir 'modulos\Monitor.ps1')
 . (Join-Path $OdinDir 'modulos\Kits.ps1')
 . (Join-Path $OdinDir 'modulos\Velocidade.ps1')

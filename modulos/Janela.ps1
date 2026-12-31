@@ -448,34 +448,30 @@ $xamlText = @'
               </StackPanel>
             </Border>
             <UniformGrid x:Name="ugGauges" Columns="3"/>
-            <Grid x:Name="gPnA">
+            <Border x:Name="bdAtalhos" Style="{StaticResource Card}" Padding="12,10">
+              <UniformGrid x:Name="ugAtalhos" Columns="6" Margin="0,0,-8,-8"/>
+            </Border>
+            <Grid x:Name="gPnA" Tag="2.4">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+              <Grid x:Name="gPnEsq">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="5.6*"/></Grid.ColumnDefinitions>
               <Border x:Name="bdUso" Style="{StaticResource Card}">
                 <DockPanel>
                   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="-6,4,0,0">
                       <Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="__ACC__"/><Run Text=" Processador"/></TextBlock></Border><Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#6CCB5F"/><Run Text=" Placa de vídeo"/></TextBlock></Border><Border Background="#1E1E22" CornerRadius="10" Padding="9,2" Margin="6,0,0,0"><TextBlock FontSize="11" Foreground="#C5C5C5"><Run Text="●" Foreground="#FF99A4"/><Run x:Name="rLiveTemp" Text=" Temp. do processador"/></TextBlock></Border>
-                    </StackPanel>
+                    </WrapPanel>
                     <TextBlock Text="Uso nos últimos 2 minutos" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
-                  <Canvas x:Name="cvLive" Height="150" ClipToBounds="True"/>
+                  <Canvas x:Name="cvLive" MinHeight="104" ClipToBounds="True"/>
                 </DockPanel>
               </Border>
-              <Border x:Name="bdAtalhos" Grid.Column="1" Style="{StaticResource Card}">
-                <StackPanel>
-                  <TextBlock Text="Atalhos" Style="{StaticResource H2}" Margin="0,0,0,8"/>
-                  <UniformGrid x:Name="ugAtalhos" Columns="2" Margin="0,0,-8,-8"/>
-                </StackPanel>
-              </Border>
-            </Grid>
-            <Grid x:Name="gPnB">
-              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-              <Border x:Name="bdTop" Style="{StaticResource Card}">
+              <Border x:Name="bdTop" Grid.Column="1" Style="{StaticResource Card}">
                 <StackPanel>
                   <DockPanel Margin="0,0,0,6">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                       <Button x:Name="btnTopMem" Content="Memória" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
                       <Button x:Name="btnTopCpu" Content="Processador" MinHeight="28" Padding="10,2" FontSize="12" Margin="0,0,6,0"/>
                       <Button x:Name="btnTopDisco" Content="Disco" MinHeight="28" Padding="10,2" FontSize="12" Margin="0"/>
@@ -485,6 +481,7 @@ $xamlText = @'
                   <StackPanel x:Name="spTop"/>
                 </StackPanel>
               </Border>
+              </Grid>
               <Border x:Name="bdOutros" Grid.Column="1" Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock Text="Discos, rede e monitor" Style="{StaticResource H2}" Margin="0,0,0,6"/>
@@ -570,9 +567,9 @@ $xamlText = @'
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Grid x:Name="gLpA">
+            <Grid x:Name="gLpA" Tag="1">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                 <StackPanel>
                   <StackPanel x:Name="spLimpSeg">
@@ -603,12 +600,16 @@ $xamlText = @'
                       <CheckBox x:Name="cCrash" IsChecked="True" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Relatórios de erro" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Registros antigos de falhas" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                   </StackPanel>
-                  <StackPanel x:Name="spLimpConf" Margin="0,14,0,0">
+                </StackPanel>
+              </Border>
+              <Border x:Name="bdLimpConf" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+                <StackPanel>
+                  <StackPanel x:Name="spLimpConf">
                     <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="você escolhe" Style="{StaticResource Sub}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="Confira antes" Style="{StaticResource H2}" Margin="0"/></DockPanel>
                     <Border x:Name="li_downloads" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_downloads" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
                       <Border x:Name="tg_downloads" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0" Cursor="Hand"><TextBlock Text="ver a lista" Foreground="#F5B83D" FontSize="11.5"/></Border>
-                      <CheckBox x:Name="cDown" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Instaladores antigos em Downloads" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Arquivos .exe, .msi e .iso com mais de 30 dias" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                      <CheckBox x:Name="cDown" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Instaladores antigos em Downloads" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text=".exe, .msi e .iso com mais de 30 dias" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                     <Border x:Name="li_lixeira" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_lixeira" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
@@ -618,12 +619,12 @@ $xamlText = @'
                     <Border x:Name="li_shader" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_shader" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
                       <Border x:Name="tg_shader" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="pesa 1 vez" Foreground="#F5B83D" FontSize="11.5"/></Border>
-                      <CheckBox x:Name="cShader" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache de shaders" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Os jogos refazem na primeira partida, que pode engasgar" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                      <CheckBox x:Name="cShader" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache de shaders" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Os jogos refazem; a 1ª partida engasga" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                     <Border x:Name="li_browser" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_browser" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
                       <Border x:Name="tg_browser" DockPanel.Dock="Right" Background="#3A2A1F" CornerRadius="9" Padding="9,1" VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="feche antes" Foreground="#F5B83D" FontSize="11.5"/></Border>
-                      <CheckBox x:Name="cBrowser" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache dos navegadores" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Não apaga senhas nem favoritos" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
+                      <CheckBox x:Name="cBrowser" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Cache dos navegadores" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Senhas e favoritos ficam" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                     <Border x:Name="li_winold" BorderBrush="#2A2A30" BorderThickness="0,1,0,0" Padding="0,9,0,9"><DockPanel>
                       <TextBlock x:Name="sz_winold" DockPanel.Dock="Right" Width="78" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="--"/>
@@ -631,10 +632,11 @@ $xamlText = @'
                       <CheckBox x:Name="cWinOld" IsChecked="False" VerticalAlignment="Center" Margin="0"><StackPanel Margin="4,0,0,0"><TextBlock Text="Versão anterior do Windows" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="Depois não dá para voltar para ela" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/></StackPanel></CheckBox>
                     </DockPanel></Border>
                   </StackPanel>
-                  <TextBlock x:Name="tLimpVazios" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
                 </StackPanel>
               </Border>
-              <StackPanel Grid.Column="1">
+            </Grid>
+            <TextBlock x:Name="tLimpVazios" Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="2,-2,0,10" Visibility="Collapsed"/>
+            <UniformGrid x:Name="ugLimpExtra" Columns="3">
                 <Border Style="{StaticResource Card}">
                   <StackPanel>
                     <TextBlock Text="Já liberado com o ROdin" Style="{StaticResource H2}"/>
@@ -659,8 +661,7 @@ $xamlText = @'
                     <Button x:Name="btnLimpAuto" Content="Configurar" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0"/>
                   </StackPanel>
                 </Border>
-              </StackPanel>
-            </Grid>
+            </UniformGrid>
           </StackPanel>
         </ScrollViewer>
 
@@ -732,8 +733,8 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Inicialização" Style="{StaticResource H1}"/>
             <TextBlock Text="O que o Windows demora, o que os seus programas demoram, e o que dá para tirar do caminho." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+            <Grid x:Name="gdInBoot">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel>
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" MaxWidth="250" Margin="12,0,0,0">
@@ -750,27 +751,30 @@ $xamlText = @'
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,14,0,0"><Canvas x:Name="cvBoot" Height="212" ClipToBounds="False"/></Viewbox>
               </StackPanel></Border>
               <StackPanel Grid.Column="1">
-                <Border x:Name="bdBootAntigo" Style="{StaticResource Card}" BorderBrush="#5A4A1F" Visibility="Collapsed"><StackPanel>
+                <Border x:Name="bdBootAntigo" Width="420" Style="{StaticResource Card}" BorderBrush="#5A4A1F" Visibility="Collapsed"><StackPanel>
                   <TextBlock x:Name="tBootDiagTit" Foreground="#F5B83D" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                   <TextBlock x:Name="tBootDiagTxt" Style="{StaticResource Sub}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,6"/>
                   <StackPanel x:Name="spBootDiag" Margin="0,0,0,10"/>
                   <WrapPanel><Button x:Name="btnBootCorrigir" Content="Reiniciar e medir" Margin="0,0,8,0"/><Button x:Name="btnBootDepois" Content="Agora não" Style="{StaticResource Ghost}" Margin="0"/></WrapPanel>
                 </StackPanel></Border>
-                <Border Style="{StaticResource Card}"><StackPanel>
-                  <TextBlock Text="Resumo" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupAtivos" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold"/><TextBlock Text="Abrem com o Windows" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
-                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupAlto" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold" Foreground="#F5B83D"/><TextBlock Text="Atrasaram esse boot" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
-                  <DockPanel Margin="0,3"><TextBlock x:Name="tStartupQuebr" DockPanel.Dock="Right" Text="--" FontSize="16" FontWeight="Bold"/><TextBlock Text="Entradas quebradas" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel>
-                  <TextBlock x:Name="tStartupResumo" Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" Margin="0,8,0,10"/>
-                  <WrapPanel>
-                    <Button x:Name="btnStartupSug" Content="Aplicar sugestões"/>
-                    <Button x:Name="btnStartupLimpar" Content="Remover quebradas" Style="{StaticResource Ghost}"/>
-                  </WrapPanel>
-                </StackPanel></Border>
               </StackPanel>
             </Grid>
-            <Border Style="{StaticResource Card}"><StackPanel x:Name="spBtAtrasos"/></Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdInAtrasos" Style="{StaticResource Card}"><StackPanel x:Name="spBtAtrasos"/></Border>
+            <Border x:Name="bdInResumo" Style="{StaticResource Card}" Padding="18,10">
+              <DockPanel>
+                <StackPanel x:Name="spInBotoes" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,-8">
+                  <Button x:Name="btnStartupSug" Content="Aplicar sugestões"/>
+                  <Button x:Name="btnStartupLimpar" Content="Remover quebradas" Style="{StaticResource Ghost}" Margin="0,0,0,8"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel Margin="0,0,26,0"><TextBlock x:Name="tStartupAtivos" Text="--" FontSize="22" FontWeight="Bold"/><TextBlock Text="abrem com o Windows" Style="{StaticResource Sub}" FontSize="12"/></StackPanel>
+                  <StackPanel Margin="0,0,26,0"><TextBlock x:Name="tStartupAlto" Text="--" FontSize="22" FontWeight="Bold" Foreground="#F5B83D"/><TextBlock Text="atrasaram o boot" Style="{StaticResource Sub}" FontSize="12"/></StackPanel>
+                  <StackPanel Margin="0,0,26,0"><TextBlock x:Name="tStartupQuebr" Text="--" FontSize="22" FontWeight="Bold"/><TextBlock Text="entradas quebradas" Style="{StaticResource Sub}" FontSize="12"/></StackPanel>
+                </StackPanel>
+                <TextBlock x:Name="tStartupResumo" Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <Border x:Name="bdInProgs" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Programas que abrem com o Windows" Style="{StaticResource H2}" Margin="0"/>
                 <TextBlock Text="Clique em um programa para ver de onde ele abre e quem assina." Style="{StaticResource Sub}" FontSize="13" Margin="0,2,0,10"/>
@@ -781,7 +785,7 @@ $xamlText = @'
                     <StackPanel x:Name="spStartupFiltro" Orientation="Horizontal" VerticalAlignment="Center"/>
                   </WrapPanel>
                 </DockPanel>
-                <StackPanel x:Name="spInLista"/>
+                <ScrollViewer x:Name="svInLista" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="spInLista"/></ScrollViewer>
                 <DockPanel Margin="0,12,0,0">
                   <Button x:Name="btnInStore" DockPanel.Dock="Right" Content="Ver no Windows" Style="{StaticResource Ghost}" Margin="12,0,0,0"/>
                   <TextBlock Style="{StaticResource Sub}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Text="App da Microsoft Store só entra na lista depois de ser aberto pela primeira vez. O Windows mostra os mesmos em Aplicativos, Inicialização."/>
@@ -914,7 +918,7 @@ $xamlText = @'
                     <TextBlock Text="Drivers oficiais da marca para este computador e para as impressoras conectadas." Style="{StaticResource Sub}"/>
                   </StackPanel>
                 </DockPanel>
-                <Border Style="{StaticResource Card}">
+                <Border x:Name="bdDrvPc" Style="{StaticResource Card}">
                   <DockPanel>
                     <Border x:Name="bdDrvFerr" DockPanel.Dock="Right" Background="#1E1E22" CornerRadius="12" Padding="14,12" MaxWidth="360" VerticalAlignment="Center" Margin="16,0,0,0">
                       <StackPanel>
@@ -961,7 +965,7 @@ $xamlText = @'
                     <TextBlock x:Name="tDrvEmDia" Style="{StaticResource Sub}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Margin="0,4,12,12">
+                <Border x:Name="bdDrvMais" Style="{StaticResource Card}" Margin="0,4,12,12">
                   <StackPanel>
                     <TextBlock Text="Mais ferramentas de driver" Style="{StaticResource H2}"/>
                     <TextBlock Text="Dispositivos com problema, backup dos drivers e driver da placa de vídeo." Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,8"/>
@@ -985,7 +989,7 @@ $xamlText = @'
                       <Button x:Name="btnDrvVoltar" DockPanel.Dock="Right" Content="Voltar ao anterior" Style="{StaticResource Danger}" Margin="8,0,0,0"/>
                       <TextBlock Text="Histórico de drivers instalados pelo ROdin" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <ListView x:Name="lvDrvHist" Height="150">
+                    <ListView x:Name="lvDrvHist" Height="110">
                       <ListView.View><GridView>
                         <GridViewColumn Header="Data" Width="110" DisplayMemberBinding="{Binding Data}"/>
                         <GridViewColumn Header="Dispositivo" Width="300" DisplayMemberBinding="{Binding Nome}"/>
@@ -1107,7 +1111,7 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Desinstalador" Style="{StaticResource H1}"/>
             <TextBlock Text="Desinstale vários programas de uma vez e remova apps pré-instalados do Windows." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdDesProgs" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                   <TextBlock Text="Buscar:" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -1126,7 +1130,7 @@ $xamlText = @'
                 </ListView>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdDesApps" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Apps pré-instalados (bloatware)" Style="{StaticResource H2}"/>
                 <TextBlock Text="Só aparecem os que estão instalados. Todos podem ser reinstalados depois pela Microsoft Store." Style="{StaticResource Sub}" Margin="0,0,0,8"/>
@@ -1157,7 +1161,7 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Reparo e segurança" Style="{StaticResource H1}"/>
             <TextBlock Text="Segurança do PC e ferramentas oficiais do Windows para consertar problemas." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRepSeg" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -1170,7 +1174,7 @@ $xamlText = @'
                 <TextBlock x:Name="tSeguranca" Style="{StaticResource Sub}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRepWin" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Reparar o Windows" Style="{StaticResource H2}"/>
                 <TextBlock Text="Passe o mouse em cada botão para ver quando usar e quanto demora." Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,8"/>
@@ -1192,7 +1196,7 @@ $xamlText = @'
                 </StackPanel>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRepPontos" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Pontos de restauração" Style="{StaticResource H2}"/>
                 <TextBlock Text="Crie um antes de mexer em drivers ou aplicar vários ajustes." Style="{StaticResource Sub}" Margin="0,0,0,8"/>
@@ -1220,7 +1224,7 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Rede e internet" Style="{StaticResource H1}"/>
             <TextBlock Text="Teste a velocidade da internet e descubra se um problema está no cabo/Wi-Fi, no roteador ou no provedor." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRedeVel" Style="{StaticResource Card}">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="370"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <Grid Width="360" Height="320" HorizontalAlignment="Left">
@@ -1290,7 +1294,7 @@ $xamlText = @'
                 </StackPanel>
               </Grid>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRedeProv" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Monitor do provedor" Style="{StaticResource H2}"/>
                 <TextBlock Text="Testa a internet sozinho a cada hora (mesmo com o ROdin fechado) e monta um relatório para cobrar o provedor. Referência da Anatel para banda larga fixa: média mensal de pelo menos 80% do contratado e nunca abaixo de 40% em cada medição." Style="{StaticResource Sub}" Margin="0,0,0,8"/>
@@ -1307,7 +1311,7 @@ $xamlText = @'
                 <TextBlock x:Name="tMonitor" FontFamily="Consolas" FontSize="12" Foreground="#C5C5C5" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRedeDiag" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Diagnóstico da conexão" Style="{StaticResource H2}"/>
                 <WrapPanel>
@@ -1321,7 +1325,7 @@ $xamlText = @'
                 <TextBlock x:Name="tWifi" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="bdRedeDns" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel>
                   <Button x:Name="btnDnsTeste" DockPanel.Dock="Right" Content="Testar DNS" Margin="0"/>
@@ -1525,6 +1529,19 @@ $xamlText = @'
                     </WrapPanel>
                   </StackPanel>
                 </Border>
+              </StackPanel>
+            </Grid>
+            <StackPanel x:Name="gdMobBackup">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Backup de fotos e WhatsApp" Style="{StaticResource H2}"/>
+                  <CheckBox x:Name="mFotos" Content="Fotos e vídeos da câmera (DCIM/Camera)" IsChecked="True"/>
+                  <CheckBox x:Name="mPrints" Content="Capturas de tela" IsChecked="True"/>
+                  <CheckBox x:Name="mWhats" Content="Mídias do WhatsApp (fotos, vídeos, áudios, documentos)" IsChecked="True"/>
+                  <TextBlock Text="Copia só o que ainda não está no PC. As conversas do WhatsApp ficam no backup do Google Drive do próprio app." Style="{StaticResource Sub}" FontSize="11" Margin="0,4,0,8"/>
+                  <Button x:Name="btnMobBackup" Content="Copiar para o PC" HorizontalAlignment="Left"/>
+                </StackPanel>
+              </Border>
                 <Border x:Name="bdMobProg" Style="{StaticResource Card}" Visibility="Collapsed">
                   <StackPanel>
                     <DockPanel>
@@ -1548,20 +1565,7 @@ $xamlText = @'
                     </StackPanel>
                   </StackPanel>
                 </Border>
-              </StackPanel>
-            </Grid>
-            <Grid x:Name="gdMobBackup">
-              <Border Style="{StaticResource Card}">
-                <StackPanel>
-                  <TextBlock Text="Backup de fotos e WhatsApp" Style="{StaticResource H2}"/>
-                  <CheckBox x:Name="mFotos" Content="Fotos e vídeos da câmera (DCIM/Camera)" IsChecked="True"/>
-                  <CheckBox x:Name="mPrints" Content="Capturas de tela" IsChecked="True"/>
-                  <CheckBox x:Name="mWhats" Content="Mídias do WhatsApp (fotos, vídeos, áudios, documentos)" IsChecked="True"/>
-                  <TextBlock Text="Copia só o que ainda não está no PC. As conversas do WhatsApp ficam no backup do Google Drive do próprio app." Style="{StaticResource Sub}" FontSize="11" Margin="0,4,0,8"/>
-                  <Button x:Name="btnMobBackup" Content="Copiar para o PC" HorizontalAlignment="Left"/>
-                </StackPanel>
-              </Border>
-            </Grid>
+            </StackPanel>
             <Border x:Name="bdMobArquivos" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Arquivos do celular" Style="{StaticResource H2}"/>
@@ -1671,23 +1675,32 @@ $xamlText = @'
                   <TextBlock Text="Ao iniciar" Style="{StaticResource H2}"/>
                   <CheckBox x:Name="oPower" Content="Plano de energia Desempenho Máximo" IsChecked="True"/>
                   <CheckBox x:Name="oRam" Content="Liberar memória em espera (standby)" IsChecked="True"/>
-                  <CheckBox x:Name="oOverlay" Content="Mostrar o overlay (FPS, 1% mais baixos, temperaturas; ajustes na página Overlay)" IsChecked="True"/>
+                  <CheckBox x:Name="oOverlay" Content="Mostrar o overlay (FPS e temperaturas)" IsChecked="True"/>
                   <CheckBox x:Name="oRec" Content="Gravar o desempenho da sessão" IsChecked="True"/>
                   <CheckBox x:Name="oReabrir" Content="Reabrir os programas fechados ao encerrar" IsChecked="True"/>
                   <CheckBox x:Name="oNotif" Content="Silenciar notificações do Windows durante o jogo" IsChecked="True"/>
                   <CheckBox x:Name="oPausar" Content="Pausar OneDrive e Windows Update durante o jogo" IsChecked="True"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border x:Name="bdPartidaJogo" Style="{StaticResource Card}">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,18,0">
                   <CheckBox x:Name="oLaunch" Content="Abrir o jogo (caminho .exe ou link steam://)"/>
                   <TextBox x:Name="txtGamePath" Margin="22,2,0,6"/>
+                  <CheckBox x:Name="oAuto" Content="Ativar sozinho quando o jogo (processo ao lado) abrir"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
                   <CheckBox x:Name="oPrio" Content="Prioridade alta para o processo do jogo"/>
                   <StackPanel Orientation="Horizontal" Margin="22,2,0,0">
                     <TextBlock Text="Processo:" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Sub}"/>
                     <TextBox x:Name="txtGameProc" Width="150" ToolTip="Nome do processo do jogo sem .exe (veja no Gerenciador de Tarefas > Detalhes). Ex.: cod"/>
                   </StackPanel>
                   <TextBlock Text="Se o anti-cheat bloquear a mudança de prioridade, o ROdin apenas ignora." Style="{StaticResource Sub}" FontSize="11" Margin="22,4,0,0"/>
-                  <CheckBox x:Name="oAuto" Content="Ativar sozinho quando o jogo (processo acima) abrir" Margin="0,10,0,4"/>
                 </StackPanel>
-              </Border>
-            </Grid>
+              </Grid>
+            </Border>
             <Border x:Name="bdUltPartida" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <TextBlock Text="Última partida" Style="{StaticResource H2}"/>
@@ -1779,7 +1792,7 @@ $xamlText = @'
                     </WrapPanel>
                     <TextBlock x:Name="tLuzGrafTit" Text="Gasto por dia" Style="{StaticResource H2}" Margin="0"/>
                   </DockPanel>
-                  <Canvas x:Name="cvLuz" Height="230" Margin="0,10,0,0" ClipToBounds="True" Background="Transparent"/>
+                  <Canvas x:Name="cvLuz" Height="150" Margin="0,10,0,0" ClipToBounds="True" Background="Transparent"/>
                   <TextBlock x:Name="tLuzGrafNota" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0"/>
                 </StackPanel>
               </Border>
@@ -1873,8 +1886,10 @@ $xamlText = @'
               <Border Style="{StaticResource Card}" Padding="20,6,20,12" VerticalAlignment="Top">
                 <StackPanel>
                   <TextBlock x:Name="tTlStatus" Text="Lendo os registros do Windows..." Style="{StaticResource Sub}" Margin="0,12,0,6"/>
+                  <ScrollViewer x:Name="svTl" VerticalScrollBarVisibility="Auto"><StackPanel>
                   <StackPanel x:Name="spTl"/>
                   <Button x:Name="btnTlMais" Content="Mostrar mais" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0,10,0,0" Visibility="Collapsed"/>
+                  </StackPanel></ScrollViewer>
                 </StackPanel>
               </Border>
               <StackPanel Grid.Column="1">
@@ -2010,7 +2025,13 @@ $xamlText = @'
           <StackPanel Margin="28,24,16,12">
             <TextBlock Text="Arquivos" Style="{StaticResource H1}"/>
             <TextBlock Text="Descubra o que está ocupando espaço e encontre arquivos duplicados." Style="{StaticResource Sub}" Margin="0,0,0,16"/>
-            <Border Style="{StaticResource Card}">
+            <WrapPanel x:Name="wpArqAbas" Margin="0,0,0,12">
+              <Button x:Name="tabArqGanhos" Content="Ganhos rápidos" Tag="Ganhos" Margin="0,0,8,0"/>
+              <Button x:Name="tabArqMapa" Content="Mapa do disco" Tag="Mapa" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+              <Button x:Name="tabArqMaiores" Content="Maiores arquivos" Tag="Maiores" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+              <Button x:Name="tabArqDup" Content="Duplicados" Tag="Dup" Style="{StaticResource Ghost}"/>
+            </WrapPanel>
+            <Border x:Name="bdArqGanhos" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel>
                   <Button x:Name="btnGanhosAtualizar" DockPanel.Dock="Right" Content="Atualizar" Style="{StaticResource Ghost}" Margin="0"/>
@@ -2020,12 +2041,7 @@ $xamlText = @'
                 <UniformGrid x:Name="ugGanhos" Columns="4" Margin="0,8,0,0"/>
               </StackPanel>
             </Border>
-            <WrapPanel x:Name="wpArqAbas" Margin="0,0,0,12">
-              <Button x:Name="tabArqMapa" Content="Mapa do disco" Tag="Mapa" Margin="0,0,8,0"/>
-              <Button x:Name="tabArqMaiores" Content="Maiores arquivos" Tag="Maiores" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
-              <Button x:Name="tabArqDup" Content="Duplicados" Tag="Dup" Style="{StaticResource Ghost}"/>
-            </WrapPanel>
-            <Border x:Name="bdArqMapa" Style="{StaticResource Card}">
+            <Border x:Name="bdArqMapa" Style="{StaticResource Card}" Visibility="Collapsed">
               <StackPanel>
                 <TextBlock Text="Mapa do disco" Style="{StaticResource H2}"/>
                 <DockPanel Margin="0,0,0,8">
@@ -2321,7 +2337,23 @@ $xamlText = @'
             </Border>
             <WrapPanel x:Name="wpTvAbas" Margin="0,0,0,12"/>
             <StackPanel x:Name="spApkTv"/>
-            <Border Style="{StaticResource Card}">
+            <Grid x:Name="gdTvBase">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Border Style="{StaticResource Card}">
+                <Grid VerticalAlignment="Center">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Image x:Name="imgTvDev" Grid.ColumnSpan="2" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
+                  <StackPanel x:Name="spTvDevTxt" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
+                  <TextBlock x:Name="tTvDevEstado" Text="TV não conectada" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
+                  <TextBlock x:Name="tTvDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="tTvDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                  <Button x:Name="btnTvDesconectar" Content="Conectar" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            <Border Grid.Column="1" Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -2360,28 +2392,30 @@ $xamlText = @'
                 <TextBlock Text="Na primeira vez, aceite o aviso &quot;Permitir depuração&quot; que aparece na TV. O ADB é o mesmo do Celular." Style="{StaticResource Sub}" FontSize="11.5"/>
               </StackPanel>
             </Border>
-            <Grid x:Name="gdTvBase">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <Border Style="{StaticResource Card}">
-                <Grid VerticalAlignment="Center">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                  <Image x:Name="imgTvDev" Grid.ColumnSpan="2" Height="104" Stretch="Uniform" Margin="0,0,0,10" Opacity="0.45"/>
-                  <StackPanel x:Name="spTvDevTxt" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
-                  <TextBlock x:Name="tTvDevEstado" Text="TV não conectada" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#9A9AA5"/>
-                  <TextBlock x:Name="tTvDevNome" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                  <TextBlock x:Name="tTvDevSub" Style="{StaticResource Sub}" FontSize="12.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
-                  <Button x:Name="btnTvDesconectar" Content="Conectar" Style="{StaticResource Ghost}" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
-                  </StackPanel>
-                </Grid>
+              <Border Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Instalar APK" Style="{StaticResource H2}" Margin="0,0,0,2"/>
+                  <TextBlock Text="Enviar arquivo para a TV" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
+                  <Grid>
+                    <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                    <Grid x:Name="gdTvApk" Margin="18,20">
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                      <TextBlock x:Name="tTvApkIc" Grid.ColumnSpan="2" Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
+                      <TextBlock x:Name="tTvApkTxt" Grid.Row="1" Grid.ColumnSpan="2" TextWrapping="Wrap" Text="Arraste arquivos APK para a janela ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
+                      <Button x:Name="btnTvApk3" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
+                    </Grid>
+                  </Grid>
+                  <Button x:Name="btnTvEnviarArq" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="12.5" Content="Enviar arquivos (vídeos, fotos, músicas)"/>
+                </StackPanel>
               </Border>
-            <Border x:Name="bdTvControle" Grid.Column="1" Style="{StaticResource Card}">
+            </Grid>
+            <Border x:Name="bdTvControle" Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="Controle remoto" Style="{StaticResource H2}"/>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Border Background="#1A1A1F" BorderBrush="#2E2E36" BorderThickness="1" CornerRadius="40" Padding="16,22" Margin="0,0,24,0" Width="236" VerticalAlignment="Top">
+                  <Border Background="#1A1A1F" BorderBrush="#2E2E36" BorderThickness="1" CornerRadius="40" Padding="16,14" Margin="0,0,24,0" Width="236" VerticalAlignment="Top">
                   <StackPanel>
                   <TextBlock Text="Clique no controle e use as setas, Enter e Esc do teclado. Rodinha = volume." FontSize="11" Foreground="#9A9AA5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,12"/>
                   <Border x:Name="bdRemote" Focusable="True" Background="#26000000" BorderBrush="#17FFFFFF" BorderThickness="2" CornerRadius="90" Width="180" Height="180" Cursor="Hand" HorizontalAlignment="Center">
@@ -2429,24 +2463,6 @@ $xamlText = @'
                 </Grid>
               </StackPanel>
             </Border>
-              <Border Grid.Column="2" Style="{StaticResource Card}">
-                <StackPanel>
-                  <TextBlock Text="Instalar APK" Style="{StaticResource H2}" Margin="0,0,0,2"/>
-                  <TextBlock Text="Enviar arquivo para a TV" Style="{StaticResource Sub}" FontSize="12" Margin="0,0,0,12"/>
-                  <Grid>
-                    <Rectangle RadiusX="14" RadiusY="14" Stroke="#4A4A52" StrokeThickness="1.5" StrokeDashArray="4 3"/>
-                    <Grid x:Name="gdTvApk" Margin="18,20">
-                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                      <TextBlock x:Name="tTvApkIc" Grid.ColumnSpan="2" Text="&#xE898;" FontFamily="{StaticResource Icons}" FontSize="30" HorizontalAlignment="Center" Foreground="#C8C8D0"/>
-                      <TextBlock x:Name="tTvApkTxt" Grid.Row="1" Grid.ColumnSpan="2" TextWrapping="Wrap" Text="Arraste arquivos APK para a janela ou clique para selecionar." TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Margin="0,10,0,16"/>
-                      <Button x:Name="btnTvApk3" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Padding="16,10" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="Escolher APK"/></StackPanel></Button>
-                    </Grid>
-                  </Grid>
-                  <Button x:Name="btnTvEnviarArq" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent" HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="12.5" Content="Enviar arquivos (vídeos, fotos, músicas)"/>
-                </StackPanel>
-              </Border>
-            </Grid>
             <StackPanel x:Name="spAnTv"/>
             <Grid x:Name="gdTvDiag">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
@@ -2559,9 +2575,9 @@ $xamlText = @'
               <TextBlock x:Name="tCfgBuscaDica" Text="Procurar configuração (ex.: tema, bandeja, alerta, backup)" IsHitTestVisible="False" Foreground="#80FFFFFF" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </Grid>
             <WrapPanel x:Name="wpCfgSecoes" Margin="0,0,0,10"/>
-            <Border x:Name="bdCfgAparencia" Tag="Aparência|tema cor destaque densidade tamanho mica atalho área de trabalho menu iniciar" Style="{StaticResource Card}">
+            <Border x:Name="bdCfgAparencia" Tag="Aparência|tema cor destaque mica animações claro escuro" Style="{StaticResource Card}">
               <StackPanel>
-                <TextBlock Text="Aparência e atalho" Style="{StaticResource H2}"/>
+                <TextBlock Text="Aparência" Style="{StaticResource H2}"/>
                 <CheckBox x:Name="chkMica" Content="Efeito transparente (Mica)"/>
                 <CheckBox x:Name="chkAnimacoes" Content="Animações (troca de página com desfoque e cartões que sobem ao passar o mouse)" IsChecked="True"/>
                 <TextBlock Text="Tema" FontWeight="SemiBold" Margin="0,14,0,2"/>
@@ -2570,7 +2586,12 @@ $xamlText = @'
                 <TextBlock Text="Cor de destaque" FontWeight="SemiBold" Margin="0,10,0,6"/>
                 <WrapPanel x:Name="wpAccent"/>
                 <TextBlock x:Name="tAccentInfo" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" Text="Muda o item aceso no menu, os botões e as barras. Aplica ao reiniciar o ROdin."/>
-                <TextBlock Text="Densidade" FontWeight="SemiBold" Margin="0,14,0,6"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="bdCfgTamanho" Tag="Tamanho e atalhos|densidade tamanho texto interface escala arquivo tema importar exportar atalho área de trabalho menu iniciar" Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Tamanho e atalhos" Style="{StaticResource H2}"/>
+                <TextBlock Text="Densidade" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <WrapPanel x:Name="wpDensidade"/>
                 <TextBlock Text="Tamanho do texto e da interface" FontWeight="SemiBold" Margin="0,10,0,6"/>
                 <WrapPanel x:Name="wpEscala"/>
@@ -2613,7 +2634,7 @@ $xamlText = @'
                   <CheckBox x:Name="chkDriverNv" Content="Verificar driver novo da NVIDIA uma vez por dia"/>
                   <CheckBox x:Name="chkAlertaDisco" Content="Avisar quando um disco estiver quase cheio (menos de 10%)"/>
                   <CheckBox x:Name="chkAlertaSmart" Content="Avisar se a saúde de um SSD/HD cair"/>
-                  <CheckBox x:Name="chkAlertaStartup" Content="Avisar quando um programa novo passar a abrir com o Windows"/>
+                  <CheckBox x:Name="chkAlertaStartup" Content="Avisar quando um programa novo abrir com o Windows"/>
                   <CheckBox x:Name="chkAlertaJogo" Content="Silenciar alertas durante jogos e Modo Partida" IsChecked="True"/>
                 </StackPanel>
               </Border>

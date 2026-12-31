@@ -222,7 +222,7 @@ $btnHubProcurar.Add_Click({ Start-Hub })
 $btnHubAdb.Add_Click({ $btnAdbBaixar.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) })
 $btnHubConectar.Add_Click({
     $m = New-Object Windows.Controls.ContextMenu
-    foreach ($o in @(@('Celular ou tablet (cabo USB ou Wi-Fi)', 'pAndroid', 'Visão geral'), @('Relógio Wear OS (pelo Wi-Fi)', 'pAndroid', 'Relógio'), @('TV ou TV Box (pela rede)', 'pTv', 'Controle'))) {
+    foreach ($o in @(@('Celular ou tablet (cabo USB ou Wi-Fi)', 'pAndroid', 'Conexão e APK'), @('Relógio Wear OS (pelo Wi-Fi)', 'pAndroid', 'Relógio'), @('TV ou TV Box (pela rede)', 'pTv', 'Conexão e APK'))) {
         $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $o[0]; $mi.Tag = $o
         $mi.Add_Click({ param($s) Go-Page $s.Tag[1]; try { Set-SubAba $(if ($s.Tag[1] -eq 'pTv') { $wpTvAbas } else { $wpMobAbas }) $s.Tag[2] } catch {} }); [void]$m.Items.Add($mi)
     }

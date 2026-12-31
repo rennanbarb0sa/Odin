@@ -56,7 +56,7 @@ function Check-Drop {
     $outros = @($f | Where-Object { $_ -notlike '*.apk' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
     if ($Nav.SelectedItem.Tag -eq 'pAndroid' -and $outros.Count) { Mf-Push $outros }
     if (-not $apks.Count) { if ($Nav.SelectedItem.Tag -ne 'pAndroid') { Log 'Arraste arquivos .apk com a página Celular ou TV aberta (no Celular, outros arquivos vão para o celular).' }; return }
-    switch ($Nav.SelectedItem.Tag) { 'pTv' { Install-Apk 'Tv' $apks } 'pAndroid' { Install-Apk $(if ($spRelogio.Visibility -eq 'Visible') { 'Rel' } else { 'And' }) $apks } default { Go-Page 'pAndroid'; try { Set-SubAba $wpMobAbas 'Visão geral' } catch {}; Install-Apk 'And' $apks } }
+    switch ($Nav.SelectedItem.Tag) { 'pTv' { Install-Apk 'Tv' $apks } 'pAndroid' { Install-Apk $(if ($spRelogio.Visibility -eq 'Visible') { 'Rel' } else { 'And' }) $apks } default { Go-Page 'pAndroid'; try { Set-SubAba $wpMobAbas 'Conexão e APK' } catch {}; Install-Apk 'And' $apks } }
 }
 
 # Sparklines do Painel
