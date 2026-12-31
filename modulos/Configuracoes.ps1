@@ -97,7 +97,7 @@ public static class RodinHot {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     public static int Frente() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return (int)p; }
     static Queue<int> q = new Queue<int>();
-    public static IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg == 0x312) { lock (q) q.Enqueue(w.ToInt32()); handled = true; } return IntPtr.Zero; }
+    public static IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg == 0x312 && w.ToInt64() >= 701 && w.ToInt64() <= 703) { lock (q) q.Enqueue(w.ToInt32()); handled = true; } return IntPtr.Zero; }
     public static int Take() { lock (q) { return q.Count > 0 ? q.Dequeue() : 0; } }
 }
 '@ } catch {}
