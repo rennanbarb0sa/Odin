@@ -1,0 +1,5 @@
+﻿painel                   pPainel      conteudo   761 tela   693 = 1,10 telas
+linha                    pLinha       conteudo   753 tela   693 = 1,09 telas
+limpeza-cheia            pLimpeza     conteudo   736 tela   693 = 1,06 telas
+partida                  pPartida     conteudo   804 tela   693 = 1,16 telas
+gravar                   pGravar      conteudo   556 tela   693 = 0,80 telas
