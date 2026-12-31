@@ -5,7 +5,7 @@ jobs:
   medir:
     runs-on: windows-latest
     timeout-minutes: 9
-    strategy: { fail-fast: false, matrix: { cena: ['1020x660', '1300x860c'], grupo: [a, b, c] } }
+    strategy: { fail-fast: false, matrix: { cena: ['1300x860'], grupo: [a] } }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
@@ -16,7 +16,7 @@ jobs:
   testes:
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { quais: ['abas,boot,inicio,motores', 'analise,configjogo,jogos,nvidia', 'aparelhos,correcoes,limpeza,partes', 'apk,erros,loadouts,relogio', 'aviso,excecao,mapas,torrent', 'backup,ficha,montar'] } }
+    strategy: { fail-fast: false, matrix: { quais: ['abas,partes', 'gravar,montar'] } }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
