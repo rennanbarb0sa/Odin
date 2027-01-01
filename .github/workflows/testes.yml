@@ -34,13 +34,26 @@ jobs:
         shell: powershell
         run: |
           Set-Culture pt-BR; $ruins = @()
-          foreach ($t in @(Get-ChildItem testes -Filter *.ps1 | Where-Object { $_.Name -ne 'instalar.ps1' })) {
+          foreach ($t in @(Get-ChildItem testes -Filter *.ps1 | Where-Object { $_.Name -notin 'instalar.ps1', 'conversor.ps1' })) {
             Write-Host "::group::$($t.Name)"
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $t.FullName; if ($LASTEXITCODE -ne 0) { $ruins += $t.Name }
             Write-Host '::endgroup::'
           }
           if ($ruins.Count) { throw "Falharam: $($ruins -join ', ')" }
           Write-Host 'Todos os testes das partes passaram.'
+
+  conversor:
+    runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { parte: [midia, doc] } }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Converter de verdade em cada formato
+        shell: powershell
+        run: |
+          Set-Culture pt-BR
+          foreach ($p in 'imagemagick', 'libreoffice-fresh', 'ghostscript', 'qpdf') { choco install $p -y --no-progress | Select-Object -Last 3 | Out-Host }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File testes\conversor.ps1 -So ${{ matrix.parte }}; exit $LASTEXITCODE
 
   instalar:
     runs-on: windows-latest
