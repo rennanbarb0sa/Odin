@@ -1,0 +1,7 @@
+conv-vazio;pConversor|conv;6;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; Build-PdfTools ''
+conv-audio;pConversor|conv;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; $script:CvFmtAba='Áudio'; Update-CvFmt
+conv-imagem;pConversor|conv;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; $script:CvFmtAba='Imagem'; Update-CvFmt
+conv-fila;pConversor|conv;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; New-Item -ItemType Directory -Force C:\am | Out-Null; foreach($n in 'Show ao vivo.mp4','Musica.flac','Ferias.heic'){[IO.File]::WriteAllBytes("C:\am\$n",(New-Object byte[] 3200000))}; Set-CvFmt 'MP4-720P'; Add-CvArquivos @(Get-ChildItem C:\am -File | % FullName); $script:CvFmtAba='Vídeo'; Update-CvFmt
+doc-vazio;pConversor|pdf;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores
+doc-fila;pConversor|pdf;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; New-Item -ItemType Directory -Force C:\bm | Out-Null; foreach($n in 'Contrato.docx','Gastos 2026.xlsx','Aula.pptx','Boleto.pdf'){[IO.File]::WriteAllBytes("C:\bm\$n",(New-Object byte[] 320000))}; Add-CvArquivos @(Get-ChildItem C:\bm -File | % FullName)
+doc-ferr;pConversor|pdf;3;foreach($k in @($script:CvMotores.Keys)){$script:CvT[$k]='C:\x\x.exe'}; Show-CvMotores; Build-PdfTools ''; $script:CvDocModo='ferr'; Set-CvTab 'pdf'

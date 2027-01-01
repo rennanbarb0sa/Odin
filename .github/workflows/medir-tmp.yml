@@ -1,0 +1,41 @@
+name: Medir temporario
+on: { push: { branches: ['claude/conversores-tmp'] } }
+permissions: { contents: read }
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 9
+    strategy: { fail-fast: false, matrix: { cena: ['1300x860', '1300x860c'] } }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\medir.ps1 ${{ matrix.cena }} a
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'm-${{ matrix.cena }}', path: 'C:\fotos' }
+  conversor:
+    runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { parte: [midia, doc] } }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Converter de verdade em cada formato
+        shell: powershell
+        run: |
+          Set-Culture pt-BR
+          foreach ($p in 'imagemagick', 'libreoffice-fresh', 'ghostscript', 'qpdf') { choco install $p -y --no-progress | Select-Object -Last 3 | Out-Host }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File testes\conversor.ps1 -So ${{ matrix.parte }}; exit $LASTEXITCODE
+
+
+  guardar:
+    needs: [medir]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fotos, merge-multiple: true }
+      - run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add fotos; git commit -m "Fotos"; git push origin HEAD:claude/conversores-tmp-fotos --force
