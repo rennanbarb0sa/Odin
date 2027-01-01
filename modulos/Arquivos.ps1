@@ -47,11 +47,11 @@ $miMapaAbrir.Add_Click({ $c = Get-ArqSel $lvMapa 'Caminho'; if ($c) { Start-Proc
 $miMapaCopiar.Add_Click({ $c = Get-ArqSel $lvMapa 'Caminho'; if ($c) { [Windows.Clipboard]::SetText($c); Log 'Caminho copiado.' } })
 $miMapaLixeira.Add_Click({ $c = Get-ArqSel $lvMapa 'Caminho'; if (Send-Lixeira $c) { Run-Mapa } })
 function Set-ArqAba([string]$a) {
-    foreach ($x in @(@($tabArqMapa, $bdArqMapa, 'Mapa'), @($tabArqMaiores, $bdArqMaiores, 'Maiores'), @($tabArqDup, $bdArqDup, 'Dup'))) {
+    foreach ($x in @(@($tabArqGanhos, $bdArqGanhos, 'Ganhos'), @($tabArqMapa, $bdArqMapa, 'Mapa'), @($tabArqMaiores, $bdArqMaiores, 'Maiores'), @($tabArqDup, $bdArqDup, 'Dup'))) {
         $on = $x[2] -eq $a; $x[1].Visibility = if ($on) { 'Visible' } else { 'Collapsed' }
         if ($on) { $x[0].ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $x[0].Style = $win.FindResource('Ghost') } }
 }
-foreach ($b in @($tabArqMapa, $tabArqMaiores, $tabArqDup)) { $b.Add_Click({ param($s) Set-ArqAba ([string]$s.Tag) }) }
+foreach ($b in @($tabArqGanhos, $tabArqMapa, $tabArqMaiores, $tabArqDup)) { $b.Add_Click({ param($s) Set-ArqAba ([string]$s.Tag) }) }
 foreach ($d in @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -in 'Fixed', 'Removable' })) { [void]$cbMaioresDisco.Items.Add($d.Name.TrimEnd('\')) }; if ($cbMaioresDisco.Items.Count) { $cbMaioresDisco.SelectedIndex = 0 }
 $btnMaiores.Add_Click({
     $raiz = "$($cbMaioresDisco.SelectedItem)\"; $tipo = "$($cbMaioresTipo.SelectedItem.Content)"; $tMaiores.Text = "Procurando em $raiz ... (pode levar alguns minutos)"; $lvMaiores.ItemsSource = $null

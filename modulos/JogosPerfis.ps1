@@ -321,6 +321,8 @@ function Invoke-RodinLink([string]$l) {
 }
 $script:AbrirTimer = New-Object Windows.Threading.DispatcherTimer; $script:AbrirTimer.Interval = [TimeSpan]::FromMilliseconds(700)
 $script:AbrirTimer.Add_Tick({
+    # clicaram no ícone com o ROdin já aberto: traz a janela para a frente
+    if ($script:RodinUnico -and $script:RodinUnico.WaitOne(0)) { Show-Odin; $tp = $win.Topmost; $win.Topmost = $true; $win.Topmost = $tp; Log 'O ROdin já estava aberto: mostrei a janela.' }
     $fa = Join-Path $env:TEMP 'rodin-abrir.txt'; if (Test-Path $fa) { $l = (Get-Content $fa -Raw -EA SilentlyContinue); Remove-Item $fa -Force -EA SilentlyContinue; Invoke-RodinLink "$l".Trim() }
     # aviso do overlay: jogo em tela cheia exclusiva (o overlay não aparece nesse modo)
     $fo = Join-Path $env:APPDATA 'Odin\overlay-aviso.txt'

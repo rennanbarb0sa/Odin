@@ -145,20 +145,20 @@ $script:PaletaFuncoes = @(
     @('Hibernação (hiberfil.sys)', 'pOtimizar|sis', 'hibernar hiberfil espaco'), @('Plano de energia Desempenho Máximo', 'pOtimizar|sis', 'energia desempenho maximo'),
     @('Modo de Jogo e Game DVR', 'pOtimizar|sis', 'game dvr modo de jogo gravacao'), @('Perfis de jogos', 'pOtimizar', 'jogos perfil cod call of duty steam dota'),
     @('Agendamento de GPU (HAGS)', 'pOtimizar|sis', 'hags gpu agendamento'), @('Telemetria e anúncios', 'pOtimizar|sis', 'telemetria privacidade anuncios bing'),
-    @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao', 'boot tempo ligar'), @('Dispositivos Android: celular, tablet, TV e TV Box', 'pDispositivos', 'android celular tablet tv box aparelhos dispositivos conectar adb'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
+    @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao|boot', 'boot tempo ligar'), @('Dispositivos Android: celular, tablet, TV e TV Box', 'pDispositivos', 'android celular tablet tv box aparelhos dispositivos conectar adb'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
     @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp'), @('Ferramentas de PDF', 'pConversor|pdf', 'pdf juntar dividir comprimir ocr word'),
     @('Downloads', 'pConversor|dl', 'downloads baixar videos youtube instagram tiktok download video'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
     @('Instalar programas', 'pProgramas', 'instalar programas winget kit'), @('Atualizar programas', 'pProgramas', 'atualizar programas update'),
-    @('Desinstalar e apps pré-instalados', 'pDesinstalar', 'desinstalar bloatware remover apps'), @('Backup antes de formatar', 'pBackup', 'backup formatar wifi drivers copiar'),
-    @('Reparar o Windows (SFC, DISM)', 'pReparo', 'reparar sfc dism chkdsk erro'), @('Pontos de restauração', 'pReparo', 'restauracao ponto'),
-    @('Velocidade da internet', 'pRede', 'internet velocidade speedtest ping'), @('DNS', 'pRede', 'dns cloudflare'), @('Monitor do provedor (Anatel)', 'pRede', 'provedor anatel relatorio'),
+    @('Desinstalar e apps pré-instalados', 'pDesinstalar|apps', 'desinstalar bloatware remover apps'), @('Backup antes de formatar', 'pBackup', 'backup formatar wifi drivers copiar'),
+    @('Reparar o Windows (SFC, DISM)', 'pReparo', 'reparar sfc dism chkdsk erro'), @('Pontos de restauração', 'pReparo|pontos', 'restauracao ponto'),
+    @('Velocidade da internet', 'pRede|vel', 'internet velocidade speedtest ping'), @('DNS', 'pRede|diag', 'dns cloudflare'), @('Monitor do provedor (Anatel)', 'pRede|prov', 'provedor anatel relatorio'),
     @('Drivers', 'pDrivers', 'driver nvidia amd intel impressora'), @('Monitor: resolução e Hz', 'pPerifericos', 'monitor hz resolucao brilho tela pixels'),
     @('Mouse, teclado e headset', 'pPerifericos', 'mouse teclado headset microfone som controle webcam polling'),
     @('Celular Android', 'pAndroid', 'celular android adb whatsapp fotos'), @('Tablet Android', 'pAndroid', 'tablet galaxy tab android adb fotos backup'), @('Smart TV', 'pTv', 'tv android tv controle remoto'), @('TV Box', 'pTv', 'tv box tvbox chromecast fire tv mi box controle remoto'),
-    @('Pendrive ROdin', 'pPendrive', 'pendrive portatil'), @('Tema, cor e aparência', 'pConfig', 'tema cor destaque aparencia claro escuro'),
-    @('Alertas e manutenção automática', 'pConfig', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Loadouts: armas meta do Call of Duty', 'pOtimizar|load', 'loadout loadouts arma meta mw4 warzone vantagens equipamento classe codigo'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
+    @('Pendrive ROdin', 'pPendrive', 'pendrive portatil'), @('Tema, cor e aparência', 'pConfig|apar', 'tema cor destaque aparencia claro escuro'),
+    @('Alertas e manutenção automática', 'pConfig|ini', 'alerta temperatura manutencao automatica'), @('Overlay', 'pOverlay', 'overlay fps'), @('Loadouts: armas meta do Call of Duty', 'pOtimizar|load', 'loadout loadouts arma meta mw4 warzone vantagens equipamento classe codigo'), @('Teste de mapas', 'pDesempenho', 'teste mapas fps medir partida relatorio')
 )
 $script:PaletaAcoes = @(
     @{ N = 'Iniciar ou encerrar o Modo Partida'; K = 'modo partida jogar'; A = { if ($script:Partida) { Stop-Partida } else { if (-not $wpPartidaProcs.Children.Count) { Load-PartidaProcs }; Start-Partida } } }
@@ -166,8 +166,8 @@ $script:PaletaAcoes = @(
     @{ N = 'Esvaziar a Lixeira'; K = 'lixeira esvaziar'; A = { if (Confirm 'Esvaziar a Lixeira? Os arquivos dela serão apagados de vez.') { try { Clear-RecycleBin -Force -EA Stop; Log 'Lixeira esvaziada.' } catch { Log "Não foi possível esvaziar: $($_.Exception.Message)" } } } }
     @{ N = 'Mostrar ou esconder o overlay'; K = 'overlay mostrar esconder'; A = { Switch-Overlay } }
     @{ N = 'Abrir a Central Desfazer'; K = 'desfazer voltar central'; A = { Show-CentralDesfazer } }
-    @{ N = 'Criar ponto de restauração'; K = 'ponto restauracao criar'; A = { Go-Page 'pReparo'; $btnCriarPonto.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
-    @{ N = 'Testar a velocidade da internet'; K = 'testar internet velocidade'; A = { Go-Page 'pRede'; Start-Speed } }
+    @{ N = 'Criar ponto de restauração'; K = 'ponto restauracao criar'; A = { Go-Page 'pReparo|pontos'; $btnCriarPonto.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
+    @{ N = 'Testar a velocidade da internet'; K = 'testar internet velocidade'; A = { Go-Page 'pRede|vel'; Start-Speed } }
 )
 function Get-PaletaItens([string]$q) {
     $qq = Get-SemAcento $q.Trim(); $acao = $false
@@ -180,7 +180,7 @@ function Get-PaletaItens([string]$q) {
     foreach ($a in $script:PaletaAcoes) { if (& $bate "$($a.N) $($a.K)") { [void]$res.Add(@{ Grupo = 'AÇÕES'; N = $a.N; T = 'acao'; A = $a.A }) } }
     if (-not $acao) {
         foreach ($it in $script:NavPaginas) { if (& $bate "$($it[2])") { [void]$res.Add(@{ Grupo = 'PÁGINAS'; N = $it[2]; T = 'pagina'; P = $it[0] }) } }
-        if ($qq) { foreach ($f in $script:PaletaFuncoes) { if (& $bate "$($f[0]) $($f[2])") { $pn = ($script:NavPaginas | Where-Object { $_[0] -eq ($f[1] -replace '\|sis$', '') } | Select-Object -First 1); [void]$res.Add(@{ Grupo = 'FUNÇÕES'; N = "$($f[0])"; Sub = $(if ($pn) { $pn[2] } else { '' }); T = 'pagina'; P = $f[1] }) } } }
+        if ($qq) { foreach ($f in $script:PaletaFuncoes) { if (& $bate "$($f[0]) $($f[2])") { $pn = ($script:NavPaginas | Where-Object { $_[0] -eq ($f[1] -replace '\|(?!conv|pdf|dl).*$', '') } | Select-Object -First 1); [void]$res.Add(@{ Grupo = 'FUNÇÕES'; N = "$($f[0])"; Sub = $(if ($pn) { $pn[2] } else { '' }); T = 'pagina'; P = $f[1] }) } } }
     }
     , $res
 }
@@ -403,16 +403,16 @@ function Set-TempRow($k, $v, $w, $c) {
 }
 # Janela estreita: a coluna da direita desce para baixo da esquerda e o texto dos medidores vai para baixo do anel
 function Set-Empilha($Gd, [bool]$Um) {
-    $Gd.ColumnDefinitions[1].Width = if ($Um) { New-Object Windows.GridLength 0 } else { New-Object Windows.GridLength 3, 'Star' }
+    $Gd.ColumnDefinitions[1].Width = if ($Um) { New-Object Windows.GridLength 0 } else { New-Object Windows.GridLength $(if ($Gd.Tag) { [double]$Gd.Tag } else { 3 }), 'Star' }
     foreach ($c in $Gd.Children) { if ($c.Tag -ne 'esq') { [Windows.Controls.Grid]::SetColumn($c, [int](-not $Um)); [Windows.Controls.Grid]::SetRow($c, [int]$Um) } }
 }
 function Set-PaginaLargura([double]$W) {
-    if ($W -le 0) { return }; $um = $W -lt 860; if ($script:PagEstreita -eq $um) { return }; $script:PagEstreita = $um
+    if ($W -le 0) { return }; $um = $W -lt 860; $ugAtalhos.Columns = if ($W -lt 1000) { 3 } else { 6 }; if ($script:PagEstreita -eq $um) { return }; $script:PagEstreita = $um
     $ugFicha.Columns = if ($um) { 2 } else { 3 }; [Windows.Controls.DockPanel]::SetDock($spTlDir, $(if ($um) { 'Top' } else { 'Right' })); $spTlDir.Margin = if ($um) { '0,0,0,8' } else { '8,0,0,8' }; $spTlDir.HorizontalAlignment = 'Left'; [Windows.Controls.DockPanel]::SetDock($spTlNum, $(if ($um) { 'Bottom' } else { 'Right' })); $spTlNum.Margin = if ($um) { '-18,10,0,0' } else { '16,0,0,0' }; $wpFichaSeg.MaxWidth = if ($um) { 250 } else { 520 }
-    foreach ($g in $gPnA, $gPnB, $gLpA, $gTlA) { $g.Children[0].Tag = 'esq'; Set-Empilha $g $um }; $ugAtalhos.Columns = if ($um) { 3 } else { 2 }
+    foreach ($g in $gPnA, $gLpA, $gTlA) { $g.Children[0].Tag = 'esq'; Set-Empilha $g $um }; $ugLimpExtra.Columns = if ($um) { 1 } else { 3 }; Set-PainelColunas; [Windows.Controls.DockPanel]::SetDock($spInBotoes, $(if ($um) { 'Bottom' } else { 'Right' })); $spInBotoes.Margin = $(if ($um) { '0,10,0,-8' } else { '12,0,0,-8' })
     foreach ($k in 'Cpu', 'Gpu', 'Ram') { $x = $script:G[$k]; [Windows.Controls.Grid]::SetColumn($x.Txt, [int](-not $um)); [Windows.Controls.Grid]::SetRow($x.Txt, [int]$um); [Windows.Controls.Grid]::SetColumnSpan($x.Txt, $(if ($um) { 2 } else { 1 })); [Windows.Controls.Grid]::SetColumnSpan($x.Anel, $(if ($um) { 2 } else { 1 })); $x.Anel.HorizontalAlignment = 'Left'; $x.Txt.Margin = if ($um) { '4,8,0,0' } else { '16,0,0,0' } }
 }
-foreach ($pg in $pPainel, $pLimpeza, $pMeuPC, $pLinha) { $pg.Add_SizeChanged({ param($o, $e) Set-PaginaLargura $e.NewSize.Width }) }
+foreach ($pg in $pPainel, $pLimpeza, $pMeuPC, $pLinha, $pInicializacao) { $pg.Add_SizeChanged({ param($o, $e) Set-PaginaLargura $e.NewSize.Width }) }
 function Set-GaugeTag($k, [string]$Txt, [string]$Nv) {
     $g = $script:G[$k].Tag; $g.Visibility = if ($Txt) { 'Visible' } else { 'Collapsed' }; $g.Child.Text = $Txt; $c = switch ($Nv) { 'crit' { @('#3B1E22', '#FF99A4') } 'warn' { @('#3A2F1A', '#FCE100') } default { @('#1F2F25', '#86EFAC') } }; $g.Background = Brush $c[0]; $g.Child.Foreground = Brush $c[1]
 }
@@ -551,7 +551,7 @@ function Build-Aparencia {
     foreach ($n in $script:Temas.Keys) { $tm = $script:Temas[$n]; $bc = New-Object Windows.Media.BrushConverter
         $b = New-Object Windows.Controls.Button; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,10,10'; $b.Tag = $n; $b.Padding = '6'; if ($n -eq $tAtual) { $b.BorderBrush = Brush $AccentHex; $b.BorderThickness = 2 }
         $sp = New-Object Windows.Controls.StackPanel
-        $mini = New-Object Windows.Controls.Border; $mini.Width = 104; $mini.Height = 62; $mini.CornerRadius = 6; $mini.Background = $bc.ConvertFromString($tm.Bg); $mini.BorderBrush = $bc.ConvertFromString($tm.CardBorda); $mini.BorderThickness = 1
+        $mini = New-Object Windows.Controls.Border; $mini.Width = 104; $mini.Height = 50; $mini.CornerRadius = 6; $mini.Background = $bc.ConvertFromString($tm.Bg); $mini.BorderBrush = $bc.ConvertFromString($tm.CardBorda); $mini.BorderThickness = 1
         $g = New-Object Windows.Controls.Grid; $c1 = New-Object Windows.Controls.ColumnDefinition; $c1.Width = 26; [void]$g.ColumnDefinitions.Add($c1); [void]$g.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition))
         $nav = New-Object Windows.Controls.StackPanel; $nav.Margin = '4,6,2,0'; foreach ($k in 0..3) { $r = New-Object Windows.Controls.Border; $r.Height = 4; $r.CornerRadius = 2; $r.Margin = '0,0,0,4'; $r.Background = if ($k -eq 0) { Brush $AccentHex } else { $bc.ConvertFromString($tm.GhostBorda) }; [void]$nav.Children.Add($r) }
         $area = New-Object Windows.Controls.Border; $area.Background = $bc.ConvertFromString($tm.Area); $area.CornerRadius = 4; $area.Margin = '0,4,4,4'; [Windows.Controls.Grid]::SetColumn($area, 1)

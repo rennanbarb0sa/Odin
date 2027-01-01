@@ -204,11 +204,11 @@ function Update-Top($s) {
     if (-not $lst.Count) { if ($script:TopModo -eq 'disk') { $t = New-Object Windows.Controls.TextBlock; $t.Text = 'Medindo... (nenhum programa usando o disco agora)'; $t.Foreground = Brush '#9A9AA5'; [void]$spTop.Children.Add($t) }; return }
     $max = if ($script:TopModo -eq 'cpu') { [math]::Max(1, [double]$lst[0].Cpu) } elseif ($script:TopModo -eq 'disk') { [math]::Max(1, [double]$lst[0].Io) } else { [math]::Max(1, [double]$lst[0].Bytes) }
     foreach ($p in $lst) {
-        $g = New-Object Windows.Controls.Grid; $g.Margin = '0,5,0,5'
-        foreach ($w in @(5, 'Star'), @(6, 'Star'), @(78, 'Pixel'), @(68, 'Pixel'), @(54, 'Pixel')) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = New-Object Windows.GridLength $w[0], $w[1]; $g.ColumnDefinitions.Add($c) }
+        $g = New-Object Windows.Controls.Grid; $g.Margin = '0,3,0,3'
+        foreach ($w in @(1, 'Star'), @(74, 'Pixel'), @(66, 'Pixel'), @(48, 'Pixel')) { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = New-Object Windows.GridLength $w[0], $w[1]; $g.ColumnDefinitions.Add($c) }
         $n = New-Object Windows.Controls.TextBlock; $n.Text = $p.Nome + $(if ($p.Qtd -gt 1) { "  ($($p.Qtd))" } else { '' }); $n.ToolTip = $n.Text; $n.TextTrimming = 'CharacterEllipsis'; $n.VerticalAlignment = 'Center'; $n.Margin = '0,0,12,0'
         $vv = if ($script:TopModo -eq 'cpu') { [double]$p.Cpu } elseif ($script:TopModo -eq 'disk') { [double]$p.Io } else { [double]$p.Bytes }
-        $b = New-Object Windows.Controls.ProgressBar; $b.Maximum = 100; $b.Value = 100 * $vv / $max; $b.Height = 6; $b.VerticalAlignment = 'Center'; $b.Foreground = Brush $AccentHex
+        $b = New-Object Windows.Controls.ProgressBar; $b.Maximum = 100; $b.Value = 100 * $vv / $max; $b.Height = 4; $b.Margin = '0,3,12,0'; $b.Foreground = Brush $AccentHex   # a barra fica embaixo do nome
         $vm = New-Object Windows.Controls.TextBlock; $vm.Text = (Fmt $p.Bytes); $vm.TextAlignment = 'Right'; $vm.VerticalAlignment = 'Center'; $vm.Foreground = Brush $(if ($script:TopModo -eq 'mem') { '#FFFFFF' } else { '#B9B9C2' })
         $vc = New-Object Windows.Controls.TextBlock; $vc.Text = $(if ($script:TopModo -eq 'disk') { "$(Fmt $p.Io)/s" } else { '{0:N0}%' -f $p.Cpu }); $vc.TextAlignment = 'Right'; $vc.VerticalAlignment = 'Center'; $vc.Foreground = Brush $(if ($script:TopModo -eq 'mem') { '#B9B9C2' } else { '#FFFFFF' })
         $bf = New-Object Windows.Controls.TextBlock; $bf.VerticalAlignment = 'Center'; $bf.TextAlignment = 'Right'
@@ -216,8 +216,8 @@ function Update-Top($s) {
             $bf.Text = 'Fechar'; $bf.Foreground = Brush '#FF99A4'; $bf.Cursor = 'Hand'; $bf.FontSize = 12; $bf.Tag = $p
             $bf.Add_MouseLeftButtonUp({ param($x) $pp = $x.Tag; if (Confirm "Fechar $($pp.Nome)? O que não estiver salvo nele será perdido." -Titulo 'Fechar programa' -Botao 'Fechar') { Get-Process -Name $pp.Proc -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue; Log "Fechado: $($pp.Nome)" } })
         }
-        [Windows.Controls.Grid]::SetColumn($b, 1); [Windows.Controls.Grid]::SetColumn($vm, 2); [Windows.Controls.Grid]::SetColumn($vc, 3); [Windows.Controls.Grid]::SetColumn($bf, 4)
-        [void]$g.Children.Add($n); [void]$g.Children.Add($b); [void]$g.Children.Add($vm); [void]$g.Children.Add($vc); [void]$g.Children.Add($bf); [void]$spTop.Children.Add($g)
+        $nb = New-Object Windows.Controls.StackPanel; [void]$nb.Children.Add($n); [void]$nb.Children.Add($b); [Windows.Controls.Grid]::SetColumn($vm, 1); [Windows.Controls.Grid]::SetColumn($vc, 2); [Windows.Controls.Grid]::SetColumn($bf, 3)
+        [void]$g.Children.Add($nb); [void]$g.Children.Add($vm); [void]$g.Children.Add($vc); [void]$g.Children.Add($bf); [void]$spTop.Children.Add($g)
     }
 }
 $btnTopMem.Add_Click({ $script:TopModo = 'mem'; $Sync.TopModo = 'mem'; if ($Sync.Stats) { Update-Top $Sync.Stats } })

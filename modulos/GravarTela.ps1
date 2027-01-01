@@ -14,6 +14,19 @@ namespace GrNative { public static class W {
 [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
 [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int t);
+// janela que o Windows deixou escondida (app da Loja suspenso): tem título, mas não aparece na tela
+public static bool Escondida(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
+[StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+[DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmRect(IntPtr h, int a, out RECT v, int t);
+[DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+[DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+public static bool Existe(IntPtr h) { return IsWindow(h) && !Escondida(h); }
+public static bool Restaurar(IntPtr h) { if (!IsIconic(h)) return false; ShowWindow(h, 9); return true; }
+// onde a janela está na tela, sem a sombra: esquerda, topo, direita, base
+public static int[] Lugar(IntPtr h) { RECT r; return DwmRect(h, 9, out r, 16) == 0 ? new int[] { r.L, r.T, r.R, r.B } : null; }
 } }
 '@
 } catch {}
@@ -22,6 +35,7 @@ $script:GrCfgFile = Join-Path $(if ($script:OdinCfgDir) { $script:OdinCfgDir } e
 $script:GrRec = $null          # gravação em andamento
 $script:GrDisp = @{ Mic = @(); Cam = @(); Sis = @() }
 $script:GrEnc = 'libx264'
+$script:GrFila = $false       # o FFmpeg instalado aceita -thread_queue_size na entrada? (os novos recusam e fecham na hora)
 $script:GrGifSrc = $null
 $script:GrFigSrc = $null
 $script:GrUltimo = @{}
@@ -43,7 +57,8 @@ foreach ($e in @('h264_nvenc', 'h264_amf', 'h264_qsv')) {
     $r = Invoke-Cv $ff @('-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30', '-frames:v', '5', '-c:v', $e, '-f', 'null', '-') $null $null
     if ($r.Code -eq 0) { $enc = $e; break }
 }
-Send 'GrDisp' @{ Mic = @($mic | Select-Object -Unique); Cam = @($cam | Select-Object -Unique); Enc = $enc }
+$fila = (Invoke-Cv $ff @('-hide_banner', '-loglevel', 'error', '-thread_queue_size', '64', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=5', '-frames:v', '1', '-f', 'null', '-') $null $null).Code -eq 0
+Send 'GrDisp' @{ Fila = $fila; Mic = @($mic | Select-Object -Unique); Cam = @($cam | Select-Object -Unique); Enc = $enc }
 '@)
 
 $script:GrJobJuntar = [scriptblock]::Create($script:CvRunner + @'
@@ -191,14 +206,17 @@ $script:GrXaml = @'
                       <Ellipse x:Name="elRec">
                         <Ellipse.Fill><RadialGradientBrush GradientOrigin="0.35,0.3" Center="0.4,0.35" RadiusX="0.75" RadiusY="0.75"><GradientStop Color="#EA6363" Offset="0"/><GradientStop Color="#B92E2E" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
                       </Ellipse>
-                      <Ellipse Width="38" Height="38" Fill="White"/>
+                      <Ellipse x:Name="elGrIni" Width="38" Height="38" Fill="White"/>
+                      <Rectangle x:Name="rcGrParar" Width="36" Height="36" RadiusX="6" RadiusY="6" Fill="White" Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                      <Trigger Property="Tag" Value="gravando"><Setter TargetName="elGrIni" Property="Visibility" Value="Collapsed"/><Setter TargetName="rcGrParar" Property="Visibility" Value="Visible"/></Trigger>
                       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="elRec" Property="Opacity" Value="0.88"/></Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </Button.Template>
               </Button>
+              <TextBlock x:Name="tGrGravando" FontWeight="SemiBold" TextAlignment="Center" Margin="0,16,0,-10" Visibility="Collapsed"/>
               <TextBlock FontSize="11" Foreground="#9A9AA5" TextAlignment="Center" Margin="0,16,0,0"><Run Text="Ctrl+Shift+R"/><Run Text=" grava e para"/><LineBreak/><Run Text="Ctrl+Shift+P"/><Run Text=" pausa"/></TextBlock>
             </StackPanel>
           </Grid>
@@ -534,9 +552,10 @@ function Update-GrAlvo {
         if ($script:GrMons.Count -le 1) { $cbGrAlvo.Visibility = 'Collapsed' }
     } elseif ($m -eq 'janela') {
         $btnGrAtualizarJanelas.Visibility = 'Visible'
-        $script:GrJanelas = @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.Id -ne $PID } | Sort-Object MainWindowTitle | Select-Object -ExpandProperty MainWindowTitle -Unique)
-        foreach ($t in $script:GrJanelas) { [void]$cbGrAlvo.Items.Add($t) }; if ($cbGrAlvo.Items.Count) { $cbGrAlvo.SelectedIndex = 0 }
-        $tGrAlvo.Text = 'a janela não pode ficar minimizada'
+        $script:GrJanelas = @{}
+        foreach ($p in @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.Id -ne $PID -and [GrNative.W]::Existe($_.MainWindowHandle) })) { if (-not $script:GrJanelas.ContainsKey($p.MainWindowTitle)) { $script:GrJanelas[$p.MainWindowTitle] = $p.MainWindowHandle } }
+        foreach ($t in @($script:GrJanelas.Keys | Sort-Object)) { [void]$cbGrAlvo.Items.Add($t) }; if ($cbGrAlvo.Items.Count) { $cbGrAlvo.SelectedIndex = 0 }
+        $tGrAlvo.Text = 'deixe a janela na frente e no mesmo lugar enquanto grava'
     } else {
         $cbGrAlvo.Visibility = 'Collapsed'
         $tGrAlvo.Text = 'ao gravar, você arrasta para marcar a área (Esc cancela)'
@@ -581,16 +600,16 @@ function Get-GrCamPos { switch ([string]$script:GrCfg.CamPos) { 'Canto inf. esqu
 function Build-GrArgs([string]$out, [bool]$soVideo) {
     $c = $script:GrRec.Cap
     $fps = if ($soVideo) { '30' } else { [string]$script:GrCfg.Fps }
+    $fila = @(if ($script:GrFila) { '-thread_queue_size'; '1024' })
     $a = New-Object System.Collections.ArrayList
-    [void]$a.AddRange(@('-hide_banner', '-loglevel', 'error', '-y', '-thread_queue_size', '1024', '-f', 'gdigrab', '-framerate', $fps, '-draw_mouse', $(if ($script:GrCfg.Mouse) { '1' } else { '0' })))
-    if ($c.Tipo -eq 'janela') { [void]$a.AddRange(@('-i', "title=$($c.Titulo)")) }
-    elseif ($c.Tipo -eq 'regiao') { [void]$a.AddRange(@('-offset_x', "$($c.X)", '-offset_y', "$($c.Y)", '-video_size', "$($c.W)x$($c.H)", '-i', 'desktop')) }
+    [void]$a.AddRange(@(@('-hide_banner', '-loglevel', 'error', '-y') + $fila + @('-f', 'gdigrab', '-framerate', $fps, '-draw_mouse', $(if ($script:GrCfg.Mouse) { '1' } else { '0' }))))
+    if ($c.Tipo -eq 'regiao') { [void]$a.AddRange(@('-offset_x', "$($c.X)", '-offset_y', "$($c.Y)", '-video_size', "$($c.W)x$($c.H)", '-i', 'desktop')) }
     else { [void]$a.AddRange(@('-i', 'desktop')) }
     $n = 1; $mic = $null; $sis = $null; $cam = $null
     if (-not $soVideo) {
-        if ($script:GrRec.Mic) { [void]$a.AddRange(@('-thread_queue_size', '1024', '-f', 'dshow', '-audio_buffer_size', '50', '-i', "audio=$($script:GrRec.Mic)")); $mic = $n; $n++ }
-        if ($script:GrRec.Sis) { [void]$a.AddRange(@('-thread_queue_size', '1024', '-f', 'dshow', '-audio_buffer_size', '50', '-i', "audio=$($script:GrRec.Sis)")); $sis = $n; $n++ }
-        if ($script:GrRec.Cam) { [void]$a.AddRange(@('-thread_queue_size', '1024', '-f', 'dshow', '-rtbufsize', '200M', '-i', "video=$($script:GrRec.Cam)")); $cam = $n; $n++ }
+        if ($script:GrRec.Mic) { [void]$a.AddRange(@($fila + @('-f', 'dshow', '-audio_buffer_size', '50', '-i', "audio=$($script:GrRec.Mic)"))); $mic = $n; $n++ }
+        if ($script:GrRec.Sis) { [void]$a.AddRange(@($fila + @('-f', 'dshow', '-audio_buffer_size', '50', '-i', "audio=$($script:GrRec.Sis)"))); $sis = $n; $n++ }
+        if ($script:GrRec.Cam) { [void]$a.AddRange(@($fila + @('-f', 'dshow', '-rtbufsize', '200M', '-i', "video=$($script:GrRec.Cam)"))); $cam = $n; $n++ }
     }
     $alt = switch ($script:GrCfg.Qual) { '720p' { 720 } '1080p' { 1080 } default { 0 } }
     $esc = if ($soVideo -or -not $alt) { 'scale=trunc(iw/2)*2:trunc(ih/2)*2' } else { "scale=-2:'trunc(min($alt,ih)/2)*2'" }
@@ -603,7 +622,7 @@ function Build-GrArgs([string]$out, [bool]$soVideo) {
     if ($null -ne $mic -and $null -ne $sis) { [void]$a.AddRange(@('-map', '[a]')) } elseif ($null -ne $mic) { [void]$a.AddRange(@('-map', "$($mic):a")) } elseif ($null -ne $sis) { [void]$a.AddRange(@('-map', "$($sis):a")) }
     [void]$a.AddRange((Get-GrEncArgs $(if ($soVideo) { '18' } else { '23' })))
     if ($null -ne $mic -or $null -ne $sis) { [void]$a.AddRange(@('-c:a', 'aac', '-b:a', '160k')) }
-    [void]$a.Add($out)
+    [void]$a.AddRange(@('-flush_packets', '1', '-cluster_time_limit', '1000', $out))   # escreve no disco a cada segundo: se cair no meio, o que já gravou fica
     , @($a)
 }
 function Start-GrProc([string[]]$argv) {
@@ -617,8 +636,18 @@ function Start-GrProc([string[]]$argv) {
 function Start-GrSegmento {
     $r = $script:GrRec; $r.N++
     $seg = Join-Path $r.Tmp ("parte{0:D3}.mkv" -f $r.N); [void]$r.Segs.Add($seg)
-    $r.Proc = Start-GrProc (Build-GrArgs $seg $r.SoVideo)
+    $r.Proc = $null; try { $r.Proc = Start-GrProc (Build-GrArgs $seg $r.SoVideo) } catch { $r.Falha = $_.Exception.GetBaseException().Message }
     $r.Inicio = Get-Date; $r.Pausado = $false
+}
+# Grava o pedaço da tela onde a janela está. Pelo nome da janela, o FFmpeg só recebe preto dos programas que desenham pela placa de vídeo (Configurações, navegadores, Terminal...)
+function Get-GrCapJanela($h) {
+    if (-not $h -or -not [GrNative.W]::Existe($h)) { return $null }
+    if ([GrNative.W]::Restaurar($h)) { Start-Sleep -Milliseconds 400 }   # estava minimizada: espera abrir
+    $l = [GrNative.W]::Lugar($h); if (-not $l) { return $null }
+    $v = [Windows.Forms.SystemInformation]::VirtualScreen
+    $x = [math]::Max($l[0], $v.Left); $y = [math]::Max($l[1], $v.Top); $w = [math]::Min($l[2], $v.Right) - $x; $a = [math]::Min($l[3], $v.Bottom) - $y
+    if ($w -lt 16 -or $a -lt 16) { return $null }
+    @{ Tipo = 'regiao'; X = $x; Y = $y; W = [int][math]::Floor($w / 2) * 2; H = [int][math]::Floor($a / 2) * 2; Janela = $h }
 }
 function Start-GrGravacao([string]$destino) {
     if ($script:GrRec) { return }
@@ -627,7 +656,8 @@ function Start-GrGravacao([string]$destino) {
     $modo = if ($soVideo) { 'area' } else { $script:GrCfg.Modo }
     $cap = $null
     if ($modo -eq 'area') { $cap = Select-GrArea; if (-not $cap) { return }; $cap.Tipo = 'regiao' }
-    elseif ($modo -eq 'janela') { if (-not $cbGrAlvo.SelectedItem) { Log 'Escolha uma janela para gravar.'; return }; $cap = @{ Tipo = 'janela'; Titulo = [string]$cbGrAlvo.SelectedItem } }
+    elseif ($modo -eq 'janela') { if (-not $cbGrAlvo.SelectedItem) { Log 'Escolha uma janela para gravar.'; return }; $cap = Get-GrCapJanela $script:GrJanelas[[string]$cbGrAlvo.SelectedItem]
+        if (-not $cap) { Update-GrAlvo; Show-Aviso 'A janela escolhida não está mais aberta. A lista foi atualizada: escolha de novo e grave.' 'Nada foi gravado'; return } }
     else { $m = $script:GrMons[[math]::Max(0, $cbGrAlvo.SelectedIndex)]; if (-not $m -or $m.Todas -or $script:GrMons.Count -eq 1) { $cap = @{ Tipo = 'tudo' } } else { $cap = @{ Tipo = 'regiao'; X = $m.X; Y = $m.Y; W = [int]($m.W / 2) * 2; H = [int]($m.H / 2) * 2 } } }
     $tmp = Join-Path (Get-GrTmp) ('rec-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $script:GrRec = @{ Destino = $destino; SoVideo = $soVideo; Cap = $cap; Tmp = $tmp; Segs = (New-Object System.Collections.ArrayList); N = 0; Acum = [TimeSpan]::Zero; Pausado = $false
@@ -638,6 +668,7 @@ function Start-GrGravacao([string]$destino) {
     $script:GrRec.Rapido = [bool]$script:GrRapidoGravando; $script:GrRapidoGravando = $false
     Show-GrBarra
     if (-not $script:GrRec.Rapido) { $script:GrWin.WindowState = 'Minimized' }
+    if ($cap.Janela) { [void][GrNative.W]::SetForegroundWindow($cap.Janela) }
     $script:GrRec.Conta = $conta
     if (-not $soVideo) { try { Start-GrCliques } catch {} }
     if ($conta -le 0) { Start-GrSegmento }
@@ -654,18 +685,33 @@ function Stop-GrProc($pr) {
     try { $pr.P.StandardInput.Write('q'); $pr.P.StandardInput.Flush() } catch {}
     if (-not $pr.P.WaitForExit(8000)) { try { $pr.P.Kill() } catch {} }
 }
-function Stop-GrGravacao([bool]$descartar) {
+# O FFmpeg fechou sem ninguém pedir: explica em português o que houve
+function Get-GrMotivo([string]$erro) {
+    if ($erro -match 'No space left') { return 'O disco ficou sem espaço.' }
+    if ($erro -match '(?i)dshow|audio=|video=|Could not (find|run|enumerate)') { return 'O Windows não liberou o microfone, o som do PC ou a webcam. Desligue na página Gravar tela o que não for usar, ou feche o programa que está usando, e grave de novo.' }
+    $l = @($erro -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -First 1
+    'O FFmpeg, que faz a gravação, fechou sozinho.' + $(if ($l) { "`n`nMotivo: $(([string]$l).Trim())" })
+}
+function Switch-GrGravacao { if ($script:GrRec) { Stop-GrGravacao $false } else { Start-GrGravacao 'video' } }
+function Stop-GrGravacao([bool]$descartar, [switch]$Sozinha) {
     $r = $script:GrRec; if (-not $r) { return }
     $script:GrTimer.Stop()
     if ($r.Proc) { Stop-GrProc $r.Proc }
     $erro = ''; try { if ($r.Proc -and $r.Proc.Err.Wait(2000)) { $erro = $r.Proc.Err.Result } } catch {}
     try { Stop-GrCliques } catch {}
-    Close-GrBarra; $script:GrRec = $null
+    if ($r.Falha) { $erro = $r.Falha }
+    Close-GrBarra; $script:GrRec = $null; Update-GrBotao
     if ($r.Rapido) { try { if ($script:GrRapido) { Update-GrRapido; $script:GrRapido.W.Show() } } catch {} }
     else { $script:GrWin.WindowState = 'Normal'; [void]$script:GrWin.Activate() }
     if ($descartar) { Remove-Item -LiteralPath $r.Tmp -Recurse -Force -EA SilentlyContinue; Log 'Gravação descartada.'; return }
     if (-not @($r.Segs).Count) { Log 'Nada foi gravado.'; return }
-    if ($erro.Trim()) { Log ('FFmpeg: ' + (($erro -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' ')) }
+    if ($erro.Trim()) { Log ('FFmpeg: ' + (($erro -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 4) -join ' ')) }
+    if ($Sozinha) {
+        $motivo = Get-GrMotivo $erro
+        $tem = @($r.Segs | Where-Object { (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).Length -gt 1000 }).Count
+        Log ('A gravação parou sozinha. ' + ($motivo -replace '\s+', ' '))
+        if (-not $tem) { Remove-Item -LiteralPath $r.Tmp -Recurse -Force -EA SilentlyContinue; Show-Aviso $motivo 'Nada foi gravado'; return }
+    }
     if ($r.Destino -eq 'video') {
         $base = 'Gravação {0:yyyy-MM-dd HH-mm-ss}' -f (Get-Date)
         $ext = switch ([string]$script:GrCfg.Fmt) { 'MKV' { 'mkv' } 'WebM' { 'webm' } default { 'mp4' } }
@@ -674,6 +720,7 @@ function Stop-GrGravacao([bool]$descartar) {
     } else {
         Start-Task 'Preparar trecho gravado' $script:GrJobJuntar @{ Ff = $script:CvT.ffmpeg; Segs = @($r.Segs); Tmp = $r.Tmp; Dir = $r.Tmp; Base = 'trecho'; Ext = 'mp4'; Destino = $r.Destino; Manter = $false }
     }
+    if ($Sozinha) { Show-Aviso "$motivo`n`nO que foi gravado até ali está sendo salvo." 'A gravação parou antes da hora' }
 }
 
 # ---------------------------------------------------------------- Barrinha flutuante
@@ -697,19 +744,24 @@ function Show-GrBarra {
     $script:GrBarra = @{ W = $b; T = $tt; P = $bp; Dot = $dot }
     $b.Show(); Update-GrBarra
 }
+# Botão vermelho da página: enquanto grava, vira o botão de parar e mostra o tempo
+function Update-GrBotao {
+    $r = $script:GrRec
+    $btnGrGravar.Tag = if ($r) { 'gravando' } else { $null }
+    $btnGrGravar.ToolTip = if ($r) { 'Parar e salvar (Ctrl+Shift+R)' } else { 'Começar a gravar (Ctrl+Shift+R)' }
+    $tGrGravando.Visibility = if ($r) { 'Visible' } else { 'Collapsed' }
+    if ($r -and $script:GrBarra) { $tGrGravando.Text = [string]$script:GrBarra.T.Text }
+}
 function Update-GrBarra {
     $r = $script:GrRec; $g = $script:GrBarra; if (-not $r -or -not $g) { return }
-    if ($r.Conta -gt 0) { $g.T.Text = "Começa em $($r.Conta)"; $g.P.IsEnabled = $false; return }
+    if ($r.Conta -gt 0) { $g.T.Text = "Começa em $($r.Conta)"; $g.P.IsEnabled = $false; Update-GrBotao; return }
     $g.P.IsEnabled = $true
     $t = $r.Acum; if (-not $r.Pausado -and $r.Inicio) { $t += ((Get-Date) - $r.Inicio) }
     $g.T.Text = '{0:00}:{1:00}' -f [math]::Floor($t.TotalMinutes), $t.Seconds
     $g.P.Content = if ($r.Pausado) { 'Continuar' } else { 'Pausar' }
     $g.Dot.Fill = if ($r.Pausado) { Brush '#F5B83D' } else { Brush '#FF5C6C' }
-    if ($r.Proc -and -not $r.Pausado -and $r.Proc.P.HasExited) {
-        $e = ''; try { $e = $r.Proc.Err.Result } catch {}
-        Log ('A gravação parou sozinha. ' + (($e -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' '))
-        Stop-GrGravacao $false
-    }
+    Update-GrBotao
+    if ($r.Falha -or ($r.Proc -and -not $r.Pausado -and $r.Proc.P.HasExited)) { Stop-GrGravacao $false -Sozinha }
 }
 function Close-GrBarra { if ($script:GrBarra) { try { $script:GrBarra.W.Close() } catch {}; $script:GrBarra = $null } }
 
@@ -717,16 +769,17 @@ function Close-GrBarra { if ($script:GrBarra) { try { $script:GrBarra.W.Close() 
 function Register-GrAtalhos {
     try {
         $h = (New-Object Windows.Interop.WindowInteropHelper $script:GrWin).Handle; if ($h -eq [IntPtr]::Zero) { return }
-        [void][GrNative.W]::RegisterHotKey($h, 0xB001, 0x6, 0x52)   # Ctrl+Shift+R
-        [void][GrNative.W]::RegisterHotKey($h, 0xB002, 0x6, 0x50)   # Ctrl+Shift+P
-        [void][GrNative.W]::RegisterHotKey($h, 0xB003, 0x6, 0x47)   # Ctrl+Shift+G (gravador rápido)
+        $script:GrAtalhoFora = @()
+        foreach ($x in @(@(0xB001, 0x52, 'Ctrl+Shift+R'), @(0xB002, 0x50, 'Ctrl+Shift+P'), @(0xB003, 0x47, 'Ctrl+Shift+G'))) {
+            if (-not [GrNative.W]::RegisterHotKey($h, $x[0], 0x6, $x[1])) { $script:GrAtalhoFora += $x[2]; Log "$($x[2]) já está em uso por outro programa. No Gravar tela, use os botões." }
+        }
         $src = [Windows.Interop.HwndSource]::FromHwnd($h)
         $src.AddHook([Windows.Interop.HwndSourceHook] {
             param([IntPtr]$hwnd, [int]$msg, [IntPtr]$wParam, [IntPtr]$lParam, [ref]$handled)
             if ($msg -eq 0x0312) {
                 $id = $wParam.ToInt32()
-                if ($id -eq 0xB001) { if ($script:GrRec) { Stop-GrGravacao $false } else { Start-GrGravacao 'video' } }
-                elseif ($id -eq 0xB002) { Set-GrPausa }
+                if ($id -eq 0xB001) { Switch-GrGravacao | Out-Null }
+                elseif ($id -eq 0xB002) { Set-GrPausa | Out-Null }
                 elseif ($id -eq 0xB003) { try { Show-GrRapido } catch {} }
             }
             [IntPtr]::Zero })
@@ -853,7 +906,7 @@ function Show-GrRapido {
     }
     # botão vermelho
     $rec = [Windows.Markup.XamlReader]::Parse('<Button xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="72" Height="72" Cursor="Hand" ToolTip="Gravar (Ctrl+Shift+R)" Margin="4,0,0,0"><Button.Template><ControlTemplate TargetType="Button"><Grid><Ellipse Fill="#24EA6363" Margin="-5"/><Ellipse><Ellipse.Fill><RadialGradientBrush GradientOrigin="0.35,0.3"><GradientStop Color="#EA6363" Offset="0"/><GradientStop Color="#B92E2E" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse><Ellipse Width="22" Height="22" Fill="White"/></Grid></ControlTemplate></Button.Template></Button>')
-    $rec.Add_Click({ $script:GrRapido.W.Hide(); $script:GrRapidoGravando = $true; Start-GrGravacao 'video'; if (-not $script:GrRec) { $script:GrRapidoGravando = $false; $script:GrRapido.W.Show() } })
+    $rec.Add_Click({ if ($script:GrRec) { Stop-GrGravacao $false; return }; $script:GrRapido.W.Hide(); $script:GrRapidoGravando = $true; Start-GrGravacao 'video'; if (-not $script:GrRec) { $script:GrRapidoGravando = $false; $script:GrRapido.W.Show() } })
     [void]$linha.Children.Add($rec)
     [void]$sp.Children.Add($linha)
     $bd.Child = $sp; $w.Content = $bd
@@ -1049,7 +1102,7 @@ function Init-GravarTela {
     # Opções, lista, atalhos, gravador rápido
     $btnGrOpcoes.Add_Click({ $bdGrOpcoes.Visibility = if ($bdGrOpcoes.Visibility -eq 'Visible') { 'Collapsed' } else { 'Visible' } })
     $btnGrLista.Add_Click({ if ($bdGrLista.Visibility -eq 'Visible') { $bdGrLista.Visibility = 'Collapsed' } else { Update-GrRecentes; $bdGrLista.Visibility = 'Visible'; $bdGrLista.BringIntoView() } })
-    $btnGrAtalhos.Add_Click({ Show-Aviso "Ctrl + Shift + R   começa e para a gravação`nCtrl + Shift + P   pausa e continua`nCtrl + Shift + G   abre o Gravador rápido`nEsc   cancela a escolha da área`n`nFuncionam com o ROdin minimizado ou na bandeja." 'Atalhos do Gravar tela' })
+    $btnGrAtalhos.Add_Click({ Show-Aviso "Ctrl + Shift + R   começa e para a gravação`nCtrl + Shift + P   pausa e continua`nCtrl + Shift + G   abre o Gravador rápido`nEsc   cancela a escolha da área`n`nFuncionam com o ROdin minimizado ou na bandeja.$(if ($script:GrAtalhoFora) { "`n`nEm uso por outro programa agora: $($script:GrAtalhoFora -join ', ')." })" 'Atalhos do Gravar tela' })
     $btnGrRapido.Add_Click({ Show-GrRapido })
     $chkGrCliques.IsChecked = [bool]$script:GrCfg.Cliques; $chkGrCliques.Add_Click({ $script:GrCfg.Cliques = [bool]$chkGrCliques.IsChecked; Save-GrCfg })
     Set-GrSeg $wpGrFmt @('MP4', 'MKV', 'WebM') ([string]$script:GrCfg.Fmt) 'Fmt'
@@ -1068,7 +1121,7 @@ function Init-GravarTela {
         Update-GrBarra })
 
     $Handlers['GrDisp'] = { param($v)
-        $script:GrEnc = $v.Enc
+        $script:GrEnc = $v.Enc; $script:GrFila = [bool]$v.Fila
         $sis = @($v.Mic | Where-Object { $_ -match '(?i)stereo mix|mixagem|virtual-audio-capturer|what u hear|wave out|loopback|cable output' })
         $mic = @($v.Mic | Where-Object { $sis -notcontains $_ })
         $script:GrDisp = @{ Mic = $mic; Cam = @($v.Cam | Where-Object { $_ -notmatch '(?i)screen-capture-recorder|obs virtual' }); Sis = $sis }
@@ -1117,7 +1170,7 @@ function Init-GravarTela {
     $btnGrInstalar.Add_Click({ Install-CvMotores @(@('ffmpeg', 'magick') | Where-Object { -not $script:CvT[$_] }) })
     $btnGrMudarPasta.Add_Click({ $p = Pick-CvPasta 'Onde salvar as gravações' $script:GrCfg.Pasta; if ($p) { $script:GrCfg.Pasta = $p; Save-GrCfg; $tGrPasta.Text = $p; Update-GrRecentes; Update-GrResumo } })
     $btnGrAtualizarJanelas.Add_Click({ Update-GrAlvo })
-    $btnGrGravar.Add_Click({ Start-GrGravacao 'video' })
+    $btnGrGravar.Add_Click({ Switch-GrGravacao })
     $chkGrMic.IsChecked = [bool]$script:GrCfg.MicOn; $chkGrSis.IsChecked = [bool]$script:GrCfg.SisOn; $chkGrCam.IsChecked = [bool]$script:GrCfg.CamOn; $chkGrMouse.IsChecked = [bool]$script:GrCfg.Mouse
     $chkGrMic.Add_Click({ $script:GrCfg.MicOn = [bool]$chkGrMic.IsChecked; Save-GrCfg; try { Update-GrRapido } catch {} })
     $chkGrSis.Add_Click({ $script:GrCfg.SisOn = [bool]$chkGrSis.IsChecked; Save-GrCfg; try { Update-GrRapido } catch {} })

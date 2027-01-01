@@ -44,13 +44,15 @@ $tManut.Text = if ($chkManut.IsChecked) { "Agendada: toda $($cbManutDia.Selected
 $tSobre.Text = "ROdin · central do PC, celular e TV`nPasta do programa: $(Split-Path $script:OdinPs1)`nDados: $DataDir`nSe mudar a pasta do ROdin de lugar, ligue de novo as opções automáticas."
 $btnAbrirDados.Add_Click({ Start-Process explorer.exe $DataDir })
 # ---------- Configurações: busca, seções e novos cartões
-$script:CfgCartoes = @($bdCfgAparencia, $gdCfgIni, $bdCfgNet, $bdCfgManut, $bdCfgTeclas, $bdCfgBackup, $bdCfgDados, $bdCfgSobre)
-foreach ($c in $script:CfgCartoes) {
-    $b = New-Object Windows.Controls.Button; $b.Content = ("$($c.Tag)" -split '\|')[0]; $b.Tag = $c; $b.Style = $win.FindResource('Ghost'); $b.Margin = '0,0,6,6'; $b.MinHeight = 28; $b.Padding = '10,2'; $b.FontSize = 12
-    $b.Add_Click({ param($s) $tbCfgBusca.Text = ''; $s.Tag.BringIntoView() }); [void]$wpCfgSecoes.Children.Add($b) }
+$script:CfgCartoes = @($bdCfgAparencia, $bdCfgTamanho, $gdCfgIni, $bdCfgNet, $bdCfgManut, $bdCfgTeclas, $bdCfgBackup, $bdCfgDados, $bdCfgSobre)
+New-SubAbas $wpCfgSecoes @(@('Aparência', $bdCfgAparencia), @('Tamanho e atalhos', $bdCfgTamanho), @('Inicialização e alertas', @($gdCfgIni, $bdCfgTeclas)), @('Manutenção e backup', @($bdCfgManut, $bdCfgBackup)), @('Internet e privacidade', @($bdCfgNet, $bdCfgDados)), @('Sobre e atualizações', $bdCfgSobre)) ''
+$script:PagAbas['pConfig'] = @{ Wp = $wpCfgSecoes; Ids = @{ apar = 'Aparência'; tam = 'Tamanho e atalhos'; ini = 'Inicialização e alertas'; manut = 'Manutenção e backup'; priv = 'Internet e privacidade'; sobre = 'Sobre e atualizações' } }
+# clicar numa aba sai da busca; a busca procura em todas as abas
+foreach ($b in $wpCfgSecoes.Children) { $b.Add_Click({ param($s) $n = $s.Tag.N; $tbCfgBusca.Text = ''; Set-SubAba $wpCfgSecoes $n }) }
 $tbCfgBusca.Add_TextChanged({
     $q = (Get-SemAcento $tbCfgBusca.Text.Trim()).ToLower(); $tCfgBuscaDica.Visibility = if ($q) { 'Collapsed' } else { 'Visible' }
-    foreach ($c in $script:CfgCartoes) { $txt = (Get-SemAcento ("$($c.Tag)")).ToLower(); $c.Visibility = if (-not $q -or $txt.Contains($q)) { 'Visible' } else { 'Collapsed' } } })
+    if (-not $q) { Set-SubAba $wpCfgSecoes ([string]$wpCfgSecoes.Tag.Atual); return }
+    foreach ($c in $script:CfgCartoes) { $txt = (Get-SemAcento ("$($c.Tag)")).ToLower(); $c.Visibility = if ($txt.Contains($q)) { 'Visible' } else { 'Collapsed' } } })
 $tCfgDados.Text = "O ROdin guarda configurações, histórico e relatórios em: $DataDir"
 $btnAbrirDados2.Add_Click({ Start-Process explorer.exe $DataDir })
 $btnLimparHistAtiv.Add_Click({ if (Confirm 'Apagar o histórico da barra de Atividade e o arquivo de log?' -Titulo 'Limpar histórico' -Botao 'Apagar') { try { $txtLog.Clear(); [void]$script:LogTudo.Clear(); if (Test-Path $LogFile) { Clear-Content $LogFile -EA SilentlyContinue } } catch {}; Log 'Histórico de atividade limpo.' } })
@@ -95,7 +97,7 @@ public static class RodinHot {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     public static int Frente() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return (int)p; }
     static Queue<int> q = new Queue<int>();
-    public static IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg == 0x312) { lock (q) q.Enqueue(w.ToInt32()); handled = true; } return IntPtr.Zero; }
+    public static IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg == 0x312 && w.ToInt64() >= 701 && w.ToInt64() <= 703) { lock (q) q.Enqueue(w.ToInt32()); handled = true; } return IntPtr.Zero; }
     public static int Take() { lock (q) { return q.Count > 0 ? q.Dequeue() : 0; } }
 }
 '@ } catch {}

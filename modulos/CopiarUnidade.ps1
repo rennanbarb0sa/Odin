@@ -80,13 +80,15 @@ function New-SubAbas($wp, [object[]]$abas, [string]$chave) {
     $ini = $abas[0][0]; if ($chave -and $script:Cfg["Aba$chave"]) { $ini = [string]$script:Cfg["Aba$chave"] }; Set-SubAba $wp $ini
 }
 function Set-SubAba($wp, [string]$nome) {
-    $info = $wp.Tag; if (-not (@($info.Abas | ForEach-Object { $_[0] }) -contains $nome)) { $nome = $info.Abas[0][0] }
+    $info = $wp.Tag; if (-not (@($info.Abas | ForEach-Object { $_[0] }) -contains $nome)) { $nome = $info.Abas[0][0] }; $info.Atual = $nome; $script:AbaSozinha = $null
     foreach ($a in $info.Abas) { foreach ($el in @($a[1])) { if ($el) { $el.Visibility = 'Collapsed' } } }
     foreach ($a in $info.Abas) { if ($a[0] -eq $nome) { foreach ($el in @($a[1])) { if ($el) { $el.Visibility = 'Visible' } } } }
     foreach ($b in $wp.Children) { if ($b.Tag.N -eq $nome) { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) } else { $b.Style = $win.FindResource('Ghost') } }
     if ($info.Chave) { $script:Cfg["Aba$($info.Chave)"] = $nome }
+    # aba nova começa do topo
+    $pr = $wp; while ($pr -and $pr -isnot [Windows.Controls.ScrollViewer]) { $pr = [Windows.LogicalTreeHelper]::GetParent($pr) }; if ($pr) { $pr.ScrollToTop() }
     # na aba Relógio, os cartões do celular saem da tela
-    if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $ugMobVisao, $gdMobBase, $bdMobRodape, $spApkMob) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) }; $spApkRel.Visibility = $(if ($nome -eq 'Relógio') { 'Visible' } else { 'Collapsed' }) }
+    if ($info.Chave -eq 'Mobile') { foreach ($el in $bdMobHero, $bdMobRodape, $spApkMob) { $el.Visibility = $(if ($nome -eq 'Relógio') { 'Collapsed' } else { 'Visible' }) }; $spApkRel.Visibility = $(if ($nome -eq 'Relógio') { 'Visible' } else { 'Collapsed' }) }
 }
 function Get-CopTarefa { "Odin - Backup semanal" }
 # >>> cop-semanal
@@ -209,10 +211,11 @@ $btnUsbFechar.Add_Click({ $bdUsb.Visibility = 'Collapsed' })
 function Go-Page([string]$tag) {
     if ($tag -eq 'pOtimizar|sis') { Go-Page 'pOtimizar'; Set-OtzTab 'Sistema'; return }
     if ($tag -eq 'pOtimizar|load') { Go-Page 'pOtimizar'; Set-OtzTab 'Loadouts'; return }
+    if ($tag -match '^(\w+)\|(\w+)$' -and $script:PagAbas[$matches[1]]) { $pa = $script:PagAbas[$matches[1]]; $ab = $matches[2]; Go-Page $matches[1]; if ($pa.Ids[$ab]) { Set-SubAba $pa.Wp $pa.Ids[$ab] }; return }
     foreach ($it in $Nav.Items) { if ($it.Tag -eq $tag) { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
     foreach ($it in $Nav.Items) { if ("$($it.Tag)" -like "$tag|*") { $Nav.SelectedItem = $it; try { $it.BringIntoView() } catch {}; return } }
 }
-$btnNetSpeed.Add_Click({ Go-Page 'pRede' })
+$btnNetSpeed.Add_Click({ Go-Page 'pRede|vel' })
 $btnDrivesDet.Add_Click({ Go-Page 'pDiscos' })
 
 # ---------------------------------------------------------------- Painel: "Precisa de atenção" e atalhos
@@ -229,7 +232,7 @@ function Update-Atencao($s) {
     }
     $ub = Get-UltimoBoot
     if ($ub -eq [datetime]::MinValue -or ((Get-Date) - $ub).TotalDays -gt 14) {
-        [void]$av.Add(@{ T = $(if ($ub -eq [datetime]::MinValue) { 'O Windows não está medindo o tempo de boot.' } else { "Tempo de boot sem medição desde $($ub.ToString('dd/MM'))." }); S = 'Tempo de boot sem medição'; B = 'Ver'; A = { Go-Page 'pInicializacao' } })
+        [void]$av.Add(@{ T = $(if ($ub -eq [datetime]::MinValue) { 'O Windows não está medindo o tempo de boot.' } else { "Tempo de boot sem medição desde $($ub.ToString('dd/MM'))." }); S = 'Tempo de boot sem medição'; B = 'Ver'; A = { Go-Page 'pInicializacao|boot' } })
     }
     try { $c = [IO.DriveInfo]'C'; if ($c.AvailableFreeSpace / $c.TotalSize -lt 0.10) { [void]$av.Add(@{ T = "O disco C: está quase cheio ($(Fmt $c.AvailableFreeSpace) livres)."; S = 'Disco C: quase cheio'; B = 'Limpar'; A = { Go-Page 'pLimpeza' } }) } } catch {}
     if ($s -and $s.Uptime -and $s.Uptime.TotalDays -gt 7) { [void]$av.Add(@{ T = "O PC está ligado há $([int]$s.Uptime.TotalDays) dias. Reiniciar deixa tudo mais leve."; S = "PC ligado há $([int]$s.Uptime.TotalDays) dias"; B = $null; A = $null }) }
@@ -278,7 +281,14 @@ Build-Atalhos
 function Get-PainelCartoes {
     [ordered]@{ 'Avisos e saúde do PC' = @($bdFaixa); 'Medidores (CPU, GPU, RAM e temperatura)' = @($ugGauges); 'Gráfico de uso' = @($bdUso); 'Atalhos' = @($bdAtalhos); 'Programas usando mais agora' = @($bdTop); 'Unidades' = @($spSecDiscos, $btnDrivesDet); 'Rede' = @($spSecRede, $btnNetSpeed); 'Monitor' = @($spSecMon, $btnMonGuia) }
 }
-function Apply-PainelOcultos { $oc = @($script:Cfg.PainelOcultos); $cs = Get-PainelCartoes; foreach ($k in $cs.Keys) { foreach ($c in $cs[$k]) { if ($c) { $c.Visibility = if ($oc -contains $k) { 'Collapsed' } else { 'Visible' } } } }; $bdOutros.Visibility = if (@('Unidades', 'Rede', 'Monitor' | Where-Object { $oc -notcontains $_ }).Count) { 'Visible' } else { 'Collapsed' } }
+# gráfico, programas e discos lado a lado; o que estiver escondido em Personalizar cede o lugar (na janela estreita, um embaixo do outro)
+function Set-PainelColunas {
+    $um = [bool]$script:PagEstreita; $u = $bdUso.Visibility -eq 'Visible'; $t = $bdTop.Visibility -eq 'Visible'; $gl = { param($v) New-Object Windows.GridLength $v, 'Star' }
+    $gPnEsq.ColumnDefinitions[0].Width = & $gl $(if ($um) { 1 } elseif ($u) { 4 } else { 0 }); $gPnEsq.ColumnDefinitions[1].Width = & $gl $(if ($um -or -not $t) { 0 } else { 5.6 })
+    [Windows.Controls.Grid]::SetColumn($bdTop, [int](-not $um)); [Windows.Controls.Grid]::SetRow($bdTop, [int]$um)
+    $gPnA.ColumnDefinitions[0].Width = & $gl $(if ($um -or $u -or $t) { 5 } else { 0 })
+}
+function Apply-PainelOcultos { $oc = @($script:Cfg.PainelOcultos); $cs = Get-PainelCartoes; foreach ($k in $cs.Keys) { foreach ($c in $cs[$k]) { if ($c) { $c.Visibility = if ($oc -contains $k) { 'Collapsed' } else { 'Visible' } } } }; $bdOutros.Visibility = if (@('Unidades', 'Rede', 'Monitor' | Where-Object { $oc -notcontains $_ }).Count) { 'Visible' } else { 'Collapsed' }; Set-PainelColunas }
 $btnPainelPers.Add_Click({
     $cm = New-Object Windows.Controls.ContextMenu; $oc = @($script:Cfg.PainelOcultos)
     foreach ($k in (Get-PainelCartoes).Keys) {

@@ -222,9 +222,11 @@ function Build-Tweaks {
     $script:BtnPerfil.Add_Click({ Apply-PerfilOtz }); [Windows.Controls.DockPanel]::SetDock($script:BtnPerfil, 'Right'); [void]$pd.Children.Add($script:BtnPerfil)
     $pt = New-Object Windows.Controls.StackPanel; $pt.VerticalAlignment = 'Center'
     $h1 = New-Object Windows.Controls.TextBlock; $h1.Text = 'Escolha um perfil'; $h1.Style = $win.FindResource('H2'); $h1.Margin = '0'; [void]$pt.Children.Add($h1)
-    $h2 = New-Object Windows.Controls.TextBlock; $h2.Text = 'Aplica um conjunto pronto. Dá para ajustar item por item embaixo.'; $h2.Style = $win.FindResource('Sub'); $h2.FontSize = 12; [void]$pt.Children.Add($h2)
+    $h2 = New-Object Windows.Controls.TextBlock; $h2.Text = 'Aplica um conjunto pronto. Dá para ajustar item por item nas outras abas.'; $h2.Style = $win.FindResource('Sub'); $h2.FontSize = 12; [void]$pt.Children.Add($h2)
     $script:WpPerfis = New-Object Windows.Controls.WrapPanel; $script:WpPerfis.Margin = '0,8,0,0'; [void]$pt.Children.Add($script:WpPerfis)
-    [void]$pd.Children.Add($pt); $pc.Child = $pd; [void]$spTweaks.Children.Add($pc)
+    [void]$pd.Children.Add($pt); $pc.Child = $pd
+    # cada grupo de ajustes numa aba, para não virar uma lista comprida
+    $wpG = New-Object Windows.Controls.WrapPanel; $wpG.Margin = '0,0,0,12'; [void]$spTweaks.Children.Add($wpG); $abas = @()
     if (-not $script:PerfilOtz) { $script:PerfilOtz = 'Gamer' }
     Build-PerfisOtz
     foreach ($grp in @(@('Jogos e desempenho', { $GrupoJogos -contains $_.Id }), @('Privacidade e anúncios', { $_.Id -in @('tips', 'bing', 'telemetry') }), @('Visual e segundo plano', { $GrupoJogos -notcontains $_.Id -and $_.Id -notin @('tips', 'bing', 'telemetry') }))) {
@@ -234,8 +236,9 @@ function Build-Tweaks {
         $lista = @($Tweaks | Where-Object $grp[1])
         if ($grp[0] -eq 'Jogos e desempenho') { $lista = @($GrupoJogos | ForEach-Object { $id = $_; $Tweaks | Where-Object { $_.Id -eq $id } }) }
         foreach ($t in $lista) { [void]$sp.Children.Add((New-TweakRow $t)) }
-        $card.Child = $sp; [void]$spTweaks.Children.Add($card)
+        $card.Child = $sp; [void]$spTweaks.Children.Add($card); $abas += , @($grp[0], $card)
     }
+    [void]$spTweaks.Children.Add($pc); $abas += , @('Perfis prontos', $pc); New-SubAbas $wpG $abas ''
     $cs = ("$($script:HW.Cpu)" -replace '\s*\d+-Core Processor', '' -replace '\(R\)|\(TM\)|CPU', '' -replace '\s+', ' ').Trim()
     $gs = ("$($script:HW.Gpu)" -replace 'NVIDIA GeForce |AMD Radeon |\(R\)', '').Trim()
     $tOtzHw.Text = "Recomendações feitas para o seu PC: $cs e $gs"

@@ -22,6 +22,16 @@ Write-Host '== Abrir'
 $n = NAbriu; Start-Process "$app\ROdin.exe"; Conferir (Abriu $n) 'abriu pelo ROdin.exe e carregou até o fim'
 Conferir (-not (Test-GravavelPorUsuario $dados)) 'pasta de dados travada'; Fechar
 
+Write-Host '== Abrir de novo com ele já aberto'
+function NRodin { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*-File*Odin.ps1*' }).Count }
+function NaTela { [bool][Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty, 'ROdin'))) }
+function Espera([scriptblock]$c, [int]$seg = 60) { for ($i = 0; $i -lt $seg; $i++) { if (& $c) { return $true }; Start-Sleep 1 }; $false }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$n = NAbriu; Start-Process "$app\ROdin.exe" '-Bandeja'; Conferir (Abriu $n) 'iniciou na bandeja, como no início do Windows'; Start-Sleep 5; Conferir (-not (NaTela)) 'na bandeja, sem janela'
+Start-Process "$app\ROdin.exe"; Conferir (Espera { NaTela }) 'clicar no ícone mostra a janela'; Conferir (Espera { (NRodin) -eq 1 }) 'continua um ROdin só'; Conferir ((NAbriu) -eq $n + 1) 'nenhum outro carregou'; Fechar
+$n = NAbriu; Start-Process "$app\ROdin.exe" '-Bandeja'; Start-Sleep 3; Start-Process "$app\ROdin.exe"; Conferir (Abriu $n) 'clicar enquanto ele ainda carrega'; Conferir (Espera { NaTela }) 'a janela aparece quando termina'
+Conferir (Espera { (NRodin) -eq 1 }) 'e continua um ROdin só'; Conferir ((NAbriu) -eq $n + 1) 'só um carregou'; Fechar
+
 Write-Host '== Atualizar'
 $us = "$dados\atualizar.ps1"; $h = [regex]::Match($todo, "(?s)\`$script:UpdScriptTxt = @'\r?\n(.*?)\r?\n'@").Groups[1].Value; [IO.File]::WriteAllText($us, $h, (New-Object Text.UTF8Encoding $true))
 function Pacote([string]$v) { $d = "$dados\atualizar\t$v\x\Odin"; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "$app\*" $d -Recurse -Exclude 'unins*'; [IO.File]::WriteAllText("$d\Odin.ps1", $txt.Replace("`$OdinVersion = '$ver'", "`$OdinVersion = '$v'"), (New-Object Text.UTF8Encoding $true)); $d }

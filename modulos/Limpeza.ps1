@@ -75,7 +75,7 @@ function Get-LimpVazios($Tam, $Cats) { @($Cats | Where-Object { $Tam.ContainsKey
 # >>> limpeza-fim
 function Show-LimpItens {
     $cs = @(Get-CleanCats -Todas); $vz = @(Get-LimpVazios $script:LimpTam $cs); foreach ($c in $cs) { $el = $win.FindName("li_$($c.Id)"); if ($el) { $el.Visibility = if (@($vz | Where-Object { $_.Id -eq $c.Id }).Count) { 'Collapsed' } else { 'Visible' } } }
-    $spLimpConf.Visibility = if (@($vz | Where-Object { $_.Id -in 'downloads', 'lixeira', 'shader', 'browser', 'winold' }).Count -eq 5) { 'Collapsed' } else { 'Visible' }
+    $spLimpConf.Visibility = if (@($vz | Where-Object { $_.Id -in 'downloads', 'lixeira', 'shader', 'browser', 'winold' }).Count -eq 5) { 'Collapsed' } else { 'Visible' }; $bdLimpConf.Visibility = $spLimpConf.Visibility
     $tLimpVazios.Visibility = if ($vz.Count) { 'Visible' } else { 'Collapsed' }; $tLimpVazios.Text = "Sem nada para limpar: $((@($vz | ForEach-Object { $_.Nome }) -join ', '))."
     $nv = @(Get-Process -Name chrome, msedge, firefox -EA SilentlyContinue).Count -gt 0; $tg_browser.Child.Text = if ($nv) { 'navegador aberto' } else { 'seguro com ele fechado' }
 }
@@ -113,6 +113,6 @@ $btnLimpar.Add_Click({
 })
 $btnDismVer.Add_Click({ Start-Console 'Quanto a limpeza profunda libera (DISM)' 'DISM /Online /Cleanup-Image /AnalyzeComponentStore' })
 $btnDismClean.Add_Click({ Start-Console 'Limpeza profunda (DISM)' 'DISM /Online /Cleanup-Image /StartComponentCleanup' })
-$btnLimpAuto.Add_Click({ Go-Page 'pConfig' })
+$btnLimpAuto.Add_Click({ Go-Page 'pConfig|manut' })
 
 # fim: Limpeza
