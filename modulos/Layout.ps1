@@ -5,7 +5,7 @@
 $NavDef = @(
     @('INÍCIO', @(,@('pPainel', 'E80F', 'Painel'))),
     @('MEU PC', @(@('pMeuPC', 'E770', 'Ficha do PC'), @('pLinha', 'E81C', 'Linha do tempo'), @('pLuz', 'E82F', 'Conta de luz'), @('pLimpeza', 'E74D', 'Limpeza'), @('pOtimizar', 'E7FC', 'Central de jogos', 'dentro', @(@('pPartida', 'E7FC', 'Modo Partida'), @('pOverlay', 'E890', 'Overlay'), @('pDesempenho', 'E9D9', 'Desempenho'))), @('pInicializacao', 'E7E8', 'Inicialização'), @('pArquivos', 'E8B7', 'Arquivos'), @('pDiscos', 'EDA2', 'Discos'))),
-    @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'EA90', 'PDF'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
+    @('MÍDIA E DOCUMENTOS', @(@('pConversor|conv', 'E8AB', 'Converter'), @('pConversor|pdf', 'E8A5', 'Documentos'), @('pConversor|dl', 'E896', 'Downloads'), @('pGravar', 'E714', 'Gravar tela'))),
     @('PROGRAMAS', @(@('pProgramas', 'E719', 'Programas'), @('pDesinstalar', 'E71D', 'Desinstalador'))),
     @('MANUTENÇÃO', @(@('pBackup', 'E74E', 'Backup e formatação'), @('pReparo', 'E90F', 'Reparo e segurança'), @('pRede', 'E701', 'Rede e internet'), @('pDrivers', 'E896', 'Drivers'), @('pPerifericos', 'E765', 'Periféricos'))),
     @('DISPOSITIVOS', @(,@('pDispositivos', 'E772', 'Dispositivos Android', @(@('pAndroid', 'E8EA', 'Celular e tablet'), @('pTv', 'E7F4', 'TV e TV Box'))))),
@@ -148,7 +148,7 @@ $script:PaletaFuncoes = @(
     @('Programas que abrem com o Windows', 'pInicializacao', 'inicializacao boot startup abrir com windows'), @('Tempo de boot', 'pInicializacao|boot', 'boot tempo ligar'), @('Dispositivos Android: celular, tablet, TV e TV Box', 'pDispositivos', 'android celular tablet tv box aparelhos dispositivos conectar adb'), @('Quanto o PC gasta de luz', 'pLuz', 'energia conta luz consumo watts kwh reais tarifa'), @('Tela azul e desligou sozinho', 'pLinha', 'tela azul bsod travou desligou historico eventos o que mudou'),
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
-    @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp'), @('Ferramentas de PDF', 'pConversor|pdf', 'pdf juntar dividir comprimir ocr word'),
+    @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp flac gif mkv raw multimidia cortar'), @('Converter documentos e PDF', 'pConversor|pdf', 'documentos pdf word docx excel xlsx planilha powerpoint pptx epub juntar dividir comprimir ocr senha'),
     @('Downloads', 'pConversor|dl', 'downloads baixar videos youtube instagram tiktok download video'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
     @('Instalar programas', 'pProgramas', 'instalar programas winget kit'), @('Atualizar programas', 'pProgramas', 'atualizar programas update'),
     @('Desinstalar e apps pré-instalados', 'pDesinstalar|apps', 'desinstalar bloatware remover apps'), @('Backup antes de formatar', 'pBackup', 'backup formatar wifi drivers copiar'),
