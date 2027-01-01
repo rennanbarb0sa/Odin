@@ -1,5 +1,7 @@
-﻿ROdin 1.2.57 (31/12/2026)
+﻿ROdin 1.2.58 (01/01/2027)
 
+- ROdin: clicar no ícone com ele já aberto perto do relógio mostra a janela, em vez de abrir outro
+- Páginas com menos rolagem: Inicialização, Rede, Reparo, Desinstalador, Drivers e Configurações agora têm abas, e as listas ocupam o espaço da janela
 - Gravar tela: voltou a gravar. O FFmpeg novo recusava um ajuste antigo e fechava na hora: o contador sumia e nada era salvo
 - Gravar tela: o botão vermelho vira o botão de parar enquanto grava, e a página mostra o tempo
 - Gravar tela: se a gravação parar sozinha, aparece um aviso com o motivo, e o que já foi gravado é salvo
