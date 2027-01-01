@@ -1,0 +1,7 @@
+﻿conv-vazio               pConversor   conteudo   609 tela   693 = 0,88 telas
+conv-audio               pConversor   conteudo   609 tela   693 = 0,88 telas
+conv-imagem              pConversor   conteudo   609 tela   693 = 0,88 telas
+conv-fila                pConversor   conteudo   715 tela   693 = 1,03 telas
+doc-vazio                pConversor   conteudo   571 tela   693 = 0,82 telas
+doc-fila                 pConversor   conteudo   747 tela   693 = 1,08 telas
+doc-ferr                 pConversor   conteudo   613 tela   693 = 0,88 telas
