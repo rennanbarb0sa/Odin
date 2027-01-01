@@ -107,6 +107,14 @@ if (-not $So -or $So -eq 'doc') {
     # PDF só com imagem não tem texto para tirar
     $r = Converter @(Get-ChildItem $pa -Filter 'foto*.pdf')[0].FullName 'TXT' 'pdf'; Ok ($r.Estado -eq 'erro' -and $r.Msg -match 'OCR') "PDF escaneado para TXT: avisa ($($r.Msg))"
 
+    '== Ferramentas de PDF'
+    Set-CvTab 'pdf'; $pdf = "$pa\página.pdf"
+    foreach ($id in 'juntar', 'dividir', 'remover', 'girar', 'comprimir', 'img2pdf', 'marca', 'numerar', 'proteger') {
+        Show-PdfTool $id; Add-PdfArquivos $(if ($id -eq 'img2pdf') { "$in\foto 50%.png" } else { @($pdf, $pdf) }); if ($id -eq 'remover') { $tbPdfPaginas.Text = '2' }; if ($id -eq 'proteger') { $pbPdfSenha.Password = 'abc' }
+        Start-PdfTool; Ok ($tPdfStatus.Text -match '^Pronto' -and $tPdfStatus.Text -notmatch 'Erro') "$id $(if ($tPdfStatus.Text -notmatch '^Pronto' -or $tPdfStatus.Text -match 'Erro') { $tPdfStatus.Text })"
+    }
+    Show-PdfTool ''
+
     '== Cada arquivo na sua página'
     foreach ($f in @($script:CvFila)) { $f.Estado = 'ok'; Remove-CvItem $f.Id }
     Set-CvTab 'conv'; Add-CvArquivos @("$in\som.wav", $docx); Ok ($script:CvTab -eq 'conv' -and @($script:CvFila | Where-Object { $_.Row.Border.Visibility -eq 'Visible' }).Count -eq 1) 'documento no meio de mídias: fica na fila de Documentos'
