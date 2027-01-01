@@ -93,9 +93,9 @@ function Set-LayoutAparelho([string]$P, [string]$BtnApk, [double]$LarguraApk) {
     else { & $por $t 1 0 1 2; & $por $b 2 0 1 2; $t.Margin = $(if ($est) { '0,0,0,10' } else { '0,10,0,16' }); $t.TextAlignment = 'Center'; $t.HorizontalAlignment = 'Center' }
     # faixa do topo
     $hi = & $u "img${P}Hero"; $ht = & $u "t${P}HeroTit"; $hs = & $u "t${P}HeroSub"
-    $hero.Height = @(170, 140, 120)[$modo]; $hi.Height = @(164, 134, 84)[$modo]; $ht.FontSize = @(32, 24, 18)[$modo]; $hs.FontSize = @(16, 13.5, 12)[$modo]
+    $hero.Height = @(140, 110, 116)[$modo]; $hi.Height = @(134, 104, 62)[$modo]; $ht.FontSize = @(32, 24, 18)[$modo]; $hs.FontSize = @(16, 13.5, 12)[$modo]
     $ht.TextWrapping = $(if ($est) { 'Wrap' } else { 'NoWrap' }); $ht.TextTrimming = $(if ($est) { 'None' } else { 'CharacterEllipsis' }); $hi.Parent.Children[2].Margin = $(if ($est) { '18,0,12,0' } else { '26,0,16,0' })
-    if ($P -eq 'Mob') { $ugMobVisao.Columns = $(if ($est) { 2 } else { 4 }); $gdMobGeral.ColumnDefinitions[0].Width = & $gl $(if ($modo -eq 2) { 2 } else { 3 }) 'Star' }
+    if ($P -eq 'Mob') { $ugMobVisao.Columns = $(if ($est) { 2 } else { 4 }); $gdMobGeral.ColumnDefinitions[0].Width = & $gl $(if ($est) { 2 } else { 3 }) 'Star' }
 }
 $script:LayoutAp = @{}
 $bdMobHero.Add_SizeChanged({ try { Set-LayoutAparelho 'Mob' 'btnApk' 340 } catch { Log "Layout do Celular: $($_.Exception.Message)" } })
@@ -109,6 +109,7 @@ function Update-MobDevCard {
         $sub = @(); if ($d.Mod -and $d.Mod -ne $d.Nome) { $sub += $d.Mod }; if ($d.And) { $sub += "Android $($d.And)" }; if ($v -and $null -ne $v.Nv) { $sub += "bateria $($v.Nv)%" }
         $tMobDevSub.Text = $sub -join ' · '
         $btnMobDesconectar.Content = 'Desconectar'
+        if ($script:AbaSozinha -eq 'Mob') { $script:AbaSozinha = $null; Set-SubAba $wpMobAbas 'Visão geral' }   # estava em Conexão só porque não havia celular
         $tMobHeroChip.Text = 'Dispositivo conectado'; $tMobHeroChip.Foreground = Brush '#FF4ADE80'; $elMobHeroChip.Fill = Brush '#FF22C55E'; $bdMobHeroChip.Background = Brush '#1F22C55E'; $bdMobHeroChip.BorderBrush = Brush '#5922C55E'
         $bdMobConIc.BorderBrush = Brush '#6CCB5F'; $tMobConIc.Foreground = Brush '#6CCB5F'
         $via = if ($d.Via -eq 'Wi-Fi') { 'pelo Wi-Fi' } else { 'via cabo USB' }
@@ -259,7 +260,7 @@ $Handlers['MobVisao'] = { param($v)
     foreach ($i in $it) {
         $bd = New-Object Windows.Controls.Border; $bd.Style = $win.FindResource('Card'); $bd.Padding = '16,14'
         if ($i.Tip) { $bd.ToolTip = $i.Tip }
-        if ($i.A) { $bd.Cursor = 'Hand'; $bd.Tag = $i.A; $bd.Add_MouseLeftButtonUp({ param($s) if ($s.Tag -eq 'Limpeza') { Set-SubAba $wpMobAbas 'Visão geral'; try { $gdMobGeral.BringIntoView() } catch {} } else { Set-SubAba $wpMobAbas 'Backup' } }) }
+        if ($i.A) { $bd.Cursor = 'Hand'; $bd.Tag = $i.A; $bd.Add_MouseLeftButtonUp({ param($s) if ($s.Tag -eq 'Limpeza') { Set-SubAba $wpMobAbas 'Diagnóstico e limpeza' } else { Set-SubAba $wpMobAbas 'Backup' } }) }
         $dp = New-Object Windows.Controls.DockPanel; $dp.LastChildFill = $true
         $ic = New-ImgTile $i.Ic 58 58; $ic.Margin = '0,0,14,0'; $ic.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$dp.Children.Add($ic)
         if ($null -ne $i.Anel) { $an = New-Anel $i.Anel 56 $(if ($i.Ok) { $AccentHex } else { '#F5B83D' }); $an.Margin = '8,0,0,0'; $an.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($an, 'Right'); [void]$dp.Children.Add($an) }

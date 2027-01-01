@@ -145,7 +145,7 @@ function New-OvAjPrevia {
 
     $tela = [Windows.Controls.Border]::new()
     $tela.Background = OvAjPincel '#3A4250'; $tela.CornerRadius = [Windows.CornerRadius]::new(8)
-    $tela.Padding = [Windows.Thickness]::new(12); $tela.MinHeight = 230; $tela.ClipToBounds = $true
+    $tela.Padding = [Windows.Thickness]::new(12); $tela.MinHeight = 165; $tela.ClipToBounds = $true
     $tela.Child = $P.Caixa
     return $tela
 }
@@ -209,7 +209,7 @@ function New-OvAjSlider([string]$texto, [string]$chave, [double]$min, [double]$m
 
 function New-OvAjNumero([string]$texto, [string]$chave, [int]$min, [int]$max, [string]$sufixo) {
     $linha = [Windows.Controls.StackPanel]::new(); $linha.Orientation = 'Horizontal'; $linha.Margin = [Windows.Thickness]::new(0, 3, 0, 3)
-    $rot = [Windows.Controls.TextBlock]::new(); $rot.Text = $texto; $rot.Width = 120; $rot.VerticalAlignment = 'Center'
+    $rot = [Windows.Controls.TextBlock]::new(); $rot.Text = $texto; $rot.Width = 100; $rot.VerticalAlignment = 'Center'; $linha.Width = 230
     $tb = [Windows.Controls.TextBox]::new(); $tb.Width = 64; $tb.Text = [string]$script:OvAj.Cfg[$chave]; $tb.VerticalAlignment = 'Center'
     $tb.Tag = @{ Chave = $chave; Min = $min; Max = $max }
     $tb.Add_TextChanged({
@@ -268,10 +268,15 @@ function New-OvAjPainel {
     [void]$esq.Children.Add((New-OvAjTitulo 'Aparência'))
     [void]$esq.Children.Add((New-OvAjSlider 'Tamanho' 'Escala' 0.8 1.5 0.05))
     [void]$esq.Children.Add((New-OvAjSlider 'Fundo' 'OpacidadeFundo' 0 1 0.05))
-    [void]$esq.Children.Add((New-OvAjTitulo 'Alertas'))
-    [void]$esq.Children.Add((New-OvAjNumero 'Meta de FPS' 'MetaFps' 30 500 'FPS'))
-    [void]$esq.Children.Add((New-OvAjNumero 'GPU acima de' 'AlertaGpuC' 50 110 ([string][char]0x00B0 + 'C')))
-    [void]$esq.Children.Add((New-OvAjNumero 'CPU acima de' 'AlertaCpuC' 50 110 ([string][char]0x00B0 + 'C')))
+    # os alertas e os botões ficam embaixo da prévia, para tudo caber na tela
+    $dir = [Windows.Controls.StackPanel]::new()
+    [void]$dir.Children.Add((New-OvAjTitulo 'Prévia' $true))
+    [void]$dir.Children.Add((New-OvAjPrevia))
+    [void]$dir.Children.Add((New-OvAjTitulo 'Alertas'))
+    $wpAl = [Windows.Controls.WrapPanel]::new(); [void]$dir.Children.Add($wpAl)
+    [void]$wpAl.Children.Add((New-OvAjNumero 'Meta de FPS' 'MetaFps' 30 500 'FPS'))
+    [void]$wpAl.Children.Add((New-OvAjNumero 'GPU acima de' 'AlertaGpuC' 50 110 ([string][char]0x00B0 + 'C')))
+    [void]$wpAl.Children.Add((New-OvAjNumero 'CPU acima de' 'AlertaCpuC' 50 110 ([string][char]0x00B0 + 'C')))
 
     $botoes = [Windows.Controls.WrapPanel]::new(); $botoes.Margin = [Windows.Thickness]::new(0, 14, 0, 0)
     [void]$botoes.Children.Add((New-OvAjBotao 'Testar alerta' { Send-OvAjSinal 'OdinOverlayTesteAlerta' }))
@@ -280,11 +285,7 @@ function New-OvAjPainel {
     [void]$botoes.Children.Add((New-OvAjBotao 'Restaurar padrão' {
         $script:OvAj.Cfg = Get-OvAjPadrao; $script:OvAj.ResetPos = $true; Save-OvAjCfg; Reset-OvAjPainel
     }))
-    [void]$esq.Children.Add($botoes)
-
-    $dir = [Windows.Controls.StackPanel]::new()
-    [void]$dir.Children.Add((New-OvAjTitulo 'Prévia' $true))
-    [void]$dir.Children.Add((New-OvAjPrevia))
+    [void]$dir.Children.Add($botoes)
 
     [Windows.Controls.Grid]::SetColumn($dir, 1)
     [void]$grade.Children.Add($esq); [void]$grade.Children.Add($dir)

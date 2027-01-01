@@ -1243,6 +1243,8 @@ function Build-PdfTools([string]$filtro) {
     if (-not $q) { $usadas = @(@($script:CvCfg.PdfUsadas) | Where-Object { $_ } | ForEach-Object { $id = $_; $script:PdfTools | Where-Object { $_.Id -eq $id } | Select-Object -First 1 } | Where-Object { $_ } | ForEach-Object { $c = @{}; foreach ($k in $_.Keys) { $c[$k] = $_[$k] }; $c.Grupo = 'Mais usadas'; $c })
         if ($usadas.Count) { $lista = @($usadas) + $lista } }
     if (-not $lista.Count) { $nx = New-Object Windows.Controls.TextBlock; $nx.Text = 'Nenhuma ferramenta com esse nome.'; $nx.Foreground = Brush '#9D9D9D'; [void]$spPdfGrupos.Children.Add($nx); return }
+    # grupos de até 2 ferramentas dividem a mesma linha
+    $fila = $null
     foreach ($g in ($lista | Group-Object { $_.Grupo })) {
         $h = New-Object Windows.Controls.TextBlock; $h.Text = $g.Name.ToUpper(); $h.FontSize = 11; $h.FontWeight = 'SemiBold'; $h.Foreground = Brush '#9D9D9D'; $h.Margin = '0,6,0,8'
         $wp = New-Object Windows.Controls.WrapPanel; $wp.Margin = '0,0,0,8'
@@ -1262,7 +1264,10 @@ function Build-PdfTools([string]$filtro) {
             $b.Add_Click({ param($s) Show-PdfTool $s.Tag })
             [void]$wp.Children.Add($b)
         }
-        [void]$spPdfGrupos.Children.Add($h); [void]$spPdfGrupos.Children.Add($wp)
+        $bl = New-Object Windows.Controls.StackPanel; [void]$bl.Children.Add($h); [void]$bl.Children.Add($wp)
+        if ($g.Count -gt 2) { [void]$spPdfGrupos.Children.Add($bl); continue }
+        if (-not $fila) { $fila = New-Object Windows.Controls.WrapPanel; [void]$spPdfGrupos.Children.Add($fila) }
+        [void]$fila.Children.Add($bl)
     }
 }
 function Show-PdfTool([string]$id) {

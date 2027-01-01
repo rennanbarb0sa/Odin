@@ -608,8 +608,8 @@ $btnMobDesconectar.Add_Click({
     if (-not $d) { Invoke-Clique $btnAdbProcurar; return }
     Stop-Celular $d
 })
-$btnMobRodDiag.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $gdMobGeral.BringIntoView() } catch {}; Invoke-Clique $btnAndDiag })
-$btnMobRodLimpeza.Add_Click({ Set-SubAba $wpMobAbas 'Visão geral'; try { $btnAndLimpar.BringIntoView() } catch {} })
+$btnMobRodDiag.Add_Click({ Set-SubAba $wpMobAbas 'Diagnóstico e limpeza'; Invoke-Clique $btnAndDiag })
+$btnMobRodLimpeza.Add_Click({ Set-SubAba $wpMobAbas 'Diagnóstico e limpeza'; try { $btnAndLimpar.BringIntoView() } catch {} })
 $btnMobRodMais.Add_Click({ param($s)
     $m = New-Object Windows.Controls.ContextMenu
     foreach ($o in @(@('Ver a tela do celular no PC', $btnScrcpy), @('Print da tela', $btnShot), @('Arquivos do celular', 'Arquivos'), @('Apps e bloatware', 'Apps'), @('Reiniciar o celular', $btnAndReboot))) {
@@ -626,6 +626,7 @@ function Update-TvDevCard {
         $tTvDevEstado.Text = 'Conectado'; $tTvDevEstado.Foreground = Brush '#6CCB5F'; $imgTvDev.Opacity = 1
         $tTvDevNome.Text = $(if ($t.Nome) { $t.Nome } else { 'TV' }); $tTvDevSub.Text = (@($(if ($t.Box) { 'TV Box' }), $(if ($t.And) { "Android $($t.And)" } else { $t.Ip })) | Where-Object { $_ }) -join ' · '
         $btnTvDesconectar.Content = 'Desconectar'
+        if ($script:AbaSozinha -eq 'Tv') { $script:AbaSozinha = $null; Set-SubAba $wpTvAbas 'Controle' }
         $tTvHeroChip.Text = 'TV conectada'; $tTvHeroChip.Foreground = Brush '#FF4ADE80'; $elTvHeroChip.Fill = Brush '#FF22C55E'; $bdTvHeroChip.Background = Brush '#1F22C55E'; $bdTvHeroChip.BorderBrush = Brush '#5922C55E'
         $bdTvConIc.BorderBrush = Brush '#6CCB5F'; $tTvConIc.Foreground = Brush '#6CCB5F'; $tTvConSub.Text = 'ADB pronto. Conectado via rede Wi-Fi local.'
         $bdTvStatusChip.Background = Brush '#1F2F25'; $bdTvStatusChip.BorderBrush = Brush '#2E4A36'

@@ -211,13 +211,13 @@ function Build-ProgHome {
     foreach ($cat in $Apps.Keys) {
         $ids = @($Apps[$cat].Values); $inst = @($ids | Where-Object { $script:Instalados[$_] }).Count
         $vis = $CatVisual[$cat]; if (-not $vis) { $vis = @('E719', '#9A9AA5') }
-        $card = New-Object Windows.Controls.Border; $card.Style = $win.FindResource('Card'); $card.Width = 210; $card.Cursor = 'Hand'; $card.Tag = $cat
-        $sp = New-Object Windows.Controls.StackPanel
-        $g = New-Glifo $vis[0] $vis[1] 44 21; $g.HorizontalAlignment = 'Left'; [void]$sp.Children.Add($g)
-        $n = New-Object Windows.Controls.TextBlock; $n.Text = $cat; $n.FontWeight = 'SemiBold'; $n.Margin = '0,12,0,2'; $n.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($n)
+        $card = New-Object Windows.Controls.Border; $card.Style = $win.FindResource('Card'); $card.Width = 226; $card.ToolTip = $cat; $card.Cursor = 'Hand'; $card.Tag = $cat
+        $card.Padding = '14,12'; $li = New-Object Windows.Controls.DockPanel; $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
+        $g = New-Glifo $vis[0] $vis[1] 38 18; $g.Margin = '0,0,12,0'; $g.VerticalAlignment = 'Center'; [void]$li.Children.Add($g); [void]$li.Children.Add($sp)
+        $n = New-Object Windows.Controls.TextBlock; $n.Text = $cat; $n.FontWeight = 'SemiBold'; $n.Margin = '0,0,0,1'; $n.TextTrimming = 'CharacterEllipsis'; [void]$sp.Children.Add($n)
         $q = New-Object Windows.Controls.TextBlock; $q.Style = $win.FindResource('Sub'); $q.FontSize = 12
         $q.Text = "$($ids.Count) programas" + $(if ($inst) { " · $inst instalado$(if ($inst -gt 1) { 's' })" } else { '' }); [void]$sp.Children.Add($q)
-        $card.Child = $sp
+        $card.Child = $li
         $card.Add_MouseEnter({ param($o) $o.BorderBrush = Brush '#4F8CFF' }); $card.Add_MouseLeave({ param($o) $o.BorderBrush = Brush '#2E2E34' })
         $card.Add_MouseLeftButtonUp({ param($o) Show-ProgView 'cat' $o.Tag })
         [void]$wpProgCats.Children.Add($card)
