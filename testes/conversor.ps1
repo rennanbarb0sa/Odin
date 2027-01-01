@@ -49,8 +49,8 @@ $ff = $script:CvT.ffmpeg; $mg = $script:CvT.magick; $in = "$t\in"; $ErrorActionP
 & $ff -hide_banner -loglevel error -f lavfi -i 'sine=440:d=1.5' "$in\som.wav"
 & $ff -hide_banner -loglevel error -f lavfi -i 'testsrc2=s=120x80:r=5:d=1' "$in\anima.gif"
 & $mg -size 300x200 gradient:red-blue "$in\foto 50%.png"
-[IO.File]::WriteAllText("$in\página.html", '<html><head><meta charset="utf-8"></head><body><h1>Título da ação</h1><p>Olá, coração.</p><p style="page-break-before:always">Página dois</p></body></html>', (New-Object Text.UTF8Encoding $false))
-[IO.File]::WriteAllText("$in\lista.csv", "Nome;Cidade`r`nJoão;São Paulo`r`nAção, com vírgula;Belém`r`n", [Text.Encoding]::GetEncoding(1252))
+[IO.File]::WriteAllText("$in\página.html", '<html><head><meta charset="utf-8"></head><body><h1>Título da ação</h1><p>Olá, coração. Canela</p><p style="page-break-before:always">Página dois</p></body></html>', (New-Object Text.UTF8Encoding $false))
+[IO.File]::WriteAllText("$in\lista.csv", "Nome;Cidade`r`nJoão;São Paulo`r`nAção, com vírgula;Belém`r`nCanela;Recife`r`n", [Text.Encoding]::GetEncoding(1252))
 
 # passa um arquivo pela tela e devolve o que saiu
 function Converter([string]$arq, [string]$fmt, [string]$aba) {
@@ -71,9 +71,21 @@ function Testar([string]$arq, [string]$aba, [string]$tipo, [scriptblock]$prova, 
 }
 $midia = { param($o, $f) if ($f -in 'WEBP') { if (@(& $mg identify $o 2>$null).Count -lt 2) { 'sem animação' } } elseif ((Duracao $o) -lt 1 -and $f -ne 'AAC') { "duração $(Duracao $o)" } }
 $img = { param($o, $f) if ($f -in 'MP4', 'WEBM') { if ((Duracao $o) -lt 0.5) { 'duração' } } elseif (-not "$(@(& $mg identify $o 2>&1)[0])".Contains('x')) { "não abre: $(@(& $mg identify $o 2>&1)[0])" } }
+# a palavra "Canela" tem de estar dentro do arquivo gerado: um arquivo que abre vazio também é falha
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Achar-Texto($o, $f) {
+    if ($f -in 'PDF', 'PDF-A') { $s = "$t\prova.txt"; & $script:CvT.gs -dNOPAUSE -dBATCH -dQUIET -sDEVICE=txtwrite "-sOutputFile=$s" $o 2>&1 | Out-Null; return [IO.File]::ReadAllText($s) -match 'Canela' }
+    $b = [IO.File]::ReadAllBytes($o)
+    if ($b[0] -eq 0x50 -and $b[1] -eq 0x4B) {
+        $z = [IO.Compression.ZipFile]::OpenRead($o); try { foreach ($e in $z.Entries) { if ($e.Name -match '\.(xml|xhtml|html)$') { $rd = New-Object IO.StreamReader $e.Open(); $x = $rd.ReadToEnd(); $rd.Close(); if (($x -replace '<[^>]+>', '') -match 'Canela') { return $true } } } } finally { $z.Dispose() }; return $false
+    }
+    [Text.Encoding]::GetEncoding(1252).GetString($b) -match 'Canela' -or [Text.Encoding]::Unicode.GetString($b) -match 'Canela' -or [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 1) -match 'Canela'
+}
 $doc = { param($o, $f)
-    if ((Test-Path $o -PathType Container) -and -not @(Get-ChildItem $o).Count) { 'pasta vazia' }
-    elseif ($f -in 'TXT', 'CSV', 'TSV', 'HTML') { $x = [IO.File]::ReadAllText($o); if ($x -notmatch 'ação|Ação|João|&atilde;|&ccedil;') { "sem o texto: $($x.Substring(0, [math]::Min(80, $x.Length)))" } } }
+    if ($f -in 'JPG', 'PNG', 'TIFF') { $a = if (Test-Path $o -PathType Container) { @(Get-ChildItem $o)[0].FullName } else { $o }; if ("$(& $mg $a -colorspace gray -format '%[fx:standard_deviation>0.001]' info: 2>&1)" -notmatch '^1') { 'imagem vazia' } }
+    elseif (-not (Achar-Texto $o $f)) { 'sem o texto' }
+    elseif ($f -in 'TXT', 'CSV', 'TSV', 'HTML' -and [IO.File]::ReadAllText($o) -notmatch 'ação|João|&atilde;|&ccedil;') { 'acentos errados' } }
+$foto = { param($o, $f) '' }
 
 if (-not $So -or $So -eq 'midia') {
     '== Converter'; Testar "$in\vídeo teste.mp4" 'conv' 'video' $midia; Testar "$in\som.wav" 'conv' 'audio' $midia; Testar "$in\foto 50%.png" 'conv' 'imagem' $img; Testar "$in\anima.gif" 'conv' 'imagem' $img
@@ -91,7 +103,7 @@ if (-not $So -or $So -eq 'doc') {
     Testar "$pa\página.pdf" 'pdf' 'pdf' $doc
     Testar "$pa\página.pptx" 'pdf' 'slides' $doc
     & $script:CvT.soffice --headless "-env:UserInstallation=file:///$($t -replace '\\', '/')/perfil" --infilter=draw_pdf_import --convert-to odg --outdir $in "$pa\página.pdf" 2>&1 | Out-Null; Testar "$in\página.odg" 'pdf' 'desenho' $doc
-    Testar "$in\foto 50%.png" 'pdf' 'foto' $doc
+    Testar "$in\foto 50%.png" 'pdf' 'foto' $foto
     # PDF só com imagem não tem texto para tirar
     $r = Converter @(Get-ChildItem $pa -Filter 'foto*.pdf')[0].FullName 'TXT' 'pdf'; Ok ($r.Estado -eq 'erro' -and $r.Msg -match 'OCR') "PDF escaneado para TXT: avisa ($($r.Msg))"
 

@@ -35,7 +35,7 @@ $script:CvTipos = [ordered]@{
 # Formatos mostrados em cada página: uma aba por grupo
 $script:CvGrupos = @{
     midia = @(@('Vídeo', 'MP4 MP4-720P MP4-MENOR MP4-H265 MP4-AV1 MKV MOV MOV-PRORES WEBM AVI WMV M4V MPG VOB TS M2TS FLV 3GP OGV GIF WEBP'), @('Áudio', $script:CvAudioSai), @('Imagem', $script:CvTipos.imagem.Saidas))
-    doc   = @(@('Documento', 'PDF PDF-A DOCX DOC ODT RTF TXT HTML EPUB'), @('Planilha', 'XLSX XLS ODS CSV TSV'), @('Apresentação', 'PPTX PPT PPSX ODP'), @('Imagem das páginas', 'JPG PNG TIFF'))
+    doc   = @(@('Documento', 'PDF PDF-A DOCX DOC ODT RTF TXT HTML EPUB'), @('Planilha', 'XLSX XLS ODS CSV TSV'), @('Apresentação', 'PPTX PPT PPSX ODP'), @('Imagem', 'JPG PNG TIFF'))
 }
 # Nome na tela (quando não é o próprio código) e para que serve
 $script:CvFmtInfo = @{
@@ -64,13 +64,16 @@ function Get-CvSaidas([string]$tipo, [string]$ext) {
 function Get-CvPlano([string]$tipo, [string]$ext, [string]$fmt) {
     if ($tipo -in 'video', 'audio' -or ($ext -eq 'gif' -and $fmt -in 'MP4', 'WEBM')) { return @{ Motor = 'ffmpeg' } }
     if ($tipo -in 'imagem', 'foto') { return @{ Motor = 'magick' } }
-    $p = @{ Motor = 'doc'; Sof = $null; In = $null; Gs = $null }
+    $p = @{ Motor = 'doc'; Sof = $null; In = $null; Gs = $null; Tx = $false }
     $app = @{ texto = 'writer'; planilha = 'calc'; slides = 'impress'; desenho = 'draw'; pdf = 'writer' }[$tipo]
     if ($ext -in 'html', 'htm') { $p.In = 'HTML (StarWriter)' }
     if ($ext -in 'csv', 'tsv') { $p.In = 'csv' }   # separador e acentos são descobertos na hora
     if ($fmt -in 'JPG', 'PNG', 'TIFF' -or ($tipo -eq 'pdf' -and $fmt -eq 'TXT')) {
         $p.Gs = $fmt; if ($tipo -ne 'pdf') { $p.Sof = 'pdf' }; return $p
     }
+    # o LibreOffice não leva o texto do PDF para o livro digital (sai vazio): o texto é tirado antes. No HTML, o desenho da página mantém texto e posição.
+    if ($tipo -eq 'pdf' -and $fmt -eq 'EPUB') { $p.Tx = $true; $p.In = 'Text (encoded):UTF8'; $p.Sof = 'epub'; return $p }
+    if ($tipo -eq 'pdf' -and $fmt -eq 'HTML') { $p.In = 'draw_pdf_import'; $p.Sof = 'xhtml:XHTML Draw File'; return $p }
     if ($tipo -eq 'pdf') { $p.In = if ($fmt -in 'PPTX', 'PPT', 'ODP') { 'impress_pdf_import' } else { 'writer_pdf_import' } }
     $sep = if ((Get-Culture).TextInfo.ListSeparator -eq ';') { 59 } else { 44 }
     $p.Sof = switch ($fmt) {
@@ -84,7 +87,7 @@ function Get-CvPlano([string]$tipo, [string]$ext, [string]$fmt) {
     }
     $p
 }
-function Get-CvPlanoMotores($p) { if ($p.Motor -eq 'doc') { @(@('soffice') * [int][bool]$p.Sof) + @(@('gs') * [int][bool]$p.Gs) } else { @($p.Motor) } }
+function Get-CvPlanoMotores($p) { if ($p.Motor -eq 'doc') { @(@('soffice') * [int][bool]$p.Sof) + @(@('gs') * [int]([bool]$p.Gs -or $p.Tx)) } else { @($p.Motor) } }
 
 $script:PdfTools = @(
     @{ Id = 'juntar';      Nome = 'Juntar PDF';         G = 'E710'; Grupo = 'Organizar';          Ext = 'pdf'; Motor = 'qpdf';    Opt = '';              Desc = 'Une vários PDFs em um só, na ordem da lista.' }
@@ -206,13 +209,23 @@ foreach ($it in $Arg.Items) {
             $tmp = Join-Path $env:TEMP ('odin-cv-' + [guid]::NewGuid().ToString('N'))
             $dst = Join-Path $tmp 'saida'; $pgs = Join-Path $tmp 'paginas'
             New-Item -ItemType Directory -Force -Path $dst, $pgs | Out-Null
-            $origem = $it.In; $gerados = @()
-            if ($it.Sof) {
+            $origem = $it.In; $gerados = @(); $semTexto = 'esse PDF é só imagem, sem texto. Passe antes pelo OCR, em Ferramentas de PDF.'
+            if ($it.Tx) {
+                Send 'CvProg' @{ Id = $it.Id; T = 'Lendo o texto...'; Ind = $true }
+                $origem = Join-Path $tmp 'texto.txt'
+                $r = Invoke-Cv $T.gs @('-dNOPAUSE', '-dBATCH', '-dQUIET', '-dSAFER', '-sDEVICE=txtwrite', '-dTextFormat=3', "-sOutputFile=$origem", $it.In) $null $Arg.Cancela
+                $tx = if (Test-Path -LiteralPath $origem) { [IO.File]::ReadAllText($origem) } else { '' }
+                # junta as linhas do mesmo parágrafo (a linha que não termina em ponto continua na de baixo)
+                $tx = [regex]::Replace([regex]::Replace($tx, '[ \t\f]+', ' '), '(?<=[^\s.!?:;])[ ]*\r?\n[ ]*(?=\p{Ll})', ' ')
+                [IO.File]::WriteAllText($origem, $tx, (New-Object Text.UTF8Encoding $false))
+                if (-not $r.Cancelado -and $r.Code -eq 0 -and -not $tx.Trim()) { $r = @{ Code = 1; Err = $semTexto } }
+            }
+            if ($it.Sof -and -not ($r -and ($r.Cancelado -or $r.Code))) {
                 Send 'CvProg' @{ Id = $it.Id; T = 'Convertendo com o LibreOffice...'; Ind = $true }
                 $perfil = 'file:///' + ((Join-Path $tmp 'perfil') -replace '\\', '/')
                 $av = @('--headless', '--norestore', "-env:UserInstallation=$perfil")
                 if ($it.InF -eq 'csv') { $av += "--infilter=CSV:$(Get-CsvFormato $it.In)" } elseif ($it.InF) { $av += "--infilter=$($it.InF)" }
-                $r = Invoke-Cv $T.soffice ($av + @('--convert-to', $it.Sof, '--outdir', $dst, $it.In)) $null $Arg.Cancela
+                $r = Invoke-Cv $T.soffice ($av + @('--convert-to', $it.Sof, '--outdir', $dst, $origem)) $null $Arg.Cancela
                 $gerados = @(Get-ChildItem -LiteralPath $dst -File -EA SilentlyContinue | Sort-Object Name)
                 if ($gerados.Count) { $origem = $gerados[0].FullName }
             }
@@ -224,7 +237,7 @@ foreach ($it in $Arg.Items) {
                 $r = Invoke-Cv $T.gs (@('-dNOPAUSE', '-dBATCH', '-dQUIET', '-dSAFER') + $disp + @(('-sOutputFile=' + (Join-Path $pgs "$nome.$extOut")), $origem)) $null $Arg.Cancela
                 $gerados = @(if ($r.Code -eq 0) { Get-ChildItem -LiteralPath $pgs -File | Sort-Object Name })
             }
-            if ($it.Gs -eq 'TXT' -and $gerados.Count -and -not [IO.File]::ReadAllText($gerados[0].FullName).Trim()) { $gerados = @(); $r = @{ Code = 1; Err = 'esse PDF é só imagem, sem texto. Passe antes pelo OCR, em Ferramentas de PDF.' } }
+            if ($it.Gs -eq 'TXT' -and $gerados.Count -and -not [IO.File]::ReadAllText($gerados[0].FullName).Trim()) { $gerados = @(); $r = @{ Code = 1; Err = $semTexto } }
             # o Excel só acerta os acentos do CSV com a marca de UTF-8 no começo
             if ($extOut -in 'csv', 'tsv') { foreach ($g in $gerados) { [IO.File]::WriteAllText($g.FullName, [IO.File]::ReadAllText($g.FullName), (New-Object Text.UTF8Encoding $true)) } }
             if (-not ($r -and $r.Cancelado)) {
@@ -1214,7 +1227,7 @@ function Update-CvFmt {
             $b.Add_Click({ param($s) Set-CvFmt ([string]$s.Tag) }); [void]$wpCvFmt.Children.Add($b)
         }
     }
-    $tCvFmtAgora.Text = if ($pend.Count) { "$(Get-CvRotulo $sel) nos arquivos que aceitam. Dá para trocar em cada um." } else { "Escolhido: $(Get-CvRotulo $sel)" }
+    $tCvFmtAgora.Text = if ($pend.Count) { "$(Get-CvRotulo $sel) em $(@($pend | Where-Object { [string]$_.Combo.SelectedItem -eq $sel }).Count) de $($pend.Count)" } else { "Escolhido: $(Get-CvRotulo $sel)" }
     $bdCvCarro.Visibility = if ($fam -eq 'midia' -and ($sel -eq 'MP4-720P' -or @($pend | Where-Object { [string]$_.Combo.SelectedItem -eq 'MP4-720P' }).Count)) { 'Visible' } else { 'Collapsed' }
 }
 function Update-CvPagina {
@@ -1346,7 +1359,7 @@ function Add-CvArquivos($paths) {
         }
         foreach ($c in @($ct, $lbl, $cb, $ab, $rm)) { if ($c) { [void]$row.Right.Children.Add($c) } }
         [void]$script:CvFila.Add(@{ Id = $id; In = $p; Tipo = $tipo; Fam = $inf.Fam; Ext = $ext; Row = $row; Combo = $cb; Estado = 'fila'; Out = $null; BtnAbrir = $ab; BtnRm = $rm; BtnCorte = $ct; Corte = $null; Sub0 = $row.Status.Text })
-        $cb.Add_SelectionChanged({ try { Update-CvCarroLinha } catch {} })
+        $cb.Add_SelectionChanged({ try { Update-CvEscolha } catch {} })
         [void]$spCvFila.Children.Add($row.Border)
     }
     if ($ign.Count) { Log ('Formato não suportado no Conversor: ' + ($ign -join ', ')) }
@@ -1362,7 +1375,7 @@ function Add-CvArquivos($paths) {
     }
     Update-CvPagina
 }
-function Update-CvCarroLinha { $u = @(Get-CvPendentes 'midia' | Where-Object { [string]$_.Combo.SelectedItem -eq 'MP4-720P' }).Count; $bdCvCarro.Visibility = if ((Get-CvFamPagina) -eq 'midia' -and ($u -or (Get-CvFmtSel) -eq 'MP4-720P')) { 'Visible' } else { 'Collapsed' } }
+function Update-CvEscolha { $pend = @(Get-CvPendentes (Get-CvFamPagina)); $sel = Get-CvFmtSel; if ($pend.Count) { $tCvFmtAgora.Text = "$(Get-CvRotulo $sel) em $(@($pend | Where-Object { [string]$_.Combo.SelectedItem -eq $sel }).Count) de $($pend.Count)" }; $u = @(Get-CvPendentes 'midia' | Where-Object { [string]$_.Combo.SelectedItem -eq 'MP4-720P' }).Count; $bdCvCarro.Visibility = if ((Get-CvFamPagina) -eq 'midia' -and ($u -or (Get-CvFmtSel) -eq 'MP4-720P')) { 'Visible' } else { 'Collapsed' } }
 # ---------------------------------------------------------------- Cortar (Converter)
 function Get-CvDuracao([string]$arq) {
     if (-not $script:CvT.ffprobe -or -not (Test-Path -LiteralPath $script:CvT.ffprobe)) { return 0.0 }
@@ -1421,7 +1434,7 @@ function Start-CvConversao {
             $corte = @{ Ini = $f.Corte.Ini; Fim = $f.Corte.Fim; SIni = (Format-Seg $f.Corte.Ini); SDur = (Format-Seg ($f.Corte.Fim - $f.Corte.Ini)) }
         }
         @{ Id = $f.Id; In = $f.In; Base = [IO.Path]::GetFileNameWithoutExtension($f.In); Fmt = $fmt; Motor = $m; Dir = $(if ($script:CvCfg.Mesma) { Split-Path $f.In } else { $dir })
-           Args = $cArgs; Sof = $plano.Sof; InF = $plano.In; Gs = $plano.Gs; ExtOut = $extOut; Corte = $corte
+           Args = $cArgs; Sof = $plano.Sof; InF = $plano.In; Gs = $plano.Gs; Tx = $plano.Tx; ExtOut = $extOut; Corte = $corte
            Primeiro = ($m -eq 'magick' -and $ext -in @('gif', 'tif', 'tiff', 'ico', 'psd') -and $fmt -notin @('GIF', 'PDF') -and -not ($ext -eq 'gif' -and $fmt -eq 'WEBP')) }
     }
     $Sync["CvCancel_$fam"] = $false; $script:CvRodando[$fam] = $true; Update-CvBotoes
