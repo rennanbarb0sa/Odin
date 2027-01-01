@@ -125,6 +125,27 @@ if (-not $script:Portatil -and $principal.IsInRole([Security.Principal.WindowsBu
 $script:AbArq = Join-Path $(if ($script:Portatil) { Join-Path $script:PendRaiz "dados\PCs\$env:COMPUTERNAME" } else { Join-Path $env:ProgramData 'Odin' }) 'abertura.json'
 function Save-Abertura([int]$N, [string]$Falha = '') { try { @{ N = $N; Pid = $PID; Falha = $Falha; Versao = $OdinVersion } | ConvertTo-Json -Compress | Set-Content -LiteralPath $script:AbArq -Encoding UTF8 -EA Stop } catch {} }
 $script:AbN = 0; $script:AbFalha = ''
+# ---------------------------------------------------------------- Um ROdin só: abrir de novo mostra a janela do que já está rodando (na bandeja ou ainda carregando)
+# O nome leva a pasta do programa: um ROdin em outra pasta (pendrive, versão de teste) abre separado.
+# >>> um-so
+function Get-NomeUnico([string]$Pasta) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    'Local\ROdinUnico-' + ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Pasta.TrimEnd('\').ToLowerInvariant()))) -replace '-', '').Substring(0, 16)
+}
+# 'primeiro': não havia outro, e este fica com o sinal em $script:RodinUnico. 'atendido': o outro recebeu o pedido. 'mudo': não respondeu a tempo.
+function Enter-RodinUnico([string]$Nome, [bool]$SemMostrar, [int]$Segundos = 90) {
+    for ($i = 0; $i -le $Segundos * 2; $i++) {
+        $novo = $false; $ev = $null
+        try { $ev = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::AutoReset, $Nome, [ref]$novo) } catch { return 'primeiro' }   # sem o sinal, abre como antes
+        if ($novo) { $script:RodinUnico = $ev; return 'primeiro' }
+        # não guarda o sinal entre as voltas: se o outro estiver fechando, o nome fica livre e este abre no lugar dele
+        try { if ($SemMostrar -or ($i -and -not $ev.WaitOne(0))) { return 'atendido' }; [void]$ev.Set() } finally { $ev.Dispose() }
+        Start-Sleep -Milliseconds 500
+    }
+    'mudo'
+}
+function Exit-RodinUnico { if ($script:RodinUnico) { try { $script:RodinUnico.Dispose() } catch {}; $script:RodinUnico = $null } }
+# >>> um-so-fim
 if (-not $Monitor -and -not $Manutencao) {
     try { if (Test-Path -LiteralPath $script:AbArq) { $ab = Get-Content -LiteralPath $script:AbArq -Raw -Encoding UTF8 | ConvertFrom-Json; $script:AbN = [int]$ab.N; $script:AbFalha = "$($ab.Falha)"
         # outra janela do ROdin ainda abrindo (dois cliques seguidos) não é falha
@@ -139,6 +160,9 @@ if (-not $Monitor -and -not $Manutencao) {
         }
         $script:AbN = 0
     }
+    $unico = Enter-RodinUnico (Get-NomeUnico $OdinDir) ([bool]$Bandeja)
+    if ($unico -eq 'mudo') { [void][System.Windows.MessageBox]::Show("O ROdin já está aberto, mas não está respondendo.`n`nEspere um pouco e tente de novo. Se continuar assim, feche o ROdin pelo ícone perto do relógio ou reinicie o PC.", 'ROdin') }
+    if ($unico -ne 'primeiro') { exit 0 }
     Save-Abertura ($script:AbN + 1)
 }
 # ---------------------------------------------------------------- Partes do programa (arquivos em modulos): faltando ou cortada (o próprio Odin.ps1 também), não abre pela metade; o ROdin.exe mostra o modo seguro
@@ -195,10 +219,9 @@ $script:Splash = $null
 function Set-Splash([string]$t, [int]$p) { if ($script:Splash) { $script:Splash.Txt = $t; if ($p -gt $script:Splash.Pct) { $script:Splash.Pct = $p } } }
 function Close-Splash { if ($script:Splash) { $script:Splash.Pct = 100; $script:Splash.Fim = $true } }
 try {
-    $spJa = $false; try { $spMx = $null; $spJa = [Threading.Mutex]::TryOpenExisting('Local\ROdinPrincipal', [ref]$spMx) } catch [UnauthorizedAccessException] { $spJa = $true } catch {}
     $spCfg = $null; $spCfgArq = if ($script:Portatil) { Join-Path $script:PendRaiz 'dados\config.json' } else { Join-Path $env:ProgramData 'Odin\config.json' }
     try { if (Test-Path -LiteralPath $spCfgArq) { $spCfg = Get-Content -LiteralPath $spCfgArq -Raw -Encoding UTF8 | ConvertFrom-Json } } catch {}
-    if (-not ($Bandeja -or $Monitor -or $Manutencao -or $spJa) -and -not ($spCfg -and $spCfg.SemAbertura)) {
+    if (-not ($Bandeja -or $Monitor -or $Manutencao) -and -not ($spCfg -and $spCfg.SemAbertura)) {
         $spClaro = $false; $spTema = "$($spCfg.Tema)"
         if ($spCfg -and $spCfg.VidroMigrado) {
             if ($spTema -eq 'Vidro claro') { $spClaro = $true }
@@ -1765,7 +1788,7 @@ $win.Add_Closing({
 })
 $app = New-Object System.Windows.Application
 $app.ShutdownMode = 'OnExplicitShutdown'
-$win.Add_Closed({ $app.Shutdown() })
+$win.Add_Closed({ Exit-RodinUnico; $app.Shutdown() })
 try {
     # voltando de uma troca de tema: mesma posição e tamanho da janela
     try {
@@ -1800,5 +1823,5 @@ try {
     $script:TmMotores.Add_Tick({ $script:TmMotores.Stop(); try { Invoke-Montar 'pConversor'; Invoke-Montar 'pGravar'; if (-not $script:CvT.ffmpeg) { Check-CvMotores }; Update-DlTurbo; Check-GrMotor } catch {} }); $script:TmMotores.Start()
     Add-MarcoAbertura $(if ($Bandeja) { 'Pronto (na bandeja)' } else { 'Mostrar a janela' }); Save-TemposAbertura $DataDir
     [void]$app.Run()
-} catch { Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }
+} catch { Exit-RodinUnico; Close-Splash; $m = $_.Exception.Message; Save-Abertura ($script:AbN + 1) $m; if ($_.Exception.InnerException) { $m += "`n" + $_.Exception.InnerException.Message }; [System.Windows.MessageBox]::Show("Erro: $m`n`nLog: $LogFile", 'ROdin') | Out-Null }
 # fim: Odin
