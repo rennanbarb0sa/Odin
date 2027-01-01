@@ -25,14 +25,14 @@ $script:CvCfg.PastaConv = Join-Path $t 'saida'
 '== Páginas e formatos'
 foreach ($k in $script:CvTipos.Keys) {
     $ti = $script:CvTipos[$k]; $ex = @($ti.Ext -split ' '); Ok ($ex.Count -eq @($ex | Select-Object -Unique).Count) "$k`: sem extensão repetida"
-    $grupos = @($script:CvGrupos[$ti.Fam] | ForEach-Object { $_[2] -split ' ' }); $fora = @($ti.Saidas -split ' ' | Where-Object { -not $script:CvFmtInfo[$_] -or $grupos -notcontains $_ })
+    $grupos = @($script:CvGrupos[$ti.Fam] | ForEach-Object { $_[1] -split ' ' }); $fora = @($ti.Saidas -split ' ' | Where-Object { -not $script:CvFmtInfo[$_] -or $grupos -notcontains $_ })
     Ok (-not $fora.Count) "$k`: todo formato aparece na página $($fora -join ' ')"
 }
-foreach ($m in $script:CvGrupos.midia) { foreach ($f in $m[2] -split ' ') { $tp = @{ 'Vídeo' = 'video'; 'Áudio' = 'audio'; 'Imagem' = 'imagem' }[$m[0]]; if ($tp -ne 'imagem' -and -not @(Get-CvArgs 'ffmpeg' $f).Count) { Ok $false "$f sem ajustes do FFmpeg" } } }
+foreach ($m in $script:CvGrupos.midia) { foreach ($f in $m[1] -split ' ') { $tp = @{ 'Vídeo' = 'video'; 'Áudio' = 'audio'; 'Imagem' = 'imagem' }[$m[0]]; if ($tp -ne 'imagem' -and -not @(Get-CvArgs 'ffmpeg' $f).Count) { Ok $false "$f sem ajustes do FFmpeg" } } }
 $vis = { param($e) $e.Visibility -eq 'Visible' }
-Set-CvTab 'conv'; Ok ((& $vis $spCvConv) -and -not (& $vis $bdCvDocModo) -and $wpCvFmt.Children.Count -eq @($script:CvGrupos.midia[0][2] -split ' ').Count) 'Converter: mostra os formatos de vídeo'
+Set-CvTab 'conv'; Ok ((& $vis $spCvConv) -and -not (& $vis $bdCvDocModo) -and $wpCvFmt.Children.Count -eq @($script:CvGrupos.midia[0][1] -split ' ').Count) 'Converter: mostra os formatos de vídeo'
 foreach ($a in 'Áudio', 'Imagem') { $b = @($spCvFmtAbas.Children | Where-Object { $_.Tag -eq $a })[0]; $b.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))); Ok (@($wpCvFmt.Children | Where-Object { $_.Tag -eq @{ 'Áudio' = 'MP3'; 'Imagem' = 'PNG' }[$a] }).Count -eq 1) "aba $a" }
-Set-CvTab 'pdf'; Ok ((& $vis $spCvConv) -and (& $vis $bdCvDocModo) -and -not (& $vis $spCvPdf) -and $wpCvFmt.Children.Count -eq 4) 'Documentos: abre no conversor'
+Set-CvTab 'pdf'; Ok ((& $vis $spCvConv) -and (& $vis $bdCvDocModo) -and -not (& $vis $spCvPdf) -and $spCvFmtAbas.Children.Count -eq 4 -and $wpCvFmt.Children.Count -eq 9) 'Documentos: abre no conversor'
 $btnCvDocFerr.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))); Ok ((& $vis $spCvPdf) -and -not (& $vis $spCvConv)) 'Documentos: Ferramentas de PDF'
 Show-PdfTool 'juntar'; Ok ((& $vis $bdPdfTool) -and -not (& $vis $spPdfGrupos)) 'abre uma ferramenta'; Show-PdfTool ''; $script:CvDocModo = 'conv'
 

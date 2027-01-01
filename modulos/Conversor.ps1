@@ -32,10 +32,10 @@ $script:CvTipos = [ordered]@{
     pdf      = @{ Fam = 'doc';   Nome = 'PDF';      Cor = '#DB5C5C'; Ext = 'pdf'; Saidas = 'DOCX DOC ODT RTF TXT HTML EPUB PPTX PPT ODP JPG PNG TIFF' }
     foto     = @{ Fam = 'doc';   Nome = 'imagem';   Cor = '#3FAE7C'; Ext = 'jpg jpeg jfif png webp heic heif avif bmp gif tif tiff'; Saidas = 'PDF' }
 }
-# Formatos mostrados em cada página: grupo, ícone e os formatos dele
+# Formatos mostrados em cada página: uma aba por grupo
 $script:CvGrupos = @{
-    midia = @(@('Vídeo', 'E714', 'MP4 MP4-720P MP4-MENOR MP4-H265 MP4-AV1 MKV MOV MOV-PRORES WEBM AVI WMV M4V MPG VOB TS M2TS FLV 3GP OGV GIF WEBP'), @('Áudio', 'E8D6', $script:CvAudioSai), @('Imagem', 'EB9F', $script:CvTipos.imagem.Saidas))
-    doc   = @(@('Documento', 'E8A5', 'PDF PDF-A DOCX DOC ODT RTF TXT HTML EPUB'), @('Planilha', 'E80A', 'XLSX XLS ODS CSV TSV'), @('Apresentação', 'E8A1', 'PPTX PPT PPSX ODP'), @('Imagem das páginas', 'EB9F', 'JPG PNG TIFF'))
+    midia = @(@('Vídeo', 'MP4 MP4-720P MP4-MENOR MP4-H265 MP4-AV1 MKV MOV MOV-PRORES WEBM AVI WMV M4V MPG VOB TS M2TS FLV 3GP OGV GIF WEBP'), @('Áudio', $script:CvAudioSai), @('Imagem', $script:CvTipos.imagem.Saidas))
+    doc   = @(@('Documento', 'PDF PDF-A DOCX DOC ODT RTF TXT HTML EPUB'), @('Planilha', 'XLSX XLS ODS CSV TSV'), @('Apresentação', 'PPTX PPT PPSX ODP'), @('Imagem das páginas', 'JPG PNG TIFF'))
 }
 # Nome na tela (quando não é o próprio código) e para que serve
 $script:CvFmtInfo = @{
@@ -529,28 +529,24 @@ $script:CvXaml = @'
         </StackPanel>
       </Grid>
       <StackPanel x:Name="spCvComFila" Visibility="Collapsed">
-      <DockPanel Margin="0,4,12,8">
+      <DockPanel Margin="0,0,12,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="btnCvLimpar" Content="Limpar concluídos" Style="{DynamicResource Ghost}"/>
           <Button x:Name="btnCvMais" Content="Adicionar arquivos" Style="{DynamicResource Ghost}"/>
-          <Button x:Name="btnCvLimpar" Content="Limpar concluídos" Style="{DynamicResource Ghost}" Margin="0,0,0,8"/>
+          <Button x:Name="btnCvCancelar" Content="Cancelar" Style="{DynamicResource Ghost}" Visibility="Collapsed"/>
+          <Button x:Name="btnCvConverter" Content="Converter tudo" Padding="22,7" Margin="0,0,0,8"/>
         </StackPanel>
         <TextBlock VerticalAlignment="Center"><Run Text="Fila" FontWeight="SemiBold" FontSize="16"/><Run x:Name="rCvFilaInfo" Text="" Foreground="#C5C5C5"/></TextBlock>
       </DockPanel>
-      <Border x:Name="bdCvSalvar" Style="{DynamicResource Card}" Margin="0,0,12,10" Padding="16,12,8,4">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Button x:Name="btnCvCancelar" Content="Cancelar" Style="{DynamicResource Ghost}" Visibility="Collapsed"/>
-            <Button x:Name="btnCvConverter" Content="Converter tudo" Padding="22,8"/>
-          </StackPanel>
-          <WrapPanel VerticalAlignment="Center">
-            <TextBlock Text="Salvar em:" Style="{DynamicResource Sub}" VerticalAlignment="Center" Margin="0,0,8,8"/>
-            <TextBlock x:Name="tCvPasta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420" Margin="0,0,10,8"/>
-            <Button x:Name="btnCvPasta" Content="Alterar" Style="{DynamicResource Ghost}"/>
-            <Button x:Name="btnCvAbrirPasta" Content="Abrir" Style="{DynamicResource Ghost}"/>
-            <CheckBox x:Name="chkCvMesma" Content="Salvar na mesma pasta do original" VerticalAlignment="Center" Margin="4,0,0,8"/>
-          </WrapPanel>
-        </DockPanel>
-      </Border>
+      <DockPanel x:Name="bdCvSalvar" Margin="0,0,12,8">
+        <CheckBox x:Name="chkCvMesma" DockPanel.Dock="Right" Content="Salvar na mesma pasta do original" VerticalAlignment="Center" Margin="12,0,0,0"/>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Salvar em:" Style="{DynamicResource Sub}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <TextBlock x:Name="tCvPasta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380" Margin="0,0,10,0"/>
+          <Button x:Name="btnCvPasta" Content="Alterar" Style="{DynamicResource Ghost}" MinHeight="30" Padding="12,3" Margin="0,0,6,0" FontSize="13"/>
+          <Button x:Name="btnCvAbrirPasta" Content="Abrir" Style="{DynamicResource Ghost}" MinHeight="30" Padding="12,3" Margin="0" FontSize="13"/>
+        </StackPanel>
+      </DockPanel>
       <StackPanel x:Name="spCvFila"/>
       </StackPanel>
       <Border x:Name="bdCvCorte" Style="{DynamicResource Card}" Margin="0,0,12,8" Visibility="Collapsed" BorderBrush="#2F5A72">
@@ -1177,7 +1173,7 @@ function Get-CvTipo([string]$ext, [string]$fam = '') {
 function Get-CvFamPagina { if ($script:CvTab -eq 'pdf') { 'doc' } else { 'midia' } }
 $script:CvRodando = @{ midia = $false; doc = $false }
 $script:CvDocModo = 'conv'
-$script:CvFmtAba = 'Vídeo'
+$script:CvFmtAba = @{ midia = 'Vídeo'; doc = 'Documento' }
 # Botões lado a lado em que só um fica marcado
 function Set-CvSegmento([object[]]$pares) {
     foreach ($p in $pares) {
@@ -1196,35 +1192,26 @@ function Set-CvFmt([string]$fmt) {
 # Quadro "Converter para": todos os formatos da página. Com arquivos na fila, os que não servem para eles ficam apagados.
 function Update-CvFmt {
     $fam = Get-CvFamPagina; $sel = Get-CvFmtSel; $grupos = $script:CvGrupos[$fam]
-    $bdCvFmtAbas.Visibility = if ($fam -eq 'midia') { 'Visible' } else { 'Collapsed' }
-    $spCvFmtAbas.Children.Clear(); $wpCvFmt.Children.Clear(); $pares = @()
-    if ($fam -eq 'midia') {
-        foreach ($g in $grupos) {
-            $b = New-Object Windows.Controls.Button; $b.Margin = '0'; $b.MinHeight = 30; $b.Padding = '14,4'; $b.Tag = $g[0]; $b.Content = "$($g[0])  $(@($g[2] -split ' ').Count)"
-            $b.Add_Click({ param($s) $script:CvFmtAba = [string]$s.Tag; Update-CvFmt }); [void]$spCvFmtAbas.Children.Add($b); $pares += , @($b, ($g[0] -eq $script:CvFmtAba))
-        }
-        Set-CvSegmento $pares
+    $spCvFmtAbas.Children.Clear(); $wpCvFmt.Children.Clear(); $pares = @(); $aba = $script:CvFmtAba[$fam]
+    foreach ($g in $grupos) {
+        $b = New-Object Windows.Controls.Button; $b.Margin = '0'; $b.MinHeight = 30; $b.Padding = '14,4'; $b.Tag = $g[0]; $b.Content = "$($g[0])  $(@($g[1] -split ' ').Count)"
+        $b.Add_Click({ param($s) $script:CvFmtAba[(Get-CvFamPagina)] = [string]$s.Tag; Update-CvFmt }); [void]$spCvFmtAbas.Children.Add($b); $pares += , @($b, ($g[0] -eq $aba))
     }
+    Set-CvSegmento $pares
     $pend = @(Get-CvPendentes $fam); $serve = @{}; foreach ($f in $pend) { foreach ($o in $f.Combo.Items) { $serve[[string]$o] = 1 } }
     foreach ($g in $grupos) {
-        if ($fam -eq 'midia' -and $g[0] -ne $script:CvFmtAba) { continue }
-        $wp = $wpCvFmt
-        if ($fam -eq 'doc') {
-            $bl = New-Object Windows.Controls.StackPanel; $bl.Margin = '0,0,10,0'
-            $h = New-Object Windows.Controls.TextBlock; $h.Text = $g[0]; $h.FontSize = 12; $h.Foreground = Brush '#9D9D9D'; $h.Margin = '2,0,0,5'
-            $wp = New-Object Windows.Controls.WrapPanel; [void]$bl.Children.Add($h); [void]$bl.Children.Add($wp); [void]$wpCvFmt.Children.Add($bl)
-        }
-        foreach ($fm in @($g[2] -split ' ')) {
+        if ($g[0] -ne $aba) { continue }
+        foreach ($fm in @($g[1] -split ' ')) {
             $i = $script:CvFmtInfo[$fm]; $on = $fm -eq $sel; $rot = Get-CvRotulo $fm
-            $b = New-Object Windows.Controls.Button; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Margin = '0,0,6,6'; $b.Padding = '11,5'; $b.MinHeight = 46; $b.Tag = $fm
+            $b = New-Object Windows.Controls.Button; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Margin = '0,0,6,6'; $b.Padding = '10,5'; $b.MinHeight = 46; $b.Tag = $fm
             [Windows.Automation.AutomationProperties]::SetName($b, "Converter para $rot, $($i[1])")
-            $sp = New-Object Windows.Controls.StackPanel; $sp.Width = 112
+            $sp = New-Object Windows.Controls.StackPanel; $sp.Width = 101
             $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $rot; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 13
-            $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $i[1]; $t2.FontSize = 11; $t2.Foreground = Brush '#B9B9C2'; $t2.TextTrimming = 'CharacterEllipsis'
+            $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = if ($fam -eq 'doc' -and $fm -eq 'PNG') { 'Mais nítido' } else { $i[1] }; $t2.FontSize = 11; $t2.Foreground = Brush '#B9B9C2'; $t2.TextTrimming = 'CharacterEllipsis'
             [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); $b.Content = $sp
             if ($on) { $b.Background = Brush $AccentSel; $b.BorderBrush = Brush $AccentHex; $t1.Foreground = Brush $AccentHex }
             elseif ($pend.Count -and -not $serve[$fm]) { $b.Opacity = 0.4; $b.ToolTip = 'Os arquivos da fila não viram este formato.' }
-            $b.Add_Click({ param($s) Set-CvFmt ([string]$s.Tag) }); [void]$wp.Children.Add($b)
+            $b.Add_Click({ param($s) Set-CvFmt ([string]$s.Tag) }); [void]$wpCvFmt.Children.Add($b)
         }
     }
     $tCvFmtAgora.Text = if ($pend.Count) { "$(Get-CvRotulo $sel) nos arquivos que aceitam. Dá para trocar em cada um." } else { "Escolhido: $(Get-CvRotulo $sel)" }
@@ -1235,7 +1222,7 @@ function Update-CvPagina {
     foreach ($f in $script:CvFila) { $f.Row.Border.Visibility = if ($f.Fam -eq $fam) { 'Visible' } else { 'Collapsed' } }
     $btnCvCortar.Visibility = if ($fam -eq 'midia') { 'Visible' } else { 'Collapsed' }; $btnCvSendTo.Visibility = $btnCvCortar.Visibility
     $oque = if ($fam -eq 'midia') { 'Vídeo, áudio ou imagem, inclusive fotos RAW de câmera.' } else { 'Word, Excel, PowerPoint, LibreOffice, PDF, texto, HTML ou imagem.' }
-    $tCvDropSub.Text = $oque + $(if ($script:CvAdmin) { ' Copie no Explorer e aperte Ctrl+V aqui: como administrador, arrastar não funciona.' } else { ' Também dá para colar com Ctrl+V.' })
+    $tCvDropSub.Text = $oque + $(if ($script:CvAdmin) { "`nCopie no Explorer e aperte Ctrl+V aqui. Como administrador, arrastar não funciona." } else { ' Também dá para colar com Ctrl+V.' })
     Update-CvFila
     try { Show-CvRecentes } catch {}
 }
@@ -1287,7 +1274,7 @@ function Get-CvArgs([string]$motor, [string]$fmt) {
             'M4B'  { return @('-vn', '-c:a', 'aac', '-b:a', '128k', '-f', 'ipod') }
             'MOV'  { return $par + @('-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k') }
             'MKV'  { return $par + @('-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-c:a', 'aac', '-b:a', '160k') }
-            'WEBM' { return @('-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-row-mt', '1', '-c:a', 'libopus', '-b:a', '128k') }
+            'WEBM' { return @('-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k') }
             'GIF'  { return @('-vf', 'fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse', '-loop', '0', '-an') }
             'MP3'  { return @('-vn', '-c:a', 'libmp3lame', '-q:a', '2') }
             'WAV'  { return @('-vn', '-c:a', 'pcm_s16le') }
@@ -1322,6 +1309,7 @@ function Update-CvFila {
     $rCvFilaInfo.Text = if ($n) { "   $n arquivo$(if ($n -gt 1) { 's' })" } else { '' }
     $gdCvDrop.Visibility = if ($n) { 'Collapsed' } else { 'Visible' }
     $spCvComFila.Visibility = if ($n) { 'Visible' } else { 'Collapsed' }
+    $btnCvLimpar.Visibility = if (@($script:CvFila | Where-Object { $_.Fam -eq $fam -and $_.Estado -eq 'ok' }).Count) { 'Visible' } else { 'Collapsed' }
     Update-CvBotoes
     Update-CvFmt
 }
@@ -1364,8 +1352,8 @@ function Add-CvArquivos($paths) {
     if ($ign.Count) { Log ('Formato não suportado no Conversor: ' + ($ign -join ', ')) }
     # mostra a aba de formatos do que acabou de entrar
     if ($fam -eq 'midia' -and $tipos.Count -eq 1) {
-        $cod = @($script:CvFila | Where-Object { $_.Fam -eq 'midia' })[-1].Combo.SelectedItem; $g = @($script:CvGrupos.midia | Where-Object { ($_[2] -split ' ') -contains $cod })
-        $pref = @{ video = 'Vídeo'; audio = 'Áudio'; imagem = 'Imagem' }[[string]@($tipos.Keys)[0]]; $script:CvFmtAba = if (@($g | Where-Object { $_[0] -eq $pref }).Count -or -not $g.Count) { $pref } else { $g[0][0] }
+        $cod = @($script:CvFila | Where-Object { $_.Fam -eq 'midia' })[-1].Combo.SelectedItem; $g = @($script:CvGrupos.midia | Where-Object { ($_[1] -split ' ') -contains $cod })
+        $pref = @{ video = 'Vídeo'; audio = 'Áudio'; imagem = 'Imagem' }[[string]@($tipos.Keys)[0]]; $script:CvFmtAba.midia = if (@($g | Where-Object { $_[0] -eq $pref }).Count -or -not $g.Count) { $pref } else { $g[0][0] }
     }
     if ($la) {
         $nome = if ($fam -eq 'doc') { 'Converter' } else { 'Documentos' }
@@ -1451,7 +1439,7 @@ $script:PdfGrupo = 'Todas'
 function Build-PdfTools([string]$filtro) {
     $spPdfGrupos.Children.Clear(); $spPdfFiltros.Children.Clear()
     foreach ($g in @('Todas') + @($script:PdfTools | ForEach-Object { $_.Grupo } | Select-Object -Unique)) {
-        $b = New-Object Windows.Controls.Button; $b.Content = $g; $b.Tag = $g; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Margin = '0,0,6,0'; $b.Padding = '14,4'; $b.MinHeight = 32; $b.FontSize = 13
+        $b = New-Object Windows.Controls.Button; $b.Content = $g; $b.Tag = $g; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Margin = '0,0,6,0'; $b.Padding = '14,4'; $b.MinHeight = 32; $b.FontSize = 13; $b.VerticalAlignment = 'Center'
         if ($g -eq $script:PdfGrupo) { $b.Background = Brush $AccentSel; $b.BorderBrush = Brush $AccentHex; $b.Foreground = Brush $AccentHex }
         $b.Add_Click({ param($s) $script:PdfGrupo = [string]$s.Tag; Build-PdfTools $tbPdfBusca.Text }); [void]$spPdfFiltros.Children.Add($b)
     }
@@ -2031,7 +2019,8 @@ function Init-Conversor {
 
     Init-Torrent
     Set-CvPastaLabels
-    $script:CvFmtAba = [string]@($script:CvGrupos.midia | Where-Object { ($_[2] -split ' ') -contains (Get-CvFmtSel) })[0][0]
+    # cada página começa na aba do último formato usado
+    foreach ($x in @('pdf', 'doc'), @('conv', 'midia')) { $script:CvTab = $x[0]; $sel = Get-CvFmtSel; $script:CvFmtAba[$x[1]] = [string]@($script:CvGrupos[$x[1]] | Where-Object { ($_[1] -split ' ') -contains $sel })[0][0] }
     Set-CvTab 'conv'
     # os motores são procurados ao abrir a página ou alguns segundos depois da abertura (Start-MotoresDepois)
     $root
