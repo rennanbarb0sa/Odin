@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 1.2.59 (01/01/2027)
+
+- Converter e Documentos agora são páginas separadas: uma para vídeo, áudio e imagem, outra para Word, planilhas, apresentações e PDF
+- Converter: visual novo, com todos os formatos à vista. São 21 de vídeo, 16 de áudio e 18 de imagem, e as fotos RAW de câmera também entram
+- Converter: MP4 em AV1 ou H.265 pode ser refeito em MP4 comum, sem mudar de formato
+- Documentos: converte para 21 formatos, como PDF/A, EPUB, HTML e CSV, e PDF para Word, PowerPoint, texto ou imagem
+- Documentos: planilha em CSV feita no Brasil abre com colunas e acentos certos, e todas as abas da planilha viram CSV
+- Documentos: as ferramentas de PDF ganharam cartões maiores e filtro por tipo
+- Um arquivo colado na página errada vai sozinho para a fila da página certa
+
 ## 1.2.58 (01/01/2027)
 
 - ROdin: clicar no ícone com ele já aberto perto do relógio mostra a janela, em vez de abrir outro
