@@ -428,6 +428,7 @@ function Update-NavCabecalho {
 function Init-Navegador {
     $script:NavDica = 'Escolha um site ou digite o endereço lá em cima. Abra o vídeo e clique em Baixar este vídeo, ou use Marcar vários para baixar vários de uma vez.'
     $script:NavMontado = $true; $script:NavPronto = $false; $tNavInicio.Text = $script:NavDica
+    if (-not $script:CvCfg.DlUltimo) { $script:CvCfg.DlUltimo = 'video-1080' }   # o botão do formato já aparece aceso
     Remove-Item -LiteralPath (Join-Path $DataDir 'navegador-tmp') -Recurse -Force -EA SilentlyContinue
     foreach ($s in $script:NavSites) { $b = New-Object Windows.Controls.Button; $b.Content = $s[0]; $b.Tag = $s[1]; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Width = 150; $b.MinHeight = 54; $b.Margin = '5'; $b.Add_Click({ param($o) Open-Nav ([string]$o.Tag) }); [void]$wpNavSites.Children.Add($b) }
     $script:NavTmMarca = New-Object Windows.Threading.DispatcherTimer; $script:NavTmMarca.Interval = [TimeSpan]::FromMilliseconds(300)

@@ -78,8 +78,8 @@ try {
     Set-DlModo 'um'; [void](Espera { $false } 2); Ok ($script:NavWv.CoreWebView2.IsSuspended -and $dpCvTopo.IsVisible -and $spDlVideos.IsVisible) 'fora da aba: navegador dorme e a página volta ao normal'
     Set-DlModo 'nav'; [void](Espera { $false } 1); Ok (-not $script:NavWv.CoreWebView2.IsSuspended -and (Js '1+1') -eq '2') 'e acorda ao voltar'
     # --- vídeo que só baixa com conta: tenta sem, depois com os cookies, e apaga o arquivo
-    $bd = Join-Path $script:OdinCfgDir 'baixou'; $fy = Join-Path $script:OdinCfgDir 'yt.cmd'
-    [IO.File]::WriteAllText($fy, "@echo off`r`nif not `"%~1`"==`"--cookies`" (echo ERROR: login required 1>&2& exit /b 1)`r`ncopy /y `"%~2`" `"$($script:OdinCfgDir)\visto.txt`" >nul`r`necho [download] Destination: $bd`r`necho x> `"$bd`"`r`nexit /b 0`r`n")
+    $fy = Join-Path $script:OdinCfgDir 'yt.exe'
+Add-Type -OutputType ConsoleApplication -OutputAssembly $fy -TypeDefinition 'using System; using System.IO; class P { static int Main(string[] a) { string d = AppDomain.CurrentDomain.BaseDirectory; if (a[0] != "--cookies") { Console.Error.WriteLine("ERROR: login required"); return 1; } File.Copy(a[1], d + "visto.txt", true); File.WriteAllText(d + "baixou", "x"); Console.WriteLine("[download] Destination: " + d + "baixou"); return 0; } }'
     $script:Fim = $null; $Handlers['DlFim'] = { param($v) $script:Fim = $v }; $Handlers['DlProg'] = {}; $Handlers['DlTitulo'] = {}; $T0 = @{ ytdlp = $fy; ffmpeg = $fy }
     $pedido = @{ Id = 'z'; Url = 'https://www.instagram.com/p/x/'; Modo = 'video'; H = 720; Dir = $script:OdinCfgDir; FfDir = 'C:\'; T = $T0; Cook = @(); CookDir = $DataDir; CookNav = @(@{ N = 'sessao'; V = 'abc'; D = '.instagram.com'; P = '/'; S = $true; H = $true; E = 1900000000 }) }
     Start-Task 'x' $script:CvJobDl $pedido; Ok $script:Fim.Ok "baixou com a conta $($script:Fim.Msg)"; $vi = [IO.File]::ReadAllText("$($script:OdinCfgDir)\visto.txt"); Ok ($vi -match "#HttpOnly_\.instagram\.com`tTRUE`t/`tTRUE`t1900000000`tsessao`tabc") 'cookies no formato do yt-dlp'
