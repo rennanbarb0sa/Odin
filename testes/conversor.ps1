@@ -9,7 +9,7 @@ $t = Join-Path $env:TEMP "rodin-conv-$PID"; New-Item -ItemType Directory $t, "$t
 
 # o resto do ROdin, no mínimo que as páginas precisam
 $script:Logs = New-Object Collections.ArrayList; function Log($m) { [void]$script:Logs.Add("$m") }
-function Show-Aviso($m, $x) { Log "aviso: $m" }; function Confirm { $false }; function Notify-Acao { }; function Init-Torrent { }; function Get-TorPasta { 'C:\' }; function Open-TorAba { }
+function Show-Aviso($m, $x) { Log "aviso: $m" }; function Confirm { $false }; function Notify-Acao { }; function Init-Torrent { }; function Init-Navegador { }; function Update-NavCabecalho { }; function Update-NavFila { }; function Get-TorPasta { 'C:\' }; function Open-TorAba { }
 function Brush([string]$h) { (New-Object Windows.Media.BrushConverter).ConvertFromString($h) }; function Fmt($n) { "$n B" }
 function Get-MotorSeguro($p, $n) { $p }; function Get-MotorOficial($c) { if ($c -eq 'ffmpeg') { $script:Ff } }
 $AccentHex = '#60CDFF'; $AccentSel = '#2660CDFF'; $Handlers = @{}; $Sync = @{}; $script:OdinCfgDir = Join-Path $t 'cfg'; $OdinDir = $raiz
