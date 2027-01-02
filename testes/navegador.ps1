@@ -10,7 +10,8 @@ $Handlers = @{}; $Sync = [hashtable]::Synchronized(@{}); $AccentHex = '#FF3366AA
 $DataDir = Join-Path $env:ProgramData "OdinTesteNav$PID"; $script:OdinCfgDir = Join-Path $env:TEMP "nav-$PID"; New-Item -ItemType Directory -Force $script:OdinCfgDir | Out-Null
 $m1 = [regex]::Match($txt, '(?s)# >>> seguranca-pastas\r?\n(.*?)# >>> seguranca-pastas-fim'); $m2 = [regex]::Match($txt, '(?s)(\$script:MotoresOficiais = \[ordered\].*?)\r?\n# 1\.2\.19: apaga')
 . ([scriptblock]::Create($m1.Groups[1].Value)); . ([scriptblock]::Create($m2.Groups[1].Value)); Ok (Protect-PastaDados $DataDir) 'pasta de dados travada'; $script:DadosTravados = $true
-foreach ($f in 'Brush', 'Set-NomesXaml', 'Fmt') { . ([scriptblock]::Create([regex]::Match($txt, "(?ms)^function $f\b.*?(?=^(function |[#`$]))").Value)) }
+function Brush([string]$c) { if (-not $c) { $c = '#9A9AA5' }; (New-Object Windows.Media.BrushConverter).ConvertFromString($c) }
+foreach ($f in 'Set-NomesXaml', 'Fmt') { . ([scriptblock]::Create([regex]::Match($txt, "(?ms)^function $f\b.*?(?=^(function |[#`$]))").Value)) }
 $script:Conf = New-Object Collections.ArrayList; function Confirm([string]$m) { [void]$script:Conf.Add($m); $true }; function Show-Aviso($m) { Log "aviso: $m" }
 function Start-Task($Nome, [scriptblock]$Code, $Arg) { $script:Envios = New-Object Collections.ArrayList; function Send($k, $v) { [void]$script:Envios.Add(@($k, $v)) }; & $Code; foreach ($e in @($script:Envios)) { if ($Handlers[$e[0]]) { & $Handlers[$e[0]] $e[1] } } }
 $Handlers['MotorOficialOk'] = { param($v) if (@($v.Falhas).Count) { Log ($v.Falhas -join '; ') }; & $Handlers[$v.Volta] $v.VoltaArg }
@@ -39,7 +40,7 @@ for ($i = 1; $i -le 8; $i++) { $h += "<div class=v><a id=v$i href='/watch?v=abcd
 [IO.File]::WriteAllText("$w\yt\lista.html", $h, $u8); [IO.File]::WriteAllText("$w\yt\outra.html", $h.Replace('abcdefgh', 'zzzzzzzz'), $u8)
 $h = '<meta charset=utf-8><title>Torrents</title><style>body{font:15px Segoe UI;margin:24px}td{padding:10px 40px 10px 0}</style><table>'
 foreach ($i in 1..4) { $h += "<tr><td>Distribuição Linux número $i</td><td><a id=m$i href='magnet:?xt=urn:btih:$("$i" * 40)&dn=Linux+$i'>magnet</a></td></tr>" }
-[IO.File]::WriteAllText("$w\tor\lista.html", $h + "</table><p><a id=exe href='programa.exe'>programa</a> <a id=tf href='um.torrent'>arquivo torrent</a> <a id=pop target=_blank href='https://propaganda.example/'>janela</a>", $u8)
+[IO.File]::WriteAllText("$w\tor\lista.html", $h + "</table><p><a id=exe download href='programa.exe'>programa</a> <a id=tf download href='um.torrent'>arquivo torrent</a> <a id=pop target=_blank href='https://propaganda.example/'>janela</a>", $u8)
 [IO.File]::WriteAllText("$w\tor\programa.exe", 'MZ'); [IO.File]::WriteAllText("$w\tor\um.torrent", 'd4:infod6:lengthi1e4:name1:aee')
 try {
     # --- funções soltas
@@ -77,8 +78,8 @@ try {
     Set-DlModo 'um'; [void](Espera { $false } 2); Ok ($script:NavWv.CoreWebView2.IsSuspended -and $dpCvTopo.IsVisible -and $spDlVideos.IsVisible) 'fora da aba: navegador dorme e a página volta ao normal'
     Set-DlModo 'nav'; [void](Espera { $false } 1); Ok (-not $script:NavWv.CoreWebView2.IsSuspended -and (Js '1+1') -eq '2') 'e acorda ao voltar'
     # --- vídeo que só baixa com conta: tenta sem, depois com os cookies, e apaga o arquivo
-    $bd = Join-Path $script:OdinCfgDir 'baixou'; $fy = Join-Path $script:OdinCfgDir 'yt.cmd'
-    [IO.File]::WriteAllText($fy, "@echo off`r`nif not `"%~1`"==`"--cookies`" (echo ERROR: login required 1>&2& exit /b 1)`r`ncopy /y `"%~2`" `"$($script:OdinCfgDir)\visto.txt`" >nul`r`necho [download] Destination: $bd`r`necho x> `"$bd`"`r`nexit /b 0`r`n")
+    $fy = Join-Path $script:OdinCfgDir 'yt.exe'
+Add-Type -OutputType ConsoleApplication -OutputAssembly $fy -TypeDefinition 'using System; using System.IO; class P { static int Main(string[] a) { string d = AppDomain.CurrentDomain.BaseDirectory; if (a[0] != "--cookies") { Console.Error.WriteLine("ERROR: login required"); return 1; } File.Copy(a[1], d + "visto.txt", true); File.WriteAllText(d + "baixou", "x"); Console.WriteLine("[download] Destination: " + d + "baixou"); return 0; } }'
     $script:Fim = $null; $Handlers['DlFim'] = { param($v) $script:Fim = $v }; $Handlers['DlProg'] = {}; $Handlers['DlTitulo'] = {}; $T0 = @{ ytdlp = $fy; ffmpeg = $fy }
     $pedido = @{ Id = 'z'; Url = 'https://www.instagram.com/p/x/'; Modo = 'video'; H = 720; Dir = $script:OdinCfgDir; FfDir = 'C:\'; T = $T0; Cook = @(); CookDir = $DataDir; CookNav = @(@{ N = 'sessao'; V = 'abc'; D = '.instagram.com'; P = '/'; S = $true; H = $true; E = 1900000000 }) }
     Start-Task 'x' $script:CvJobDl $pedido; Ok $script:Fim.Ok "baixou com a conta $($script:Fim.Msg)"; $vi = [IO.File]::ReadAllText("$($script:OdinCfgDir)\visto.txt"); Ok ($vi -match "#HttpOnly_\.instagram\.com`tTRUE`t/`tTRUE`t1900000000`tsessao`tabc") 'cookies no formato do yt-dlp'

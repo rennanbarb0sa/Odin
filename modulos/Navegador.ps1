@@ -50,25 +50,33 @@ $script:NavJs = @'
         var p = a.closest('article'); return !p || !!p.querySelector('video,[data-testid="videoPlayer"],[data-testid="videoComponent"]');
     }
     function nome(a, t) {
-        var s = txt(a.getAttribute('title') || a.textContent); if (t === 'v' || t === 'g') { if (!s || /^[\d:.\s]+$/.test(s)) s = txt(a.getAttribute('aria-label')); if (!s) { var i = a.querySelector('img[alt]'); if (i) s = txt(i.alt); } return s; }
+        var s = txt(a.getAttribute('title') || a.textContent);
+        if (t === 'v' || t === 'g') {
+            // o título do vídeo vale mais que o texto em cima da miniatura (duração, "assistir mais tarde")
+            var im = a.querySelector('img'), tm = /^[\d:.\s]*$/;
+            if (a.getAttribute('title')) return [3, s];
+            if (s && !im && !tm.test(s)) return [2, s];
+            s = txt(a.getAttribute('aria-label') || (im && im.alt)); return s ? [1, s] : [0, ''];
+        }
         // torrent: o nome do link costuma ser só um ícone; usa o nome que vem no magnet ou o texto da linha
         var d = /[?&]dn=([^&]+)/i.exec(a.href); if (d) { try { return txt(decodeURIComponent(d[1].replace(/\+/g, ' '))); } catch (e) {} }
         if (s.length > 12) return s; var l = a.closest('tr,li,article'); if (l) { var m = ''; l.querySelectorAll('a').forEach(function (b) { var z = txt(b.textContent); if (z.length > m.length) m = z; }); if (m) return m; }
         if (t === 't') { try { return txt(decodeURIComponent(new URL(a.href).pathname.split('/').pop())); } catch (e) {} } return s;
     }
     function candidatos() {
-        var mapa = {}, aqui = alvo(location.href), todos = document.querySelectorAll('a[href]');
+        var mapa = {}, nomes = {}, aqui = alvo(location.href), todos = document.querySelectorAll('a[href]');
         for (var i = 0; i < todos.length; i++) {
             var a = todos[i], c = alvo(a.href); if (!c) continue;
             if (c.t === 'g' && aqui && aqui.k === c.k) continue;
+            if (c.t === 'v' || c.t === 'g') { var nn = nome(a, c.t); if (!nomes[c.k] || nn[0] > nomes[c.k][0]) nomes[c.k] = nn; }
             var r = caixa(a), tor = c.t === 'm' || c.t === 't';
             if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
             if (c.t === 'g' && (r.width < 100 || r.height < 56 || !temImagem(a))) continue;
             if (!tor && !postComVideo(a)) continue;
-            var n = nome(a, c.t), g = mapa[c.k], ar = r.width * r.height;
-            if (!g) mapa[c.k] = { c: c, r: r, ar: ar, n: n };
-            else { if (ar > g.ar) { g.r = r; g.ar = ar; } if (n && (!g.n || (n.length > g.n.length && a.getAttribute('title')) || (/^[\d:.\s]+$/.test(g.n)))) g.n = n; }
+            var g = mapa[c.k], ar = r.width * r.height;
+            if (!g) mapa[c.k] = { c: c, r: r, ar: ar, n: tor ? nome(a, c.t) : '' }; else if (ar > g.ar) { g.r = r; g.ar = ar; }
         }
+        for (var k in mapa) if (nomes[k]) mapa[k].n = nomes[k][1];
         return Object.keys(mapa).map(function (k) { return mapa[k]; });
     }
     function faz(css) { var d = document.createElement('div'); for (var k in css) d.style.setProperty(k, css[k], 'important'); return d; }
@@ -428,6 +436,7 @@ function Update-NavCabecalho {
 function Init-Navegador {
     $script:NavDica = 'Escolha um site ou digite o endereço lá em cima. Abra o vídeo e clique em Baixar este vídeo, ou use Marcar vários para baixar vários de uma vez.'
     $script:NavMontado = $true; $script:NavPronto = $false; $tNavInicio.Text = $script:NavDica
+    if (-not $script:CvCfg.DlUltimo) { $script:CvCfg.DlUltimo = 'video-1080' }   # o botão do formato já aparece aceso
     Remove-Item -LiteralPath (Join-Path $DataDir 'navegador-tmp') -Recurse -Force -EA SilentlyContinue
     foreach ($s in $script:NavSites) { $b = New-Object Windows.Controls.Button; $b.Content = $s[0]; $b.Tag = $s[1]; $b.Style = $script:CvWin.FindResource('Ghost'); $b.Width = 150; $b.MinHeight = 54; $b.Margin = '5'; $b.Add_Click({ param($o) Open-Nav ([string]$o.Tag) }); [void]$wpNavSites.Children.Add($b) }
     $script:NavTmMarca = New-Object Windows.Threading.DispatcherTimer; $script:NavTmMarca.Interval = [TimeSpan]::FromMilliseconds(300)
