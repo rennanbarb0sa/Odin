@@ -1,0 +1,16 @@
+name: Navegador temporario
+on: { push: { branches: ['claude/navegador-tmp'] } }
+permissions: { contents: read }
+jobs:
+  nav:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          Set-Culture pt-BR
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File testes\navegador.ps1 -Fotos C:\fotos; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: 'C:\fotos' }
