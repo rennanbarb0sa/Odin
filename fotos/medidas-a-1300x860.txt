@@ -1,0 +1,16 @@
+﻿nav0                     pConversor   conteudo   692 tela   693 = 1,00 telas
+nav1                     pConversor   conteudo   692 tela   693 = 1,00 telas
+null
+nav2                     pConversor   conteudo   692 tela   693 = 1,00 telas
+clica
+nav3                     pConversor   conteudo   692 tela   693 = 1,00 telas
+nav3b                    pConversor   conteudo   692 tela   693 = 1,00 telas
+clica2
+nav3c                    pConversor   conteudo   692 tela   693 = 1,00 telas
+marcas 2
+https://www.youtube.com/watch?v=WhWc3b3KhnY | Spring - Blender Open Movie
+https://www.youtube.com/watch?v=3trVIC9WjO8 | Blender Open Movies: The 20 Years Supercut
+"[[[\"pointerdown\",true,0,\"IMG\",false],[\"click\",true,0,\"IMG\",false],[\"pointerdown\",true,0,\"IMG\",false],[\"click\",true,0,\"IMG\",false]],916,1,\"IMG\",\"https://www.youtube.com/watch?v=3trVIC9WjO8&pp=ygUSYmxlbmRlciBvcGVuIG1vdmll0gcJCfMIAYcqIYzv\"]"
+nav4                     pConversor   conteudo   692 tela   693 = 1,00 telas
+fim
+nav5                     pConversor   conteudo   692 tela   693 = 1,00 telas
