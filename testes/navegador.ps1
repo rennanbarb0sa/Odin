@@ -10,7 +10,8 @@ $Handlers = @{}; $Sync = [hashtable]::Synchronized(@{}); $AccentHex = '#FF3366AA
 $DataDir = Join-Path $env:ProgramData "OdinTesteNav$PID"; $script:OdinCfgDir = Join-Path $env:TEMP "nav-$PID"; New-Item -ItemType Directory -Force $script:OdinCfgDir | Out-Null
 $m1 = [regex]::Match($txt, '(?s)# >>> seguranca-pastas\r?\n(.*?)# >>> seguranca-pastas-fim'); $m2 = [regex]::Match($txt, '(?s)(\$script:MotoresOficiais = \[ordered\].*?)\r?\n# 1\.2\.19: apaga')
 . ([scriptblock]::Create($m1.Groups[1].Value)); . ([scriptblock]::Create($m2.Groups[1].Value)); Ok (Protect-PastaDados $DataDir) 'pasta de dados travada'; $script:DadosTravados = $true
-foreach ($f in 'Brush', 'Set-NomesXaml', 'Fmt') { . ([scriptblock]::Create([regex]::Match($txt, "(?ms)^function $f\b.*?(?=^(function |[#`$]))").Value)) }
+function Brush([string]$c) { if (-not $c) { $c = '#9A9AA5' }; (New-Object Windows.Media.BrushConverter).ConvertFromString($c) }
+foreach ($f in 'Set-NomesXaml', 'Fmt') { . ([scriptblock]::Create([regex]::Match($txt, "(?ms)^function $f\b.*?(?=^(function |[#`$]))").Value)) }
 $script:Conf = New-Object Collections.ArrayList; function Confirm([string]$m) { [void]$script:Conf.Add($m); $true }; function Show-Aviso($m) { Log "aviso: $m" }
 function Start-Task($Nome, [scriptblock]$Code, $Arg) { $script:Envios = New-Object Collections.ArrayList; function Send($k, $v) { [void]$script:Envios.Add(@($k, $v)) }; & $Code; foreach ($e in @($script:Envios)) { if ($Handlers[$e[0]]) { & $Handlers[$e[0]] $e[1] } } }
 $Handlers['MotorOficialOk'] = { param($v) if (@($v.Falhas).Count) { Log ($v.Falhas -join '; ') }; & $Handlers[$v.Volta] $v.VoltaArg }
