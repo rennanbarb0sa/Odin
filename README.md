@@ -27,7 +27,7 @@ Prefere sem instalar? Baixe o **ROdin.zip**, extraia e abra o **ROdin.exe**.
 |---|---|
 | **Início** | Painel com medidores, temperaturas, gráfico em tempo real e nota de saúde · Modo Partida · Overlay de FPS para jogos · Desempenho |
 | **Meu PC** | Ficha do PC · Linha do tempo (ligou, desligou, telas azuis, drivers, atualizações e o que mudou antes de um problema) · Conta de luz (quanto o PC gasta em reais) · Limpeza · Central de jogos (capas, o que ajustar em cada jogo, FPS medido e tempo jogado) com Central Desfazer · Inicialização · Arquivos · Discos |
-| **Mídia e documentos** | Converter (vídeo, áudio e imagem em mais de 50 formatos, H.264 até 720p para multimídia, cortar trechos com player) · Documentos (Word, planilhas, apresentações e PDF, com ferramentas de PDF) · Downloads (vídeos e músicas) · Gravar tela com webcam, som e Gravador rápido |
+| **Mídia e documentos** | Converter (vídeo, áudio e imagem em mais de 50 formatos, H.264 até 720p para multimídia, cortar trechos com player) · Documentos (Word, planilhas, apresentações e PDF, com ferramentas de PDF) · Downloads (vídeos, músicas e torrents, com navegador para marcar vários e baixar de uma vez) · Gravar tela com webcam, som e Gravador rápido |
 | **Programas** | Instalar e atualizar pelo winget · Desinstalador em lote · Remoção de bloatware |
 | **Manutenção** | Drivers · Rede e internet (velocidade, diagnóstico) · Periféricos · Backup e formatação · Reparo e segurança |
 | **Dispositivos Android** | Celular e TV pelo ADB: visão geral, backup, limpeza, fotos repetidas, apps sem uso, espelhar tela e controle remoto |
@@ -71,9 +71,10 @@ Algumas funções precisam da internet. Como em qualquer site, o serviço acessa
 | Servidores da Ookla | Teste de velocidade, se você escolher o Speedtest e aceitar os termos deles |
 | Amazon Web Services (São Paulo, EUA, Frankfurt) | Medir a latência até regiões de servidores de jogos |
 | `8.8.8.8`, `9.9.9.9`, OpenDNS | Diagnóstico de rede e comparação de DNS |
-| `github.com`, `dl.google.com`, `install.speedtest.net` | Baixar os programas auxiliares da tabela abaixo |
+| `github.com`, `dl.google.com`, `install.speedtest.net`, `api.nuget.org` | Baixar os programas auxiliares da tabela abaixo |
 | winget e Windows Update | Instalar e atualizar programas e drivers |
 | Site do vídeo que você colar | Baixar vídeos. Os cookies do navegador só são usados se você ligar essa opção |
+| Sites que você abrir no Navegador de Downloads | O navegador usa o WebView2, da Microsoft, que confere endereços perigosos com o SmartScreen. Contas e histórico ficam só no PC, e os cookies de um site só vão para o download daquele site, quando ele não baixa sem conta |
 | Outros participantes do torrent, trackers do torrent e `router.bittorrent.com` | Baixar por torrent. Todos os participantes veem o seu endereço IP. Um torrent que ficou pela metade continua quando você abre Downloads |
 | Sites dos fabricantes e Google | Abrem no navegador quando você clica em um link ou em pesquisar |
 
@@ -100,6 +101,7 @@ Não vêm dentro do ROdin: são baixados só quando você precisa. Cada um tem o
 | [aria2](https://github.com/aria2/aria2) | Modo turbo dos downloads e torrents (roda sem administrador) | GPL-2.0 |
 | [Android platform-tools (ADB)](https://developer.android.com/tools/releases/platform-tools) | Celular e TV | Termos do Android SDK, do Google |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | Ver a tela do celular | Apache-2.0 |
+| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Navegador da página Downloads | Licença da Microsoft (BSD) |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) | Medir o FPS | MIT |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Temperaturas e sensores | MPL-2.0 |
 | [PawnIO](https://github.com/namazso/PawnIO) | Driver usado pelo leitor de sensores | GPL-2.0 |

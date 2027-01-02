@@ -8,7 +8,7 @@
 
 param([switch]$Monitor, [switch]$Manutencao, [switch]$Bandeja, [switch]$Visivel, [string]$Abrir, [switch]$Seguro)
 
-$OdinVersion = '1.2.59'
+$OdinVersion = '1.2.60'
 # Repositório do GitHub usado para atualizações e para "Reportar problema" (formato: usuario/repositorio)
 $OdinRepo = 'rennanbarb0sa/Odin'
 
@@ -314,6 +314,7 @@ foreach ($velho in @('Conversor.ps1', 'Iniciar Conversor.bat')) { try { $pv = Jo
 . (Join-Path $OdinDir 'modulos\OverlayControle.ps1')
 . (Join-Path $OdinDir 'modulos\OverlayAjustes.ps1')
 . (Join-Path $OdinDir 'modulos\Torrent.ps1')
+. (Join-Path $OdinDir 'modulos\Navegador.ps1')
 . (Join-Path $OdinDir 'modulos\Conversor.ps1')
 . (Join-Path $OdinDir 'modulos\GravarTela.ps1')
 . (Join-Path $OdinDir 'modulos\Perifericos.ps1')
@@ -819,6 +820,8 @@ $script:MotoresOficiais = [ordered]@{
     presentmon = @{ Nome = 'PresentMon'; Para = 'Medir o FPS'; Repo = 'GameTechDev/PresentMon'; Arq = '^PresentMon-[\d\.]+-x64\.exe$'; Assin = 'Intel Corporation'; Pasta = 'presentmon'; Exe = 'PresentMon*.exe' }
     speedtest  = @{ Nome = 'Speedtest CLI'; Para = 'Teste de velocidade da Ookla'; Url = 'https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-win64.zip'; Sha = '13e3d888b845d301a556419e31f14ab9bff57e3f06089ef2fd3bdc9ba6841efa'; Pasta = 'speedtest'; Exe = 'speedtest.exe' }
     lhm        = @{ Nome = 'Leitor de sensores (LibreHardwareMonitor)'; Para = 'Temperaturas'; Repo = 'LibreHardwareMonitor/LibreHardwareMonitor'; Arq = '^LibreHardwareMonitor\.zip$'; Pasta = 'lhm'; Exe = 'LibreHardwareMonitorLib.dll' }
+    navegador  = @{ Nome = 'Navegador (WebView2)'; Para = 'Navegador da página Downloads'; Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg'; Sha = 'a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b'; Assin = 'Microsoft Corporation'; Pasta = 'navegador'; Exe = 'Microsoft.Web.WebView2.Core.dll'
+        Pegar = @('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.Wpf.dll', 'runtimes/win-x64/native/WebView2Loader.dll') }   # do pacote inteiro, só estes
 }
 # Funções usadas aqui e dentro das tarefas em segundo plano (vão como texto)
 $script:MotorFuncoes = {
@@ -861,9 +864,13 @@ function Save-MotorConferido($m, $orig, [string]$Destino) {
         $nomeArq = [IO.Path]::GetFileName(([uri]$orig.Url).LocalPath); $pac = Join-Path $tmp $nomeArq
         Invoke-WebRequest -Uri $orig.Url -OutFile $pac -UseBasicParsing -Headers @{ 'User-Agent' = 'ROdin' }
         if (-not (Test-MotorPacote $pac $orig.Algo $orig.Hash)) { throw 'o arquivo baixado não bate com a impressão digital oficial; foi apagado e nada foi instalado' }
-        if ($nomeArq -like '*.zip') {
+        if ($nomeArq -match '\.(zip|nupkg)$') {
             Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $x = Join-Path $tmp 'x'; [IO.Compression.ZipFile]::ExtractToDirectory($pac, $x)
+            $x = Join-Path $tmp 'x'
+            if ($m.Pegar) {
+                New-Item -ItemType Directory -Force -Path $x -EA Stop | Out-Null; $z = [IO.Compression.ZipFile]::OpenRead($pac)
+                try { foreach ($q in $m.Pegar) { $en = $z.GetEntry($q); if (-not $en) { throw "não achei $q no pacote" }; [IO.Compression.ZipFileExtensions]::ExtractToFile($en, (Join-Path $x $en.Name)) } } finally { $z.Dispose() }
+            } else { [IO.Compression.ZipFile]::ExtractToDirectory($pac, $x) }
             $exe = @(Get-ChildItem -LiteralPath $x -Recurse -File -Filter $m.Exe)[0]; if (-not $exe) { throw "não achei $($m.Exe) no pacote" }
             if ($m.Assin -and -not (Test-MotorAssinatura $exe.FullName $m.Assin)) { throw "a assinatura digital de $($exe.Name) não é da $($m.Assin); foi apagado e nada foi instalado" }
             Get-ChildItem -LiteralPath $exe.DirectoryName -Force | Move-Item -Destination $Destino -Force -EA Stop
