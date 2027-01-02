@@ -120,6 +120,12 @@ function Quote-Arg([string]$a) {
     $r = $r -replace '(\\+)$', '$1$1'
     '"' + $r + '"'
 }
+function New-ArqCookies([string]$Arq, $Lista) {
+    # formato que o yt-dlp lê; só administradores e o sistema abrem o arquivo
+    $tx = "# Netscape HTTP Cookie File`n"; foreach ($c in $Lista) { $tx += (@("$(if ($c.H) { '#HttpOnly_' })$($c.D)", $(if ($c.D.StartsWith('.')) { 'TRUE' } else { 'FALSE' }), $c.P, $(if ($c.S) { 'TRUE' } else { 'FALSE' }), $c.E, $c.N, $c.V) -join "`t") + "`n" }
+    $fs = New-Object Security.AccessControl.FileSecurity; $fs.SetAccessRuleProtection($true, $false); foreach ($sid in 'S-1-5-32-544', 'S-1-5-18') { $fs.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule (New-Object Security.Principal.SecurityIdentifier $sid), 'FullControl', 'Allow')) }
+    [IO.File]::WriteAllText($Arq, ''); try { [IO.File]::SetAccessControl($Arq, $fs) } catch {}; [IO.File]::WriteAllText($Arq, $tx, (New-Object Text.UTF8Encoding($false)))
+}
 function Invoke-Cv([string]$exe, [object[]]$argv, [scriptblock]$onLine, [string]$cancelKey) {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $exe
@@ -406,7 +412,7 @@ if ($Arg.Turbo) {
 $argv += @($Arg.Url)
 $turbo = if ($Arg.Turbo) { ' (turbo)' } else { '' }
 Send 'DlProg' @{ Id = $id; P = 0; T = 'Iniciando...'; Ind = $true }
-$r = Invoke-Cv $T.ytdlp $argv {
+$leitor = {
     param($l)
     if ($l -match '^\[download\]\s+([\d\.]+)%') {
         $pc = [int][double]::Parse($matches[1], [Globalization.CultureInfo]::InvariantCulture)
@@ -423,7 +429,14 @@ $r = Invoke-Cv $T.ytdlp $argv {
     elseif ($l -match '^\[download\] (.+) has already been downloaded') { $st.Arquivo = $matches[1] }
     elseif ($l -match '^\[Merger\] Merging formats into "(.+)"$') { $st.Arquivo = $matches[1]; Send 'DlProg' @{ Id = $id; T = 'Juntando áudio e vídeo...'; Ind = $true } }
     elseif ($l -match '^\[ExtractAudio\] Destination: (.+)$') { $st.Arquivo = $matches[1]; Send 'DlProg' @{ Id = $id; T = 'Convertendo para MP3...'; Ind = $true } }
-} "DlCancel_$id"
+}
+$r = Invoke-Cv $T.ytdlp $argv $leitor "DlCancel_$id"
+# veio do navegador do ROdin e não baixou sem conta: tenta de novo com os cookies daquele site, num arquivo que só dura este download
+if (-not $r.Cancelado -and $r.Code -ne 0 -and @($Arg.CookNav).Count) {
+    Send 'DlProg' @{ Id = $id; T = 'Tentando com a sua conta do navegador...'; Ind = $true }
+    $arqCk = Join-Path $Arg.CookDir ('ck-' + [guid]::NewGuid().ToString('N') + '.txt')
+    try { New-ArqCookies $arqCk $Arg.CookNav; $r = Invoke-Cv $T.ytdlp (@('--cookies', $arqCk) + $argv) $leitor "DlCancel_$id" } finally { Remove-Item -LiteralPath $arqCk -Force -EA SilentlyContinue }
+}
 if ($r.Cancelado) { if ($Arg.Tmp) { Remove-Item -LiteralPath $Arg.Tmp -Recurse -Force -EA SilentlyContinue }; Send 'DlFim' @{ Id = $id; Ok = $false; Msg = 'Cancelado' } }
 elseif ($r.Code -eq 0 -and $Arg.Modo -eq 'carro') {
     # Converte para o formato que as centrais multimídia leem: H.264 Main + AAC, até 720p/480p, 30 quadros
@@ -448,7 +461,8 @@ elseif ($r.Code -eq 0 -and $Arg.Modo -eq 'carro') {
 elseif ($r.Code -eq 0) { Send 'DlFim' @{ Id = $id; Ok = $true; Arquivo = $st.Arquivo } }
 else {
     $msg = Get-Erro $r
-    if ($msg -match 'login|log in|sign in|cookies|private|rate-limit') { $msg += ' — tente marcar "Usar o login do navegador".' }
+    if ($null -ne $Arg.CookNav -and $msg -match 'login|log in|sign in|cookies|private|rate-limit') { $msg += ' — entre na sua conta nesse site pelo Navegador e tente de novo.' }
+    elseif ($msg -match 'login|log in|sign in|cookies|private|rate-limit') { $msg += ' — tente marcar "Usar o login do navegador".' }
     Send 'DlFim' @{ Id = $id; Ok = $false; Msg = $msg }
 }
 '@)
@@ -472,7 +486,7 @@ Send 'DlLista' @($res)
 $script:CvXaml = @'
 <ScrollViewer xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" VerticalScrollBarVisibility="Auto">
   <StackPanel Margin="28,24,16,12">
-    <DockPanel Margin="0,0,0,14">
+    <DockPanel x:Name="dpCvTopo" Margin="0,0,0,14">
       <StackPanel x:Name="spCvAbas" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="btnCvTabConv" Content="Converter"/>
         <Button x:Name="btnCvTabPdf" Content="Documentos" Style="{DynamicResource Ghost}"/>
@@ -678,6 +692,7 @@ $script:CvXaml = @'
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="btnDlModoUm" Content="Um link" Margin="0" MinHeight="30" Padding="14,4"/>
                 <Button x:Name="btnDlModoVarios" Content="Vários links" Margin="0" MinHeight="30" Padding="14,4"/>
+                <Button x:Name="btnDlModoNav" Content="Navegador" Margin="0" MinHeight="30" Padding="14,4"/>
                 <Button x:Name="btnDlModoTor" Content="Torrent" Margin="0" MinHeight="30" Padding="14,4"/>
               </StackPanel>
             </Border>
@@ -734,6 +749,36 @@ $script:CvXaml = @'
             <TextBox x:Name="tbDlUrl" VerticalContentAlignment="Center" MinHeight="34"/>
           </DockPanel>
           <WrapPanel x:Name="wpDlPre" Margin="0,8,0,0"/>
+          <StackPanel x:Name="spDlNav" Visibility="Collapsed">
+            <DockPanel Margin="0,8,0,8">
+              <Button x:Name="btnNavVoltar" DockPanel.Dock="Left" Content="&#xE72B;" FontFamily="{DynamicResource Icons}" ToolTip="Voltar" Style="{DynamicResource Ghost}" Margin="0,0,6,0" Padding="12,6"/>
+              <Button x:Name="btnNavAvancar" DockPanel.Dock="Left" Content="&#xE72A;" FontFamily="{DynamicResource Icons}" ToolTip="Avançar" Style="{DynamicResource Ghost}" Margin="0,0,6,0" Padding="12,6"/>
+              <Button x:Name="btnNavRecarregar" DockPanel.Dock="Left" Content="&#xE72C;" FontFamily="{DynamicResource Icons}" ToolTip="Recarregar" Style="{DynamicResource Ghost}" Margin="0,0,6,0" Padding="12,6"/>
+              <Button x:Name="btnNavInicio" DockPanel.Dock="Left" Content="Sites" ToolTip="Voltar para a lista de sites" Style="{DynamicResource Ghost}" Margin="0,0,8,0"/>
+              <Button x:Name="btnNavBaixar" DockPanel.Dock="Right" Content="Baixar este vídeo" Margin="8,0,0,0" Padding="18,6"/>
+              <TextBox x:Name="tbNavUrl" VerticalContentAlignment="Center" MinHeight="34" ToolTip="Endereço do site ou o que você quer procurar"/>
+            </DockPanel>
+            <Border x:Name="bdNav" Height="300" Background="#14000000" BorderBrush="#17FFFFFF" BorderThickness="1">
+              <Grid x:Name="gdNav">
+                <StackPanel x:Name="spNavInicio" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="680" Margin="16,8">
+                  <WrapPanel x:Name="wpNavSites" HorizontalAlignment="Center"/>
+                  <TextBlock x:Name="tNavInicio" Style="{DynamicResource Sub}" TextAlignment="Center" Margin="0,12,0,8"/>
+                  <Button x:Name="btnNavLimpar" Content="Sair das contas e limpar os dados" Style="{DynamicResource Ghost}" HorizontalAlignment="Center" FontSize="12" Margin="0"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <DockPanel Margin="0,8,0,0">
+              <Button x:Name="btnNavMarcar" DockPanel.Dock="Left" Content="Marcar vários" ToolTip="Marque vários vídeos ou torrents da página e baixe todos juntos" Style="{DynamicResource Ghost}" Margin="0,0,8,0"/>
+              <Button x:Name="btnNavMarcados" DockPanel.Dock="Left" Content="Baixar marcados" Visibility="Collapsed" Margin="0,0,8,0"/>
+              <Button x:Name="btnNavDesmarcar" DockPanel.Dock="Left" Content="Desmarcar" Visibility="Collapsed" Style="{DynamicResource Ghost}" Margin="0,0,8,0"/>
+              <Button x:Name="btnNavFila" DockPanel.Dock="Right" Content="Ver downloads" Style="{DynamicResource Ghost}" Margin="8,0,0,0"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="tNavStatus" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="tNavFila" Style="{DynamicResource Sub}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DockPanel>
+            <TextBlock Text="Baixe só o que é seu ou que você tem permissão para salvar." Style="{DynamicResource Sub}" FontSize="11" Margin="0,4,0,0"/>
+          </StackPanel>
           <Expander x:Name="exDlAv" Header="Opções avançadas (login do navegador, modo turbo)" Margin="0,10,0,0" Foreground="#C5C5C5">
           <StackPanel>
           <WrapPanel Margin="0,6,0,0">
@@ -983,10 +1028,11 @@ function Set-CvTab([string]$t) {
         'pdf'  { 'Word, planilhas, apresentações e PDF. Funciona sem internet, e seus arquivos não saem do PC.' }
         'dl'   { 'Vídeos do YouTube, Instagram, Facebook, TikTok e centenas de outros sites, e torrents.' }
     }
+    try { Update-NavCabecalho } catch {}
     if ($t -eq 'dl') {
         try { Open-TorAba } catch {}
         try { $c = ([Windows.Clipboard]::GetText()).Trim() } catch { $c = '' }
-        if ($c -match '^https?://\S+$' -and $c -ne $script:DlUltimoLink -and -not $tbDlUrl.Text.Trim() -and $script:CvT.ytdlp) {
+        if ($script:DlModo -ne 'nav' -and $c -match '^https?://\S+$' -and $c -ne $script:DlUltimoLink -and -not $tbDlUrl.Text.Trim() -and $script:CvT.ytdlp) {
             $script:DlUltimoLink = $c; $tbDlUrl.Text = $c; Start-DlAnalise
         }
     }
@@ -1583,6 +1629,7 @@ function New-DlItem([string]$url, [string]$titulo, [string]$sigla, [string]$modo
 function Update-DlResumo {
     $s = @($script:DlFila | Where-Object { $_.Sessao })
     $rDlResumo.Text = if ($s.Count) { "    {0} na fila · {1} baixando · {2} pronto(s)" -f @($s | Where-Object { $_.Estado -eq 'fila' }).Count, @($s | Where-Object { $_.Estado -eq 'rodando' }).Count, @($s | Where-Object { $_.Estado -eq 'fim' -and $_.Arquivo }).Count } else { '' }
+    Update-NavFila
     $btnDlPausar.Content = if ($script:DlPausada) { 'Continuar fila' } else { 'Pausar fila' }
 }
 function Start-DlProximos {
@@ -1597,7 +1644,7 @@ function Start-DlProximos {
             $script:DlRodando++; $it.Estado = 'rodando'; $it.Row.Bar.Visibility = 'Visible'; $it.Row.Bar.IsIndeterminate = $true; $it.Row.Status.Text = 'Iniciando...'
             $turbo = [bool]$cbDlTurbo.IsChecked
             Start-Task "Baixar: $($it.Titulo)" $script:CvJobDl @{ Id = $it.Id; Url = $it.Url; Modo = $it.Modo; H = $it.H; Dir = $dir; Tmp = $tmp; FfDir = (Split-Path $script:CvT.ffmpeg); T = $script:CvT.Clone(); Cook = @(Get-DlCookies)
-                Turbo = $turbo; Aria = $(if ($turbo -and $script:CvT.aria2) { $script:CvT.aria2 } else { $null }); Corte = $it.Corte }
+                Turbo = $turbo; Aria = $(if ($turbo -and $script:CvT.aria2) { $script:CvT.aria2 } else { $null }); Corte = $it.Corte; CookNav = $it.CookNav; CookDir = $DataDir }
         }
     }
     Update-DlResumo
@@ -1636,14 +1683,16 @@ function Set-DlModo([string]$m) {
     $spDlVarios.Visibility = if ($m -eq 'varios') { 'Visible' } else { 'Collapsed' }
     $dpDlUm.Visibility = if ($m -eq 'um') { 'Visible' } else { 'Collapsed' }
     foreach ($x in $spDlTor, $spTor) { $x.Visibility = if ($tor) { 'Visible' } else { 'Collapsed' } }
-    foreach ($x in $exDlAv, $wpDlPre, $tDlStatus, $spDlVideos) { $x.Visibility = if ($tor) { 'Collapsed' } else { 'Visible' } }
+    $nav = $m -eq 'nav'; $spDlNav.Visibility = if ($nav) { 'Visible' } else { 'Collapsed' }
+    foreach ($x in $exDlAv, $wpDlPre, $tDlStatus, $spDlVideos) { $x.Visibility = if ($tor -or ($nav -and $x -ne $wpDlPre)) { 'Collapsed' } else { 'Visible' } }
     if ($m -ne 'um') { $bdDlInfo.Visibility = 'Collapsed' } elseif ($script:DlInfo) { $bdDlInfo.Visibility = 'Visible' }
     if ($m -ne 'varios') { $bdDlPlaylist.Visibility = 'Collapsed' } else { Update-DlLinksInfo }
-    foreach ($p in @(@($btnDlModoUm, 'um'), @($btnDlModoVarios, 'varios'), @($btnDlModoTor, 'torrent'))) {
+    foreach ($p in @(@($btnDlModoUm, 'um'), @($btnDlModoVarios, 'varios'), @($btnDlModoNav, 'nav'), @($btnDlModoTor, 'torrent'))) {
         if ($p[1] -eq $m) { $p[0].Style = $script:CvWin.FindResource('Ghost'); $p[0].FontWeight = 'SemiBold' }
         else { $p[0].Style = $script:CvWin.FindResource('IconBtn'); $p[0].FontFamily = $script:CvWin.FontFamily; $p[0].FontSize = 13; $p[0].Foreground = Brush '#B9B9C2'; $p[0].FontWeight = 'Normal' }
     }
-    $tDlModoDica.Text = if ($tor) { 'Cole um link magnético ou escolha um arquivo .torrent.' } elseif ($m -eq 'varios') { 'Cole um link por linha e baixe tudo de uma vez.' } else { 'Cole o link de um vídeo.' }
+    $tDlModoDica.Text = if ($nav) { 'Abra o site aqui e baixe direto da página, sem copiar o link.' } elseif ($tor) { 'Cole um link magnético ou escolha um arquivo .torrent.' } elseif ($m -eq 'varios') { 'Cole um link por linha e baixe tudo de uma vez.' } else { 'Cole o link de um vídeo.' }
+    Update-NavCabecalho
 }
 function Build-DlFmtTodos {
     $wpDlFmtTodos.Children.Clear()
@@ -1840,7 +1889,7 @@ function Init-Conversor {
         Stop-TrechoPlay; $script:DlTrecho.Src = $null; $script:DlTrecho.Pendente = $null; $script:DlTrecho.TP.Text = ''
         if ($durDl -and $durDl -gt 2) { Set-TrechoDur $script:DlTrecho $durDl; $bdDlTrecho.Visibility = 'Visible' } else { $bdDlTrecho.Visibility = 'Collapsed' }
         $tDlPasta.Text = if ($ops[$marcar].Modo -eq 'carro') { Join-Path $script:CvCfg.PastaDl 'Carro' } else { $script:CvCfg.PastaDl }
-        $bdDlInfo.Visibility = 'Visible' }
+        if ($script:DlModo -eq 'um') { $bdDlInfo.Visibility = 'Visible' } }
     $Handlers['DlTitulo'] = { param($v)
         $f = $script:DlFila | Where-Object { $_.Id -eq $v.Id } | Select-Object -First 1; if (-not $f -or -not $v.Titulo) { return }
         $f.Titulo = "$($v.Titulo) · $($f.Rotulo)"; $f.Row.Title.Text = $f.Titulo }
@@ -1863,7 +1912,7 @@ function Init-Conversor {
         $f = $script:DlFila | Where-Object { $_.Id -eq $v.Id } | Select-Object -First 1; if (-not $f) { return }
         $f.Row.Bar.IsIndeterminate = [bool]$v.Ind
         if (-not $v.Ind -and $null -ne $v.P) { $f.Row.Bar.Value = $v.P }
-        if ($v.T) { $f.Row.Status.Text = $v.T } }
+        if ($v.T) { $f.Row.Status.Text = $v.T }; Update-NavFila }
     $Handlers['DlFim'] = { param($v)
         $f = $script:DlFila | Where-Object { $_.Id -eq $v.Id } | Select-Object -First 1; if (-not $f) { return }
         if ($f.Estado -eq 'rodando') { $script:DlRodando = [math]::Max(0, $script:DlRodando - 1) }
@@ -1961,7 +2010,8 @@ function Init-Conversor {
     $cbCvCarroRes.SelectedIndex = $cbDlCarroRes.SelectedIndex
     $cbDlCarroRes.Add_SelectionChanged({ $script:CvCfg.DlCarroH = if ($cbDlCarroRes.SelectedIndex -eq 1) { 480 } else { 720 }; Save-CvCfg; if ($cbCvCarroRes.SelectedIndex -ne $cbDlCarroRes.SelectedIndex) { $cbCvCarroRes.SelectedIndex = $cbDlCarroRes.SelectedIndex } })
     $cbCvCarroRes.Add_SelectionChanged({ if ($cbDlCarroRes.SelectedIndex -ne $cbCvCarroRes.SelectedIndex) { $cbDlCarroRes.SelectedIndex = $cbCvCarroRes.SelectedIndex } })
-    $btnDlModoUm.Add_Click({ Set-DlModo 'um' }); $btnDlModoVarios.Add_Click({ Set-DlModo 'varios' }); $btnDlModoTor.Add_Click({ Set-DlModo 'torrent' })
+    $btnDlModoUm.Add_Click({ Set-DlModo 'um' }); $btnDlModoVarios.Add_Click({ Set-DlModo 'varios' }); $btnDlModoTor.Add_Click({ Set-DlModo 'torrent' }); $btnDlModoNav.Add_Click({ Set-DlModo 'nav' })
+    Init-Navegador
     $tbDlLinks.Add_TextChanged({ Update-DlLinksInfo })
     $btnDlColarVarios.Add_Click({ try { $t = ([Windows.Clipboard]::GetText()).Trim(); if ($t) { $tbDlLinks.Text = ($tbDlLinks.Text.TrimEnd() + "`r`n" + $t).Trim() } } catch {} })
     $btnDlAbrirLista.Add_Click({ $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Lista de links|*.txt|Todos os arquivos|*.*'

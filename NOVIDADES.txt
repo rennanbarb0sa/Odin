@@ -1,4 +1,12 @@
-﻿ROdin 1.2.59 (01/01/2027)
+﻿ROdin 1.2.60 (02/01/2027)
+
+- Downloads: aba Navegador. Abra YouTube, Instagram, Facebook, TikTok ou outro site dentro do ROdin e clique em Baixar este vídeo, sem copiar o link
+- Navegador: Marcar vários põe uma bolinha em cada vídeo da página; marque quantos quiser, mude de página e baixe todos de uma vez
+- Navegador: também marca torrents (magnet e .torrent). Vários juntos começam sozinhos, sem baixar programas que venham no meio
+- Navegador: entre na sua conta uma vez para baixar o que o site só mostra com login
+- Navegador: bloqueia programas, janelas de propaganda e pedidos de câmera, microfone e local
+
+ROdin 1.2.59 (01/01/2027)
 
 - Converter e Documentos agora são páginas separadas: uma para vídeo, áudio e imagem, outra para Word, planilhas, apresentações e PDF
 - Converter: visual novo, com todos os formatos à vista. São 21 de vídeo, 16 de áudio e 18 de imagem, e as fotos RAW de câmera também entram

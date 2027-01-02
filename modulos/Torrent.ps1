@@ -117,7 +117,7 @@ $script:TorMotor = {
     }
     function Desliga { if (Vivo) { try { [void](Rpc 'shutdown') } catch {}; for ($k = 0; $k -lt 20 -and (Vivo); $k++) { Start-Sleep -Milliseconds 250 }; if (Vivo) { Stop-Process -Id $script:proc -Force -EA SilentlyContinue } }; $script:proc = 0; $Tor.Pid = 0; foreach ($i in $itens) { $i.Gid = '' } }
     function Grava {
-        $g = @($itens | ForEach-Object { $i = $_; $o = [ordered]@{}; foreach ($k in 'Id', 'Nome', 'Hash', 'Uri', 'Estado', 'Sel', 'Pasta', 'Total', 'Feito', 'Quando', 'Erro', 'Ini') { $o[$k] = $i[$k] }; $o.Arqs = @($i.Arqs); $o })
+        $g = @($itens | ForEach-Object { $i = $_; $o = [ordered]@{}; foreach ($k in 'Id', 'Nome', 'Hash', 'Uri', 'Estado', 'Sel', 'Pasta', 'Total', 'Feito', 'Quando', 'Erro', 'Ini', 'Auto') { $o[$k] = $i[$k] }; $o.Arqs = @($i.Arqs); $o })
         try { [IO.File]::WriteAllText("$($Arg.Lista).novo", (ConvertTo-Json -InputObject @{ V = 1; L = $g } -Depth 6 -Compress), (New-Object Text.UTF8Encoding($false))); Move-Item -LiteralPath "$($Arg.Lista).novo" -Destination $Arg.Lista -Force } catch {}
     }
     function Arq-Torrent($i) { Join-Path $Arg.Guarda "$($i.Id).torrent" }
@@ -170,13 +170,13 @@ $script:TorMotor = {
                 switch ($c.A) {
                     'add' {
                         if ($c.Hash -and @($itens | Where-Object { $_.Hash -eq $c.Hash }).Count) { Avisa 'TorMsg' 'Este torrent já está na lista.'; break }
-                        $n = @{ Id = [guid]::NewGuid().ToString('N'); Nome = $c.Nome; Hash = "$($c.Hash)"; Uri = "$($c.Uri)"; Estado = 'buscando'; Sel = ''; Pasta = $c.Pasta; Total = 0.0; Feito = 0.0; Quando = (Get-Date).ToString('s'); Erro = ''; Ini = $false; Arqs = @(); Gid = ''; Vel = 0; VelUp = 0; Pares = 0; Fontes = 0; Desde = (Get-Date) }
+                        $n = @{ Id = [guid]::NewGuid().ToString('N'); Nome = $c.Nome; Hash = "$($c.Hash)"; Uri = "$($c.Uri)"; Estado = 'buscando'; Sel = ''; Pasta = $c.Pasta; Total = 0.0; Feito = 0.0; Quando = (Get-Date).ToString('s'); Erro = ''; Ini = $false; Arqs = @(); Gid = ''; Vel = 0; VelUp = 0; Pares = 0; Fontes = 0; Desde = (Get-Date); Auto = [bool]$c.Auto }
                         if ($c.Arq) {
                             $fi = Get-Item -LiteralPath $c.Arq -Force; if ($fi.Length -gt 20MB) { throw 'este arquivo é grande demais para ser um .torrent' }
                             [IO.File]::WriteAllBytes((Arq-Torrent $n), [IO.File]::ReadAllBytes($c.Arq))
                             try { Le-Arquivos $n } catch { Remove-Item -LiteralPath (Arq-Torrent $n) -Force -EA SilentlyContinue; throw "não consegui ler este .torrent ($($_.Exception.Message))" }
                             if (@($itens | Where-Object { $_.Hash -eq $n.Hash }).Count) { Remove-Item -LiteralPath (Arq-Torrent $n) -Force -EA SilentlyContinue; Avisa 'TorMsg' 'Este torrent já está na lista.'; break }
-                            [void]$itens.Insert(0, $n); Avisa 'TorEscolher' @{ Id = $n.Id; Nome = $n.Nome; Arqs = @($n.Arqs); Pasta = $n.Pasta }
+                            [void]$itens.Insert(0, $n); Avisa 'TorEscolher' @{ Id = $n.Id; Nome = $n.Nome; Arqs = @($n.Arqs); Pasta = $n.Pasta; Auto = $n.Auto }
                         } else { [void]$itens.Insert(0, $n); Busca $n }
                     }
                     'pedir'     { if ($i) { if (-not @($i.Arqs).Count) { Le-Arquivos $i }; Avisa 'TorEscolher' @{ Id = $i.Id; Nome = $i.Nome; Arqs = @($i.Arqs); Pasta = $i.Pasta } } }
@@ -217,7 +217,7 @@ $script:TorMotor = {
                     if (-not (Test-Path -LiteralPath $tf)) { throw 'a lista de arquivos não chegou' }
                     if ((Get-Item -LiteralPath $tf -Force).Length -gt 20MB) { throw 'lista de arquivos grande demais' }
                     [IO.File]::WriteAllBytes((Arq-Torrent $i), [IO.File]::ReadAllBytes($tf)); Remove-Item -LiteralPath $tf -Force -EA SilentlyContinue
-                    Le-Arquivos $i; Avisa 'TorEscolher' @{ Id = $i.Id; Nome = $i.Nome; Arqs = @($i.Arqs); Pasta = $i.Pasta }
+                    Le-Arquivos $i; Avisa 'TorEscolher' @{ Id = $i.Id; Nome = $i.Nome; Arqs = @($i.Arqs); Pasta = $i.Pasta; Auto = [bool]$i.Auto }
                 } catch { $i.Estado = 'erro'; $i.Erro = "$($_.Exception.Message)" }
                 continue
             }
@@ -257,19 +257,19 @@ function Stop-TorMotor {
     for ($k = 0; $k -lt 40 -and -not $script:Tor.Fim; $k++) { Start-Sleep -Milliseconds 100 }
 }
 function Send-Tor($c) { if (Start-TorMotor) { $script:Tor.Cmd.Enqueue($c) } }
-function Add-Torrent([string]$Txt) {
-    # link magnético ou caminho de um .torrent
+function Add-Torrent([string]$Txt, [switch]$Auto) {
+    # link magnético ou caminho de um .torrent. Auto: vários de uma vez, então começa sozinho (menos programas)
     if (-not (Need-CvMotor @('aria2'))) { return }
     if (-not $script:CvCfg.TorAviso) {
         if (-not (Confirm "Antes do primeiro torrent, saiba:`n`n• Quem estiver no mesmo torrent vê o endereço de internet (IP) da sua casa. É assim que o torrent funciona.`n`n• Baixar ou compartilhar filmes, séries, músicas e programas protegidos sem autorização é ilegal. Use para conteúdo livre ou que você tem direito de baixar.`n`n• Se o Windows perguntar sobre o firewall para o aria2, pode cancelar: o download continua funcionando, só pode achar menos gente." 'Baixar por torrent' 'Entendi')) { return }
         $script:CvCfg.TorAviso = $true; Save-CvCfg
     }
-    $c = @{ A = 'add'; Pasta = (Get-TorPasta) }
+    $c = @{ A = 'add'; Pasta = (Get-TorPasta); Auto = [bool]$Auto }
     $m = Get-TorMagnet $Txt
     if ($m) { $c.Uri = $m.Uri; $c.Hash = $m.Hash; $c.Nome = $m.Nome; $tTorStatus.Text = 'Procurando quem compartilha para ler a lista de arquivos...' }
     elseif ($Txt -match '(?i)\.torrent$' -and (Test-Path -LiteralPath $Txt.Trim('"') -PathType Leaf)) { $c.Arq = $Txt.Trim('"'); $c.Nome = [IO.Path]::GetFileNameWithoutExtension($c.Arq); $tTorStatus.Text = 'Lendo o arquivo...' }
     else { $tTorStatus.Text = 'Cole um link que comece com magnet: ou escolha um arquivo .torrent.'; return }
-    $tbTor.Text = ''; $script:TorPediu = $true; Send-Tor $c
+    $tbTor.Text = ''; if (-not $Auto) { $script:TorPediu = $true }; Send-Tor $c
 }
 function Show-TorEscolha($v) {
     $lista = New-Object Collections.ArrayList
@@ -419,7 +419,13 @@ function Init-Torrent {
     $Handlers['TorMsg'] = { param($v) $tTorStatus.Text = [string]$v; Log ([string]$v) }
     $Handlers['TorFim'] = { param($v) Log "Torrent pronto: $($v.Nome)"; Send-CvAviso 'Torrent pronto' ([string]$v.Nome) ([string]$v.Pasta) }
     $Handlers['TorEscolher'] = { param($v)
-        $tTorStatus.Text = ''; $script:TorEscV = $v
+        $tTorStatus.Text = ''
+        if ($v.Auto) {   # veio junto com outros do navegador: começa sozinho; se só tiver programas, espera a pessoa escolher
+            $m = @(Get-NavSel $v.Arqs); if (-not $m.Count) { Log "Torrent $($v.Nome): só tem programas, então não comecei. Escolha os arquivos na aba Torrent."; return }
+            try { New-Item -ItemType Directory -Force -Path $v.Pasta -EA Stop | Out-Null } catch { Log "Não consegui criar a pasta $($v.Pasta)."; return }
+            Send-Tor @{ A = 'comecar'; Id = $v.Id; Sel = (@($m | ForEach-Object { $_.I }) -join ','); Total = ($m | ForEach-Object { [double]$_.T } | Measure-Object -Sum).Sum }; return
+        }
+        $script:TorEscV = $v
         # a janela só abre sozinha se a pessoa acabou de pedir e está na tela; senão fica o botão "Escolher arquivos" na linha
         if ($script:TorPediu -and $spCvDl.IsVisible -and -not $script:TorEsc) { $script:TorPediu = $false; [void]$script:CvWin.Dispatcher.BeginInvoke([Action]{ Show-TorEscolha $script:TorEscV }) }
     }

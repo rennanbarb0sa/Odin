@@ -149,7 +149,7 @@ $script:PaletaFuncoes = @(
     @('Temporários e cache', 'pLimpeza', 'limpar temporarios cache lixeira shaders'), @('Limpeza profunda (DISM)', 'pLimpeza', 'dism windows update limpeza profunda'),
     @('Mapa do disco e duplicados', 'pArquivos', 'espaco duplicados pastas grandes mapa'), @('Saúde do SSD (SMART)', 'pDiscos', 'smart ssd hd saude disco formatar'),
     @('Converter vídeo, áudio e imagem', 'pConversor|conv', 'converter mp4 mp3 jpg heic webp flac gif mkv raw multimidia cortar'), @('Converter documentos e PDF', 'pConversor|pdf', 'documentos pdf word docx excel xlsx planilha powerpoint pptx epub juntar dividir comprimir ocr senha'),
-    @('Downloads', 'pConversor|dl', 'downloads baixar videos youtube instagram tiktok download video'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
+    @('Downloads', 'pConversor|dl', 'downloads baixar videos youtube instagram tiktok download video navegador marcar varios torrent'), @('Gravar a tela, GIF e figurinha', 'pGravar', 'gravar tela gif figurinha sticker'),
     @('Instalar programas', 'pProgramas', 'instalar programas winget kit'), @('Atualizar programas', 'pProgramas', 'atualizar programas update'),
     @('Desinstalar e apps pré-instalados', 'pDesinstalar|apps', 'desinstalar bloatware remover apps'), @('Backup antes de formatar', 'pBackup', 'backup formatar wifi drivers copiar'),
     @('Reparar o Windows (SFC, DISM)', 'pReparo', 'reparar sfc dism chkdsk erro'), @('Pontos de restauração', 'pReparo|pontos', 'restauracao ponto'),
