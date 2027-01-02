@@ -40,7 +40,7 @@ for ($i = 1; $i -le 8; $i++) { $h += "<div class=v><a id=v$i href='/watch?v=abcd
 [IO.File]::WriteAllText("$w\yt\lista.html", $h, $u8); [IO.File]::WriteAllText("$w\yt\outra.html", $h.Replace('abcdefgh', 'zzzzzzzz'), $u8)
 $h = '<meta charset=utf-8><title>Torrents</title><style>body{font:15px Segoe UI;margin:24px}td{padding:10px 40px 10px 0}</style><table>'
 foreach ($i in 1..4) { $h += "<tr><td>Distribuição Linux número $i</td><td><a id=m$i href='magnet:?xt=urn:btih:$("$i" * 40)&dn=Linux+$i'>magnet</a></td></tr>" }
-[IO.File]::WriteAllText("$w\tor\lista.html", $h + "</table><p><a id=exe href='programa.exe'>programa</a> <a id=tf href='um.torrent'>arquivo torrent</a> <a id=pop target=_blank href='https://propaganda.example/'>janela</a>", $u8)
+[IO.File]::WriteAllText("$w\tor\lista.html", $h + "</table><p><a id=exe download href='programa.exe'>programa</a> <a id=tf download href='um.torrent'>arquivo torrent</a> <a id=pop target=_blank href='https://propaganda.example/'>janela</a>", $u8)
 [IO.File]::WriteAllText("$w\tor\programa.exe", 'MZ'); [IO.File]::WriteAllText("$w\tor\um.torrent", 'd4:infod6:lengthi1e4:name1:aee')
 try {
     # --- funções soltas
